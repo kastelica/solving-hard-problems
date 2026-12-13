@@ -9,6 +9,7 @@ import { useViewer } from "@/lib/viewer";
 import { firstName } from "@/lib/member";
 import { CoverFrame, ProblemThumb } from "@/components/problem-photo";
 import { PlaceBadge } from "@/components/browse-links";
+import { formatPhotoCredit } from "@/lib/images/credit";
 import { GeoLabel } from "@/components/geo-label";
 import { clip, compareIssues, eventWhen, featuredIssues, formatWhen, openQuestions, upcomingEvents } from "@/lib/model";
 import type { Issue } from "@/lib/types";
