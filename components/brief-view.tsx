@@ -10,6 +10,7 @@ import { formatPhotoCredit } from "@/lib/images/credit";
 import { GeoLabel } from "@/components/geo-label";
 import { isHttpsPhoto } from "@/lib/photos";
 import { useCommunity } from "@/lib/store";
+import { useViewer } from "@/lib/viewer";
 import { eventWhen, formatWhen, ideasFor, issueLinks, openQuestions, roomPosts } from "@/lib/model";
 import type { Issue } from "@/lib/types";
 
@@ -25,6 +26,7 @@ const TABS = [
 export function BriefView({ id: rawId, preview }: { id: string; preview?: Issue }) {
   const params = useSearchParams();
   const { data, user, open, addPost, toggleSaved, ready } = useCommunity();
+  const viewer = useViewer();
   const issue = data.issues.find((item) => item.slug === rawId || String(item.id) === rawId) ?? preview;
   const [tab, setTab] = useState(Number(params.get("tab") ?? 0));
   const [body, setBody] = useState("");
@@ -47,7 +49,7 @@ export function BriefView({ id: rawId, preview }: { id: string; preview?: Issue 
   function publish(event: FormEvent) {
     event.preventDefault();
     if (!body.trim()) return;
-    addPost({ issueId: id, body: body.trim(), kind, type: tab === 5 ? "Action" : "Message" });
+    addPost({ issueId: id, body: body.trim(), kind, type: tab === 5 ? "Action" : "Message", author: viewer?.displayName || user.name });
     setBody("");
   }
 

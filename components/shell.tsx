@@ -3,12 +3,12 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Bell, Menu, Search, X } from "lucide-react";
+import { X } from "lucide-react";
 import type { Viewer } from "@/lib/member";
-import { useCommunity } from "@/lib/store";
 import { formatWhen } from "@/lib/model";
 import { AccountMenu } from "./account-menu";
 import { Dialogs } from "./dialogs";
+import { HeaderActions } from "./header-actions";
 
 const NAV = [
   ["/", "Home"],
@@ -21,7 +21,6 @@ const NAV = [
 
 export function Shell({ children, viewer }: { children: React.ReactNode; viewer: Viewer | null }) {
   const path = usePathname();
-  const { user, open } = useCommunity();
   const [menu, setMenu] = useState(false);
   const today = formatWhen(new Date(), { weekday: "short", month: "short", day: "numeric", year: "numeric" });
   useEffect(() => setMenu(false), [path]);
@@ -49,13 +48,7 @@ export function Shell({ children, viewer }: { children: React.ReactNode; viewer:
             Solving Hard Problems<span>.</span>
           </Link>
           <div className="mobileActions">
-            <button type="button" aria-label="Search" onClick={() => open({ type: "search" })}>
-              <Search aria-hidden />
-            </button>
-            <button type="button" aria-expanded={menu} aria-controls="mobile-menu" onClick={() => setMenu((value) => !value)}>
-              {menu ? <X aria-hidden /> : <Menu aria-hidden />}
-              <span>{menu ? "Close" : "Menu"}</span>
-            </button>
+            <HeaderActions viewer={viewer} compact menuOpen={menu} onMenu={() => setMenu((value) => !value)} />
           </div>
         </div>
         {menu ? (
@@ -80,14 +73,11 @@ export function Shell({ children, viewer }: { children: React.ReactNode; viewer:
                 Places
               </Link>
               <Link href="/support" className={path.startsWith("/support") ? "active" : ""}>
-                Help Us Out $
+                Support
               </Link>
-              <button type="button" onClick={() => open({ type: "updates" })}>
-                Updates
-              </button>
             </nav>
             <div className="mobileDrawerAccount">
-              <AccountMenu viewer={viewer} />
+              <AccountMenu viewer={viewer} variant="drawer" />
             </div>
           </div>
         ) : null}
@@ -105,16 +95,7 @@ export function Shell({ children, viewer }: { children: React.ReactNode; viewer:
               Solving Hard Problems<span>.</span>
             </Link>
             <div className="utilities">
-              <Link href="/support" className="supportLink">
-                Help Us Out $
-              </Link>
-              <button type="button" onClick={() => open({ type: "search" })}>
-                <Search aria-hidden /> Search
-              </button>
-              <button type="button" className={user.read ? "" : "unread"} onClick={() => open({ type: "updates" })}>
-                <Bell aria-hidden /> Updates
-              </button>
-              <AccountMenu viewer={viewer} />
+              <HeaderActions viewer={viewer} />
             </div>
           </div>
           <nav className="wrap" aria-label="Primary">

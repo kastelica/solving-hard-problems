@@ -3,6 +3,7 @@
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useCommunity } from "@/lib/store";
+import { useViewer } from "@/lib/viewer";
 import { MESSAGE_TYPES, PROMPTS, clip, roomPosts } from "@/lib/model";
 import { geoBadge, type GeoLevel } from "@/lib/geo";
 import { findPlace, matchesScope, placeCatalog, placeChoiceFromGeo, type PlaceChoice } from "@/lib/places";
@@ -18,6 +19,7 @@ import type { ChatMeta, MessageType, Pin } from "@/lib/types";
 export function ChatView() {
   const params = useSearchParams();
   const { data, user, open, addPost, togglePin, toggleStar, toggleResolved, seeRoom } = useCommunity();
+  const viewer = useViewer();
   const [room, setRoom] = useState(Number(params.get("room") ?? 1));
   const [level, setLevel] = useState<"all" | GeoLevel>("all");
   const [geoPlace, setGeoPlace] = useState("");
@@ -32,7 +34,10 @@ export function ChatView() {
   const placeChoice = useMemo(() => findPlace(catalog, geoPlace, level), [catalog, geoPlace, level]);
   const issue = data.issues.find((item) => item.id === room) ?? data.issues[0];
   const pin = issue ? data.locations[`p${issue.id}`] : undefined;
-  const messages = issue ? roomPosts(data, issue.id) : [];
+  const jumpId = Number(params.get("jump") || "");
+  const thread = issue ? roomPosts(data, issue.id) : [];
+  const jumped = jumpId && issue ? data.posts.find((post) => post.id === jumpId && post.issueId === issue.id && post.kind !== 3) : undefined;
+  const messages = jumped && !thread.some((post) => post.id === jumped.id) ? [...thread, jumped] : thread;
   const rooms = useMemo(() => {
     const q = query.trim().toLowerCase();
     return data.issues.filter((item) => {
@@ -51,6 +56,17 @@ export function ChatView() {
     if (rooms.some((item) => item.id === room)) return;
     if (rooms[0]) setRoom(rooms[0].id);
   }, [rooms, room]);
+  useEffect(() => {
+    if (!issue) return;
+    seeRoom(issue.id);
+  }, [issue, seeRoom]);
+  useEffect(() => {
+    if (!jumpId) return;
+    const node = document.getElementById(`post-${jumpId}`);
+    if (!node) return;
+    node.scrollIntoView({ block: "center" });
+    node.classList.add("jumped");
+  }, [jumpId, issue?.id, messages.length]);
 
   function send(event: FormEvent) {
     event.preventDefault();
@@ -63,6 +79,7 @@ export function ChatView() {
       kind: type === "Question" ? 0 : type === "Evidence" ? 1 : type === "Concern" ? 2 : type === "Action" ? 4 : 0,
       placeId: chosen?.key ?? null,
       placeLabel: chosen?.label ?? null,
+      author: viewer?.displayName || user.name,
     });
     setText("");
     setTab("Talk");
@@ -159,7 +176,7 @@ export function ChatView() {
               {messages.map((post) => {
                 const meta = data.chatMeta[post.id];
                 return (
-                  <article key={post.id} className="entry">
+                  <article key={post.id} id={`post-${post.id}`} className={post.id === jumpId ? "entry jumped" : "entry"}>
                     <div className="monogram">{(post.author || user.name).slice(0, 2).toUpperCase()}</div>
                     <div>
                       <div className="byline">

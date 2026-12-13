@@ -6,6 +6,7 @@ import { Field, Modal, Section, Segmented } from "./modal";
 import { RecordPhoto } from "./problem-photo";
 import { formatPhotoCredit } from "@/lib/images/credit";
 import { useCommunity } from "@/lib/store";
+import { useViewer } from "@/lib/viewer";
 import { FORMATS, STAGES, miles } from "@/lib/model";
 import { GEO_LEVELS, geoBadge, legacyScope, type GeoLevel } from "@/lib/geo";
 import type { FlowIntent, VoteChoice } from "@/lib/types";
@@ -25,7 +26,6 @@ export function Dialogs() {
   if (dialog.type === "meetingDetail") return <MeetingDetail id={dialog.id} />;
   if (dialog.type === "profile") return <ProfileDialog />;
   if (dialog.type === "search") return <SearchDialog />;
-  if (dialog.type === "updates") return <UpdatesDialog />;
   if (dialog.type === "connect") return <ConnectDialog issueId={dialog.issueId} />;
   if (dialog.type === "help") return <HelpDialog />;
   if (dialog.type === "agenda") return <AgendaDialog issueId={dialog.issueId} />;
@@ -389,7 +389,8 @@ function ProblemFields({
 
 function IdeaForm() {
   const dialog = useCommunity().dialog;
-  const { data, close, addIdea } = useCommunity();
+  const { data, user, close, addIdea } = useCommunity();
+  const viewer = useViewer();
   const [body, setBody] = useState(dialog?.type === "ideaForm" ? dialog.draft ?? "" : "");
   const [metric, setMetric] = useState("");
   const [risk, setRisk] = useState("");
@@ -406,6 +407,7 @@ function IdeaForm() {
       risk,
       targets: [form.problemId],
       parentId: form.parentId,
+      author: viewer?.displayName || user.name,
     });
     close();
     location.href = `/ideas?idea=${id}`;
@@ -676,26 +678,6 @@ function SearchDialog() {
         ))}
         {q && !matches.length ? <p>No matches.</p> : null}
       </div>
-    </Modal>
-  );
-}
-
-function UpdatesDialog() {
-  const { data, close } = useCommunity();
-  const recent = data.posts.filter((post) => !post.example).slice(-5).reverse();
-  return (
-    <Modal eyebrow="Desk" title="Updates" onClose={close}>
-      <Section title="Since you last looked" hint="Sample conversations stay in each room. New notes you add show up here.">
-        {recent.length ? (
-          recent.map((post) => (
-            <p key={post.id}>
-              <a href={`/chat?room=${post.issueId}&jump=${post.id}`}>{post.body}</a>
-            </p>
-          ))
-        ) : (
-          <p>You’re up to date. Sample conversations stay in each room.</p>
-        )}
-      </Section>
     </Modal>
   );
 }
