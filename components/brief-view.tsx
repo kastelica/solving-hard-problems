@@ -5,8 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { FormEvent, useState } from "react";
 import { ArrowLeft, Bookmark, Lightbulb, Waypoints } from "lucide-react";
 import { BriefPhoto, PhotoLightbox } from "@/components/problem-photo";
-import { formatPhotoCredit } from "@/lib/images/credit";
-import { geoBadge } from "@/lib/geo";
+import { CategoryLink, PlaceText } from "@/components/browse-links";
 import { GeoLabel } from "@/components/geo-label";
 import { isHttpsPhoto } from "@/lib/photos";
 import { useCommunity } from "@/lib/store";
@@ -59,7 +58,7 @@ export function BriefView({ id: rawId, preview }: { id: string; preview?: Issue 
       {preview ? <p className="draftBanner" role="status">Draft</p> : null}
       <div className={hasPhoto ? "briefTop withPhoto" : "briefTop"}>
         <div className="briefCopy">
-          <GeoLabel issue={issue} />
+          <GeoLabel issue={issue} linked />
           <h1>{issue.title}</h1>
           <p>{issue.question}</p>
           <div className="briefActions">
@@ -135,7 +134,11 @@ export function BriefView({ id: rawId, preview }: { id: string; preview?: Issue 
         <aside>
           <section>
             <h2>About this problem</h2>
-            <p>{issue.category} · {geoBadge(issue)}</p>
+            <p>
+              <CategoryLink category={issue.category} />
+              {" · "}
+              <PlaceText issue={issue} />
+            </p>
             {pin ? <Link href={`/map?at=${pin.id}&focus=${id}`}>View on SHP Map</Link> : <p>Urgency {issue.urgency}/5 · Severity {issue.severity}/5 · Impact {issue.impact}/5</p>}
             {issue.backgroundUrl ? <p><a href={issue.backgroundUrl} target="_blank" rel="noreferrer">Background ↗</a></p> : null}
           </section>

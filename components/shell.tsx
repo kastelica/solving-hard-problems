@@ -72,6 +72,13 @@ export function Shell({ children, viewer }: { children: React.ReactNode; viewer:
                   {label}
                 </Link>
               ))}
+              <span className="menuBrowse">Browse</span>
+              <Link href="/topics" className={path.startsWith("/topics") ? "active" : ""}>
+                Topics
+              </Link>
+              <Link href="/places" className={path.startsWith("/places") ? "active" : ""}>
+                Places
+              </Link>
               <Link href="/support" className={path.startsWith("/support") ? "active" : ""}>
                 Help Us Out $
               </Link>
@@ -120,7 +127,15 @@ export function Shell({ children, viewer }: { children: React.ReactNode; viewer:
         </div>
       </header>
       <main>{children}</main>
-      <footer>Solving Hard Problems · San Diego community desk</footer>
+      <footer>
+        Solving Hard Problems · San Diego community desk
+        <span className="footerBrowse">
+          {" · Browse "}
+          <Link href="/topics">Topics</Link>
+          {" · "}
+          <Link href="/places">Places</Link>
+        </span>
+      </footer>
       <Dialogs />
     </>
   );
