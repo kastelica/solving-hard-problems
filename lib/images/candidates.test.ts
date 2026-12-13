@@ -3,7 +3,7 @@ import test from "node:test";
 import { zodSchema } from "ai";
 import type { ZodType } from "zod";
 import { formatPhotoCredit, imageColumns } from "@/lib/images/credit";
-import { assembleQueries, concreteQueries, imageFinderSchemas, queryPrompt } from "@/lib/images/queries";
+import { assembleQueries, concreteQueries, imageFinderSchemas, queryPrompt, queryTiers } from "@/lib/images/queries";
 import { isFetchableHttps, rejectReason } from "@/lib/images/search";
 
 function assertRequiredMatchesProperties(schema: unknown, path: string) {
@@ -44,15 +44,35 @@ test("PFAS fallback queries use the keywords and do not invent a city", () => {
   const queries = concreteQueries(PFAS);
   const prompt = queryPrompt(PFAS, 1);
   assert.equal(queries[0], "drinking water");
-  assert.ok(queries.every((query) => /drinking water/i.test(query)));
+  assert.ok(queries.every((query) => query.split(" ").length <= 3));
   assert.equal(/chicago|boston|san francisco|seattle/i.test(queries.join(" ")), false);
   assert.match(prompt, /drinking water/i);
   assert.match(prompt, /do not name a city/i);
+  assert.match(prompt, /1 to 3/);
   assert.equal(/chicago|boston|san francisco|seattle/i.test(prompt), false);
   const merged = assembleQueries(PFAS, ["Chicago river shoreline water", "drinking water treatment plant"]);
   assert.equal(merged[0], "drinking water");
-  assert.equal(merged.includes("Chicago river shoreline water"), false);
-  assert.ok(merged.includes("drinking water treatment plant"));
+  assert.equal(merged.some((query) => /chicago/i.test(query)), false);
+  assert.ok(merged.some((query) => /drinking water/.test(query)));
+});
+
+test("affordable housing with no keywords uses short visual words", () => {
+  const tiers = queryTiers({
+    title: "Affordable housing",
+    question: "Where can people find a home they can pay for?",
+    category: "Housing",
+    city: "",
+    state: "",
+    country: "United States",
+  });
+  const queries = tiers.flat();
+  assert.ok(queries.includes("apartment building"));
+  assert.ok(queries.includes("housing construction"));
+  assert.ok(queries.includes("townhouses"));
+  assert.equal(queries.some((query) => /\b(modern|urban|affordable|multifamily)\b/i.test(query)), false);
+  assert.ok(queries.every((query) => query.split(" ").length >= 1 && query.split(" ").length <= 3));
+  const prompt = queryPrompt({ title: "Affordable housing", category: "Housing" }, 1);
+  assert.match(prompt, /do not use the words modern, urban, affordable, or multifamily/i);
 });
 
 test("a city on the record can be used and a missing city is not invented", () => {
@@ -79,6 +99,8 @@ test("photo filter keeps a wide landscape and drops maps, flags, portraits, and 
   assert.equal(rejectReason({ title: "Bridge", mime: "image/svg+xml", width: 2000, height: 1200, url: "https://upload.wikimedia.org/b.svg" }), "svg");
   assert.equal(rejectReason({ title: "Bridge", mime: "image/jpeg", width: 800, height: 500, url: "https://upload.wikimedia.org/b.jpg" }), "narrow");
   assert.equal(rejectReason({ title: "Bridge", mime: "image/jpeg", width: 1600, height: 2000, url: "https://upload.wikimedia.org/b.jpg" }), "not-landscape");
+  assert.equal(rejectReason({ title: "Nearly square block", mime: "image/jpeg", width: 1000, height: 900, url: "https://upload.wikimedia.org/s.jpg" }), "not-landscape");
+  assert.equal(rejectReason({ title: "Wide apartment block", mime: "image/jpeg", width: 1000, height: 800, url: "https://upload.wikimedia.org/w.jpg" }), null);
   const wide = { mime: "image/jpeg", width: 2000, height: 1200, url: "https://upload.wikimedia.org/a.jpg" };
   assert.equal(rejectReason({ ...wide, title: "MODIS satellite image of the coast" }), "archival");
   assert.equal(rejectReason({ ...wide, title: "Vintage postcard of the harbor" }), "archival");

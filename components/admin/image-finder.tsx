@@ -30,6 +30,7 @@ export function ImageFinder({ kind, title, question, summary, category, geoLevel
   const [attempt, setAttempt] = useState(1);
   const [paste, setPaste] = useState("");
   const [pasteBusy, setPasteBusy] = useState(false);
+  const [notes, setNotes] = useState<string[]>([]);
   const credit = formatPhotoCredit(value);
 
   async function find(options?: { attempt?: number; previous?: string[]; query?: string }) {
@@ -66,7 +67,8 @@ export function ImageFinder({ kind, title, question, summary, category, geoLevel
     }
     if (!options?.query) setQueries(Array.isArray(payload.queries) ? payload.queries : []);
     setCandidates(Array.isArray(payload.candidates) ? payload.candidates : []);
-    if (!payload.candidates?.length) setError("No landscape photos matched. Try a more concrete keyword.");
+    setNotes(Array.isArray(payload.notes) ? payload.notes.filter((note: unknown) => typeof note === "string" && note.trim()) : []);
+    if (!payload.candidates?.length) setError("No usable photos came back.");
   }
 
   function choose(candidate: ImageCandidate) {
@@ -182,6 +184,7 @@ export function ImageFinder({ kind, title, question, summary, category, geoLevel
         </div>
       ) : null}
       {error ? <p className="authNote">{error}</p> : null}
+      {notes.length ? <p className="hint">{notes.join(" · ")}</p> : null}
     </div>
   );
 }

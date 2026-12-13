@@ -33,8 +33,31 @@ export const imageFinderSchemas = {
   bulk: imageBulkSchema,
 } as const;
 
-const ABSTRACT =
-  /\b(problem|problems|crisis|crises|issue|issues|policy|policies|community|communities|inequality|solution|solutions|impact|impacts|stakeholder|stakeholders|systemic|challenge|challenges|society|social)\b/gi;
+const ABSTRACT_WORDS = new Set([
+  "problem",
+  "problems",
+  "crisis",
+  "crises",
+  "issue",
+  "issues",
+  "policy",
+  "policies",
+  "community",
+  "communities",
+  "inequality",
+  "solution",
+  "solutions",
+  "impact",
+  "impacts",
+  "stakeholder",
+  "stakeholders",
+  "systemic",
+  "challenge",
+  "challenges",
+  "society",
+  "social",
+]);
+const ABSTRACT = new RegExp(`\\b(${[...ABSTRACT_WORDS].join("|")})\\b`, "gi");
 
 export type QueryContext = {
   kind?: string;
@@ -49,7 +72,69 @@ export type QueryContext = {
 };
 
 const STOP = new Set(["a", "an", "the", "of", "and", "or", "near", "over", "in", "on", "for", "to", "with", "from", "into", "at"]);
-const VAGUE = /^(environment|society|community|global|economy|health|infrastructure)$/i;
+const FLUFF = new Set([
+  "modern",
+  "urban",
+  "affordable",
+  "multifamily",
+  "global",
+  "access",
+  "gap",
+  "public",
+  "local",
+  "national",
+  "new",
+  "old",
+  "large",
+  "small",
+  "major",
+  "critical",
+  "growing",
+  "rising",
+  "high",
+  "low",
+  "better",
+  "worse",
+  "increased",
+  "increasing",
+]);
+const EXTRA_CITY =
+  /\b(chicago|boston|seattle|portland|austin|denver|miami|atlanta|philadelphia|houston|dallas|phoenix|detroit|minneapolis|baltimore|oakland|sacramento|san francisco|los angeles|new york)\b/i;
+
+type VisualSet = { test: RegExp; tier1: string[]; tier2: string[]; tier3: string };
+
+const VISUAL: VisualSet[] = [
+  {
+    test: /hous|apartment|rent|homeless|evict/i,
+    tier1: ["apartment building", "housing construction", "townhouses", "for rent sign"],
+    tier2: ["houses", "apartments", "neighborhood street"],
+    tier3: "houses",
+  },
+  {
+    test: /drink|tap water|faucet|pfas|forever chemical|water quality|water treatment/i,
+    tier1: ["tap water", "water faucet", "water treatment"],
+    tier2: ["drinking water", "water glass", "water plant"],
+    tier3: "drinking water",
+  },
+  {
+    test: /mental health|depression|anxiety|therapy|psychiatr/i,
+    tier1: ["clinic waiting room", "hospital hallway", "therapy office"],
+    tier2: ["hospital", "clinic", "doctor office"],
+    tier3: "hospital",
+  },
+  {
+    test: /plastic|marine debris|ocean pollution/i,
+    tier1: ["ocean plastic", "plastic beach", "beach trash"],
+    tier2: ["shoreline", "plastic bottle", "ocean waves"],
+    tier3: "ocean",
+  },
+  {
+    test: /wildfire|forest fire|fire smoke/i,
+    tier1: ["wildfire smoke", "forest fire", "burned hillside"],
+    tier2: ["wildfire", "smoke sky", "firefighters"],
+    tier3: "wildfire",
+  },
+];
 
 /** Close stand-ins for a keyword phrase. A query may use one of these instead of the exact words. */
 const SYNONYM_GROUPS = [["drinking water", "tap water", "potable water"]];
@@ -100,50 +185,68 @@ export function queryKeepsKeywords(query: string, keywords: string) {
   return false;
 }
 
-function uniqueQueries(queries: string[], previous: string[] = []) {
+function dedupeQueries(queries: string[], previous: string[] = [], limit = 4) {
   const avoid = new Set(previous.map((query) => query.toLowerCase()));
   const seen = new Set<string>();
   const unique: string[] = [];
   for (const query of queries) {
     const cleaned = query.replace(/\s+/g, " ").trim();
     const key = cleaned.toLowerCase();
-    if (cleaned.length < 2 || seen.has(key) || avoid.has(key)) continue;
+    const count = cleaned.split(" ").filter(Boolean).length;
+    if (count < 1 || count > 3 || seen.has(key) || avoid.has(key)) continue;
     seen.add(key);
     unique.push(cleaned);
-    if (unique.length === 4) break;
+    if (unique.length === limit) break;
   }
   return unique;
 }
 
-/** Keyword phrase first, then a visible subject. A city or state is added only when the record has one. */
-export function concreteQueries(input: QueryContext, previous: string[] = []) {
-  const keywords = keywordPhrase(input);
+/** Drop adjectives photo libraries do not match, and keep at most three words. */
+export function shortenQuery(raw: string) {
+  const kept = raw
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, " ")
+    .split(/\s+/)
+    .filter((word) => word.length > 2 && !STOP.has(word) && !FLUFF.has(word) && !ABSTRACT_WORDS.has(word));
+  return kept.slice(0, 3).join(" ");
+}
+
+function mentionsOtherCity(query: string, place: string) {
+  const hit = query.match(EXTRA_CITY);
+  if (!hit) return false;
+  return !place.toLowerCase().includes(hit[0].toLowerCase());
+}
+
+/** Three search passes: a short subject, broader visual nouns, then one generic stock subject. */
+export function queryTiers(input: QueryContext, previous: string[] = []) {
+  const keywords = shortenQuery(keywordPhrase(input)) || keywordPhrase(input).toLowerCase();
   const place = recordPlace(input);
-  const subject = subjectWords(input);
-  const category = words(input.category, 40);
-  const categoryQuery = category && !VAGUE.test(category) ? [keywords, place, category].filter(Boolean).join(" ") : "";
-  const queries = [
-    keywords,
-    [keywords, subject].filter(Boolean).join(" "),
-    subject,
-    place && subject ? `${subject} ${place}` : "",
-    place && keywords ? `${keywords} ${place}` : "",
-    categoryQuery,
-    subject ? `${subject} photograph` : "",
-  ];
-  return uniqueQueries(queries, previous);
+  const blob = `${input.title || ""} ${input.question || ""} ${input.summary || ""} ${input.category || ""}`;
+  const match = VISUAL.find((item) => item.test.test(blob));
+  const subject = shortenQuery(subjectWords(input));
+  const visual = match ? match.tier1 : subject ? [subject] : [];
+  const placed = place && match ? `${place} ${match.tier3}`.trim() : "";
+  const tier1 = [keywords, visual[0] || "", visual[1] || "", placed, ...visual.slice(2)];
+  const tier2 = match ? match.tier2 : subject ? [subject.split(" ")[0]] : ["building"];
+  const tier3 = [match ? match.tier3 : "landscape"];
+  return [dedupeQueries(tier1, previous, 4), dedupeQueries(tier2, [...previous, ...tier1], 3), dedupeQueries(tier3, [...previous, ...tier1, ...tier2], 1)];
+}
+
+/** Short visual queries for the first pass. Keywords, when present, stay first. */
+export function concreteQueries(input: QueryContext, previous: string[] = []) {
+  return queryTiers(input, previous)[0];
 }
 
 export function assembleQueries(input: QueryContext, fromModel: string[] = [], previous: string[] = []) {
+  const place = recordPlace(input);
   const keywords = keywordPhrase(input);
-  const avoid = new Set(previous.map((query) => query.toLowerCase()));
+  const lead = keywords ? [shortenQuery(keywords) || keywords.toLowerCase()] : [];
   const model = fromModel
-    .map((query) => query.replace(/\s+/g, " ").trim())
-    .filter((query) => query.length >= 2 && query.length <= 120)
-    .filter((query) => queryKeepsKeywords(query, keywords))
-    .filter((query) => !avoid.has(query.toLowerCase()));
-  const lead = keywords && !avoid.has(keywords.toLowerCase()) ? [keywords] : [];
-  return uniqueQueries([...lead, ...model, ...concreteQueries(input, previous)], previous);
+    .map((query) => shortenQuery(query))
+    .filter((query) => query && !mentionsOtherCity(query, place))
+    .filter((query) => !keywords || queryKeepsKeywords(query, keywords));
+  const [tier1] = queryTiers(input, previous);
+  return dedupeQueries([...lead, ...model, ...tier1], previous, 4);
 }
 
 export function queryPrompt(input: QueryContext, attempt = 1, previous: string[] = []) {
@@ -153,12 +256,10 @@ export function queryPrompt(input: QueryContext, attempt = 1, previous: string[]
     ? `Place on the record: ${place}. You may add those words to a query. Do not name any other city, state, or landmark.`
     : "This record has no city and no state. Do not name a city. Do not invent a place. Leave the place out.";
   const keywordLine = keywords
-    ? `Editor keywords, required in every query: ${keywords}
-The first query must be exactly "${keywords}".
-Every other query must contain "${keywords}" or a close synonym of that phrase, plus a visible subject.`
-    : "No editor keywords. Take the visible subject from the title and the question.";
+    ? `Editor keywords: ${keywords}. The first query must be those words, shortened to at most 3 words if needed.`
+    : "No editor keywords. Invent the visible object from the title.";
   const avoid = previous.length ? `Do not repeat these queries: ${previous.join(" | ")}` : "This is the first search.";
-  return `Write 4 short search queries for a photograph of a visible thing.
+  return `Write 4 photo-library search queries.
 Title: ${(input.title || "").slice(0, 180)}
 Question: ${(input.question || "").slice(0, 240)}
 Summary: ${(input.summary || "").slice(0, 320)}
@@ -168,10 +269,10 @@ ${keywordLine}
 ${avoid}
 Attempt: ${attempt}
 
-The subject comes first: something a camera can see, such as a glass of tap water, a water treatment plant, a faucet, a water testing lab, an apartment building, or wildfire smoke.
-Do not search abstract words alone: problem, crisis, issue, policy, chemicals, inequality, solution.
+Each query is 1 to 3 concrete visual words a stock library matches, such as apartment building, housing construction, townhouses, for rent sign, tap water, or water faucet.
+Do not use the words modern, urban, affordable, or multifamily.
+Do not search abstract words: problem, crisis, issue, policy, chemicals, inequality, solution, gap, access.
 Do not ask for logos, maps, diagrams, flags, portraits, postcards, satellite images, scans, or engravings.
-Each query is 2 to 7 words.
 Return exactly 4 queries.`;
 }
 
@@ -196,7 +297,7 @@ export function bulkPrompt(items: { id: string; title: string; place: string; ca
 Rows are id, place, category, title:
 ${lines}
 
-Each query names a visible subject from the title.
+Each query is 1 to 3 concrete visual words. Do not use modern, urban, affordable, or multifamily.
 Add the place only when the row has one. If the place says "(no city or state)", do not name a city.
 No abstract words, logos, maps, diagrams, flags, portraits, postcards, or satellite images.
 Return one item per id.`;
