@@ -9,6 +9,7 @@ import { useViewer } from "@/lib/viewer";
 import { firstName } from "@/lib/member";
 import { CoverFrame, ProblemThumb } from "@/components/problem-photo";
 import { geoBadge } from "@/lib/geo";
+import { GeoLabel } from "@/components/geo-label";
 import { clip, compareIssues, eventWhen, featuredIssues, formatWhen, openQuestions, upcomingEvents } from "@/lib/model";
 import type { Issue } from "@/lib/types";
 
@@ -77,7 +78,7 @@ export function HomeView() {
             <Link href="/problems?geo=state">State</Link>
             <Link href="/problems?geo=country">Country</Link>
             <Link href="/problems?geo=global">Global</Link>
-            <Link href="/map">Map</Link>
+            <Link href="/map">SHP Map</Link>
           </div>
           {ready && data.issues.length ? <p className="heroMeta">{deskLine(data.issues, pilots.length, upcomingEvents(data, now).length, questions.length)}</p> : null}
         </div>
@@ -92,14 +93,12 @@ export function HomeView() {
           </div>
           <div className="featuredGrid">
             {featured.map((issue) => {
-              const place = issue.placeLabel || data.locations[`p${issue.id}`]?.label;
               const excerpt = (issue.summary || issue.question || "").replace(/\s+/g, " ").trim();
               return (
                 <Link key={issue.id} href={`/problems/${issue.id}`} className="featuredCard">
                   <CoverFrame src={issue.imageUrl} alt={issue.imageAlt || ""} />
                   <span className="featuredKicker">
-                    <span className="scopeBadge">{geoBadge(issue)}</span>
-                    {place ? <span className="featuredPlace">{place}</span> : null}
+                    <GeoLabel issue={issue} />
                   </span>
                   <h3>{issue.title}</h3>
                   <p className="featuredExcerpt">{excerpt}</p>

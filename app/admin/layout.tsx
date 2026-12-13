@@ -26,9 +26,20 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   }
   return (
     <div className="adminShell">
-      <Suspense fallback={<AdminNavLinks />}>
-        <AdminNav />
-      </Suspense>
+      <aside className="adminNav" aria-label="Admin">
+        <p className="eyebrow">Admin</p>
+        <Link href="/admin">Overview</Link>
+        <Link href="/admin/subscribers">Subscribers</Link>
+        <Link href="/admin/problems">Problems</Link>
+        <Link href="/admin/sourcing">AI Sourcing</Link>
+        <p className="adminGroup">Promote</p>
+        <Link className="sub" href="/admin/promote">
+          Outreach
+        </Link>
+        <Link className="sub" href="/admin/promote?tab=social">
+          Social & Integrations
+        </Link>
+      </aside>
       <div className="adminMain">{children}</div>
     </div>
   );

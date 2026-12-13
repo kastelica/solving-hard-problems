@@ -28,7 +28,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   }
   return (
     <Suspense fallback={<p className="wrap">Loading brief…</p>}>
-      <BriefView id={lookup.issue.id} />
+      <BriefView id={id} />
     </Suspense>
   );
 }

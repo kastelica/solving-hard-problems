@@ -6,6 +6,7 @@ import { FormEvent, useState } from "react";
 import { ArrowLeft, Bookmark, Lightbulb, Waypoints } from "lucide-react";
 import { BriefPhoto, PhotoLightbox } from "@/components/problem-photo";
 import { geoBadge } from "@/lib/geo";
+import { GeoLabel } from "@/components/geo-label";
 import { isHttpsPhoto } from "@/lib/photos";
 import { useCommunity } from "@/lib/store";
 import { eventWhen, formatWhen, ideasFor, issueLinks, openQuestions, roomPosts } from "@/lib/model";
@@ -20,15 +21,16 @@ const TABS = [
   [5, "Outcomes"],
 ] as const;
 
-export function BriefView({ id, preview }: { id: number; preview?: Issue }) {
+export function BriefView({ id: rawId }: { id: string }) {
   const params = useSearchParams();
-  const { data, user, open, addPost, toggleSaved, ready } = useCommunity();
-  const issue = data.issues.find((item) => item.id === id) ?? preview;
+  const { data, user, open, addPost, toggleSaved } = useCommunity();
+  const issue = data.issues.find((item) => item.slug === rawId || String(item.id) === rawId);
   const [tab, setTab] = useState(Number(params.get("tab") ?? 0));
   const [body, setBody] = useState("");
   const [lightbox, setLightbox] = useState(false);
   if (!issue && !ready) return <section className="wrap"><p>Loading brief…</p></section>;
   if (!issue) return <section className="wrap"><p>That problem is not on the desk.</p></section>;
+  const id = issue.id;
   const ideas = ideasFor(data, id);
   const lead = ideas[0];
   const plan = lead ? data.plans[lead.id] : undefined;
@@ -56,7 +58,7 @@ export function BriefView({ id, preview }: { id: number; preview?: Issue }) {
       {preview ? <p className="draftBanner" role="status">Draft</p> : null}
       <div className={hasPhoto ? "briefTop withPhoto" : "briefTop"}>
         <div className="briefCopy">
-          <span className="scopeBadge">{geoBadge(issue)}</span>
+          <GeoLabel issue={issue} />
           <h1>{issue.title}</h1>
           <p>{issue.question}</p>
           <div className="briefActions">
@@ -64,7 +66,7 @@ export function BriefView({ id, preview }: { id: number; preview?: Issue }) {
             <button type="button" className="briefPill" onClick={() => open({ type: "ideaForm", problemId: id })}>
               <Lightbulb aria-hidden /> Share an idea
             </button>
-            <Link className="briefPill" href={`/connections?focus=${id}`}>
+            <Link className="briefPill" href={`/map?view=connections&focus=${id}`}>
               <Waypoints aria-hidden /> Connections
             </Link>
             <button type="button" className={saved ? "briefPill marked" : "briefPill"} onClick={() => toggleSaved(id)}>
@@ -133,7 +135,7 @@ export function BriefView({ id, preview }: { id: number; preview?: Issue }) {
           <section>
             <h2>About this problem</h2>
             <p>{issue.category} · {geoBadge(issue)}</p>
-            {pin ? <Link href={`/map?at=${pin.id}`}>{issue.illustrative ? "Example location · " : ""}{pin.label} ↗</Link> : <p>Urgency {issue.urgency}/5 · Severity {issue.severity}/5 · Impact {issue.impact}/5</p>}
+            {pin ? <Link href={`/map?at=${pin.id}&focus=${id}`}>View on SHP Map</Link> : <p>Urgency {issue.urgency}/5 · Severity {issue.severity}/5 · Impact {issue.impact}/5</p>}
             {issue.backgroundUrl ? <p><a href={issue.backgroundUrl} target="_blank" rel="noreferrer">Background ↗</a></p> : null}
           </section>
           <section>
