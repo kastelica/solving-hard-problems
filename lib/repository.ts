@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { isGeoLevel, normalizeGeo } from "./geo";
 import { sampleCommunity } from "./model";
 import type { ChatMeta, Community, EventRec, Issue, Pin, Plan, Post, VoteChoice } from "./types";
 
@@ -39,6 +40,16 @@ function issueFromRow(row: Row): Issue {
     scope: String(row.scope ?? ""),
     siteScope: text(row.site_scope),
     regionDetail: text(row.region_detail),
+    ...normalizeGeo({
+      scope: String(row.scope ?? ""),
+      siteScope: text(row.site_scope),
+      placeLabel: text(row.place_label),
+      regionDetail: text(row.region_detail),
+      geoLevel: isGeoLevel(row.geo_level) ? row.geo_level : null,
+      city: text(row.city),
+      state: text(row.state),
+      country: text(row.country),
+    }),
     tags: Array.isArray(row.tags) ? row.tags.map(String) : [],
     urgency: Number(row.urgency ?? 3),
     severity: Number(row.severity ?? 3),

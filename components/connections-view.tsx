@@ -4,6 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useCommunity } from "@/lib/store";
 import { issueLinks } from "@/lib/model";
+import { geoBadge, matchesGeo, type GeoLevel } from "@/lib/geo";
+import { GeoLevelPills, GeoPlaceSelect } from "./geo-filters";
 import { PageFrame } from "./filters-panel";
 
 type Box = { x: number; y: number; w: number; h: number; side: "left" | "right" };
@@ -11,7 +13,8 @@ type Box = { x: number; y: number; w: number; h: number; side: "left" | "right" 
 export function ConnectionsView() {
   const params = useSearchParams();
   const { data, open } = useCommunity();
-  const [area, setArea] = useState("Everywhere");
+  const [level, setLevel] = useState<"all" | GeoLevel>("all");
+  const [place, setPlace] = useState("");
   const [focus, setFocus] = useState(() => Number(params.get("focus") || 0));
   const observer = useRef<ResizeObserver | null>(null);
   const [width, setWidth] = useState(0);
@@ -25,7 +28,7 @@ export function ConnectionsView() {
     observer.current = next;
   }, []);
 
-  const issues = useMemo(() => data.issues.filter((issue) => area === "Everywhere" || (issue.siteScope || issue.scope) === area), [data.issues, area]);
+  const issues = useMemo(() => data.issues.filter((issue) => matchesGeo(issue, level, place)), [data.issues, level, place]);
   const current = issues.find((issue) => issue.id === focus) ?? issues[0];
   const links = useMemo(() => {
     if (!current) return [];
@@ -46,22 +49,22 @@ export function ConnectionsView() {
     <section className="wrap atlas">
       <PageFrame
         title="Connections"
-        activeCount={area === "Everywhere" ? 0 : 1}
+        activeCount={Number(level !== "all") + Number(Boolean(place))}
         action={
           <button type="button" className="primary" onClick={() => open({ type: "ideaForm", problemId: current.id })}>
             + Share an idea
           </button>
         }
         controls={
-          <div className="controls">
-            <label>
-              Area
-              <select value={area} onChange={(event) => setArea(event.target.value)}>
-                {["Everywhere", "San Diego", "California", "National", "Global", "Local"].map((item) => (
-                  <option key={item}>{item}</option>
-                ))}
-              </select>
-            </label>
+          <div className="controls geoControls">
+            <GeoLevelPills
+              level={level}
+              onLevel={(value) => {
+                setLevel(value);
+                setPlace("");
+              }}
+            />
+            <GeoPlaceSelect issues={data.issues} level={level} place={place} onPlace={setPlace} />
             <label>
               Focus
               <select value={current.id} onChange={(event) => setFocus(Number(event.target.value))}>
@@ -88,7 +91,7 @@ export function ConnectionsView() {
                     const other = data.issues.find((issue) => issue.id === link.other);
                     return (
                       <button key={link.other} type="button" className="graphCard" onClick={() => setFocus(link.other)}>
-                        <small>{other?.siteScope || other?.scope}</small>
+                        <small>{other ? geoBadge(other) : ""}</small>
                         {other?.title ?? "Missing problem"}
                       </button>
                     );
@@ -109,7 +112,7 @@ export function ConnectionsView() {
                     const other = data.issues.find((issue) => issue.id === link.other);
                     return (
                       <button key={link.other} type="button" className="graphCard" style={{ left: box.x, top: box.y, width: box.w }} onClick={() => setFocus(link.other)}>
-                        <small>{other?.siteScope || other?.scope}</small>
+                        <small>{other ? geoBadge(other) : ""}</small>
                         {other?.title ?? "Missing problem"}
                       </button>
                     );
@@ -121,7 +124,7 @@ export function ConnectionsView() {
             <p>Select a problem to refocus. Links show possible relationships, not proven causes.</p>
           </div>
           <aside id="inspector">
-            <span className="scopeBadge">{current.siteScope || current.scope}</span>
+            <span className="scopeBadge">{geoBadge(current)}</span>
             <h3>{current.title}</h3>
             <p>{current.summary || current.question}</p>
             <a className="primary" href={`/problems/${current.id}`}>

@@ -4,7 +4,9 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { useCommunity } from "@/lib/store";
 import { STAGES } from "@/lib/model";
+import { matchesGeo, type GeoLevel } from "@/lib/geo";
 import { ViewBar } from "./problems-view";
+import { GeoLevelPills, GeoPlaceSelect } from "./geo-filters";
 import { Plus } from "lucide-react";
 import { PageFrame } from "./filters-panel";
 import type { Post } from "@/lib/types";
@@ -13,7 +15,8 @@ export function IdeasView() {
   const params = useSearchParams();
   const { data, user, open, setLayout, setGroup, moveIdea } = useCommunity();
   const [stage, setStage] = useState("");
-  const [area, setArea] = useState("");
+  const [level, setLevel] = useState<"all" | GeoLevel>("all");
+  const [place, setPlace] = useState("");
   const [query, setQuery] = useState("");
   const layout = user.layouts.ideas;
   useEffect(() => {
@@ -25,15 +28,15 @@ export function IdeasView() {
       if (post.kind !== 3) return false;
       const plan = data.plans[post.id];
       const targets = plan?.targets ?? [post.issueId];
-      const scopes = targets.map((id) => data.issues.find((issue) => issue.id === id)?.scope);
+      const issues = targets.map((id) => data.issues.find((issue) => issue.id === id)).filter((issue) => issue != null);
       if (stage && String(plan?.stage ?? 0) !== stage) return false;
-      if (area && !scopes.includes(area)) return false;
+      if ((level !== "all" || place) && !issues.some((issue) => matchesGeo(issue, level, place))) return false;
       const blob = [post.body, ...targets.map((id) => data.issues.find((issue) => issue.id === id)?.title ?? "")].join(" ").toLowerCase();
       return blob.includes(query.trim().toLowerCase());
     });
-  }, [data, stage, area, query]);
+  }, [data, stage, level, place, query]);
 
-  const activeCount = Number(Boolean(stage)) + Number(Boolean(area)) + Number(Boolean(query.trim()));
+  const activeCount = Number(Boolean(stage)) + Number(level !== "all") + Number(Boolean(place)) + Number(Boolean(query.trim()));
   return (
     <section className="wrap catalogue ideaIndex">
       <PageFrame
@@ -56,15 +59,16 @@ export function IdeasView() {
             ))}
           </select>
         </label>
-        <label>
-          Area
-          <select id="ideaArea" value={area} onChange={(event) => setArea(event.target.value)}>
-            <option value="">Everywhere</option>
-            {["San Diego", "California", "National", "Global", "Local"].map((item) => (
-              <option key={item}>{item}</option>
-            ))}
-          </select>
-        </label>
+        <div className="geoFilterRow">
+          <GeoLevelPills
+            level={level}
+            onLevel={(value) => {
+              setLevel(value);
+              setPlace("");
+            }}
+          />
+          <GeoPlaceSelect issues={data.issues} level={level} place={place} onPlace={setPlace} />
+        </div>
         <label>
           Find an idea
           <input value={query} placeholder="Topic or keyword" onChange={(event) => setQuery(event.target.value)} />

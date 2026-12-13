@@ -5,9 +5,8 @@ import { useRouter } from "next/navigation";
 import { Field, Modal, Section, Segmented } from "./modal";
 import { useCommunity } from "@/lib/store";
 import { FORMATS, STAGES, miles } from "@/lib/model";
-import type { FlowIntent, Scope, VoteChoice } from "@/lib/types";
-
-const SCOPES: Scope[] = ["Local", "San Diego", "California", "National", "Global", "Topic only"];
+import { GEO_LEVELS, geoBadge, legacyScope, type GeoLevel } from "@/lib/geo";
+import type { FlowIntent, VoteChoice } from "@/lib/types";
 const CATEGORIES = ["Housing", "Environment", "Health", "Infrastructure", "Economy", "Society"];
 const VOTES: VoteChoice[] = ["Support", "Oppose", "Abstain"];
 
@@ -95,7 +94,7 @@ function IdeaDetails({ id }: { id: number }) {
             return (
               <button key={issueId} type="button" className="textLink badgeLine" onClick={() => (close(), (location.href = `/problems/${issueId}`))}>
                 <span>{issue.title}</span>
-                <small className="scopeBadge">{issue.scope}</small>
+                <small className="scopeBadge">{geoBadge(issue)}</small>
               </button>
             );
           })}
@@ -111,7 +110,7 @@ function IdeaDetails({ id }: { id: number }) {
                 Map · {pin.label}
               </a>
             ) : (
-              <span key={issueId}>{issue?.scope} · No pin yet</span>
+              <span key={issueId}>{issue ? geoBadge(issue) : "Problem"} · No pin yet</span>
             );
           })}
         </div>
@@ -148,12 +147,12 @@ function ProblemPicker({ intent, lat, lng, label }: { intent: FlowIntent; lat?: 
       })
       .filter(({ issue, pin }) => {
         if (!q) return true;
-        return [issue.title, issue.question, issue.scope, issue.category, pin?.label ?? ""].join(" ").toLowerCase().includes(q);
+        return [issue.title, issue.question, issue.scope, issue.city, issue.state, issue.country, issue.category, pin?.label ?? ""].join(" ").toLowerCase().includes(q);
       })
       .sort((a, b) => {
         if (lat != null) return (a.distance ?? 99999) - (b.distance ?? 99999);
-        const rank = (scope: string) => (scope === "San Diego" ? 0 : scope === "Local" ? 1 : scope === "California" ? 2 : 3);
-        return rank(a.issue.scope) - rank(b.issue.scope) || a.issue.title.localeCompare(b.issue.title);
+        const rank = (level: string) => (level === "city" ? 0 : level === "state" ? 1 : level === "country" ? 2 : 3);
+        return rank(a.issue.geoLevel) - rank(b.issue.geoLevel) || a.issue.title.localeCompare(b.issue.title);
       });
   }, [data, query, lat, lng]);
   const exact = data.issues.some((issue) => issue.title.toLowerCase() === query.trim().toLowerCase());
@@ -220,7 +219,7 @@ function ProblemPicker({ intent, lat, lng, label }: { intent: FlowIntent; lat?: 
                   </small>
                 ) : null}
               </span>
-              <span className="scopeBadge">{item.issue.scope}</span>
+              <span className="scopeBadge">{geoBadge(item.issue)}</span>
             </button>
           ))}
           {!ranked.length ? <p>No problems match that search.</p> : null}
@@ -260,7 +259,10 @@ function ProblemFields({
   const [title, setTitle] = useState(draftTitle ?? "");
   const [question, setQuestion] = useState("");
   const [category, setCategory] = useState(CATEGORIES[0]);
-  const [scope, setScope] = useState<Scope>(lat != null ? "San Diego" : "Local");
+  const [geoLevel, setGeoLevel] = useState<GeoLevel>("city");
+  const [city, setCity] = useState(lat != null ? "San Diego" : "");
+  const [stateName, setStateName] = useState(lat != null ? "California" : "");
+  const [country, setCountry] = useState("United States");
   const [urgency, setUrgency] = useState("3");
   const [severity, setSeverity] = useState("3");
   const [impact, setImpact] = useState("3");
@@ -270,11 +272,22 @@ function ProblemFields({
 
   function save(event: FormEvent) {
     event.preventDefault();
+    const geo = {
+      geoLevel,
+      city: city.trim() || null,
+      state: stateName.trim() || null,
+      country: country.trim() || null,
+    };
     const id = addIssue({
       title,
       question: question || title,
       category,
-      scope,
+      scope: legacyScope(geo),
+      geoLevel: geo.geoLevel,
+      city: geo.city,
+      state: geo.state,
+      country: geo.country,
+      placeLabel: place.trim() || null,
       urgency: Number(urgency),
       severity: Number(severity),
       impact: Number(impact),
@@ -294,7 +307,7 @@ function ProblemFields({
     <Modal
       eyebrow={next ? "Step 2 · New problem" : "Community desk"}
       title="Add a problem"
-      badge={scope}
+      badge={geoBadge({ geoLevel, city, state: stateName, country })}
       onClose={close}
       footer={
         <>
@@ -317,7 +330,23 @@ function ProblemFields({
           </Field>
         </Section>
         <Section index="02" title="Scope & location" hint={lat != null ? "This pin’s coordinates will be saved with the problem." : "A pin is optional. You can drop one later from the map."}>
-          <Segmented label="Scope" value={scope} options={SCOPES.map((item) => ({ value: item, label: item }))} onChange={(value) => setScope(value as Scope)} />
+          <Segmented
+            label="Geography"
+            value={geoLevel}
+            options={GEO_LEVELS.map((item) => ({ value: item, label: item[0].toUpperCase() + item.slice(1) }))}
+            onChange={(value) => setGeoLevel(value as GeoLevel)}
+          />
+          <div className="two">
+            <Field label="City">
+              <input value={city} placeholder="San Diego" onChange={(event) => setCity(event.target.value)} />
+            </Field>
+            <Field label="State">
+              <input value={stateName} placeholder="California" onChange={(event) => setStateName(event.target.value)} />
+            </Field>
+          </div>
+          <Field label="Country">
+            <input value={country} placeholder="United States" onChange={(event) => setCountry(event.target.value)} />
+          </Field>
           <Field label="Place name">
             <input value={place} placeholder="Neighborhood, city, or venue" onChange={(event) => setPlace(event.target.value)} />
           </Field>
@@ -380,7 +409,7 @@ function IdeaForm() {
   }
   return (
     <Modal
-      eyebrow={parent ? "Build on an idea" : issue ? issue.scope : "Idea"}
+      eyebrow={parent ? "Build on an idea" : issue ? geoBadge(issue) : "Idea"}
       title={parent ? "Build on this idea" : "Share an idea"}
       badge={issue?.title}
       onClose={close}
@@ -449,7 +478,7 @@ function MeetingForm() {
     <Modal
       eyebrow="Gathering"
       title="Schedule a meeting"
-      badge={issue?.scope}
+      badge={issue ? geoBadge(issue) : undefined}
       onClose={close}
       footer={
         <>
@@ -529,7 +558,7 @@ function MeetingDetail({ id }: { id: number }) {
       {event.illustrative ? <p className="hint">Illustrative meeting · no confirmed venue.</p> : null}
       {issue ? (
         <p>
-          <a href={`/problems/${issue.id}`}>{issue.title}</a> · {issue.scope}
+          <a href={`/problems/${issue.id}`}>{issue.title}</a> · {geoBadge(issue)}
         </p>
       ) : null}
       {event.agenda ? (
@@ -626,7 +655,7 @@ function SearchDialog() {
   const { data, close } = useCommunity();
   const [query, setQuery] = useState("");
   const q = query.trim().toLowerCase();
-  const matches = data.issues.filter((issue) => !q || [issue.title, issue.question, issue.scope, issue.category].join(" ").toLowerCase().includes(q)).slice(0, 8);
+  const matches = data.issues.filter((issue) => !q || [issue.title, issue.question, issue.scope, issue.city, issue.state, issue.country, issue.category].join(" ").toLowerCase().includes(q)).slice(0, 8);
   return (
     <Modal eyebrow="Find" title="Search problems" onClose={close}>
       <Field label="Search by title, topic, or place">
@@ -638,7 +667,7 @@ function SearchDialog() {
             <span className="resultText">
               <b>{issue.title}</b>
             </span>
-            <span className="scopeBadge">{issue.scope}</span>
+            <span className="scopeBadge">{geoBadge(issue)}</span>
           </a>
         ))}
         {q && !matches.length ? <p>No matches.</p> : null}
@@ -688,7 +717,7 @@ function ConnectDialog({ issueId }: { issueId: number }) {
                 .filter((item) => item.id !== issueId)
                 .map((item) => (
                   <option key={item.id} value={item.id}>
-                    {item.scope} · {item.title}
+                    {geoBadge(item)} · {item.title}
                   </option>
                 ))}
             </select>

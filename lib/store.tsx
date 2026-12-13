@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { legacyScope, normalizeGeo } from "./geo";
 import { emptyCommunity, nextId, presentCommunity, sampleCommunity } from "./model";
 import type { Community, DialogState, EventRec, LayoutMode, MessageType, Pin, Plan, Post, UserState, VoteChoice } from "./types";
 
@@ -50,7 +51,12 @@ type Store = {
     title: string;
     question: string;
     category: string;
-    scope: Community["issues"][number]["scope"];
+    scope: string;
+    geoLevel?: Community["issues"][number]["geoLevel"];
+    city?: string | null;
+    state?: string | null;
+    country?: string | null;
+    placeLabel?: string | null;
     urgency: number;
     severity: number;
     impact: number;
@@ -280,6 +286,15 @@ export function Providers({ children }: { children: React.ReactNode }) {
       addIssue: (input) => {
         const id = nextId(data.issues);
         const pin = input.pin ? { ...input.pin, id: `p${id}`, kind: "problem" as const } : null;
+        const geo = normalizeGeo({
+          scope: input.scope,
+          geoLevel: input.geoLevel,
+          city: input.city,
+          state: input.state,
+          country: input.country,
+          placeLabel: input.placeLabel ?? pin?.label,
+        });
+        const scope = input.geoLevel ? legacyScope(geo) : input.scope;
         const issue = {
           id,
           category: input.category,
@@ -287,7 +302,10 @@ export function Providers({ children }: { children: React.ReactNode }) {
           question: input.question,
           interest: 0,
           signals: 0,
-          scope: input.scope,
+          scope,
+          siteScope: scope,
+          placeLabel: input.placeLabel ?? pin?.label ?? null,
+          ...geo,
           urgency: input.urgency,
           severity: input.severity,
           impact: input.impact,
@@ -304,7 +322,31 @@ export function Providers({ children }: { children: React.ReactNode }) {
           const locations = pin ? { ...current.locations, [pin.id]: pin } : current.locations;
           return { ...current, issues: [...current.issues, issue], edges, locations };
         });
-        void send("/api/issues", { issue, edge: input.related != null && input.why ? { from: id, to: input.related, reason: input.why } : null, pin });
+        void send("/api/issues", {
+          issue: {
+            id,
+            category: input.category,
+            title: input.title,
+            question: input.question,
+            scope,
+            site_scope: scope,
+            geo_level: geo.geoLevel,
+            city: geo.city,
+            state: geo.state,
+            country: geo.country,
+            place_label: issue.placeLabel,
+            urgency: input.urgency,
+            severity: input.severity,
+            impact: input.impact,
+            latitude: pin?.lat ?? null,
+            longitude: pin?.lng ?? null,
+            illustrative: false,
+            interest: 0,
+            signals: 0,
+          },
+          edge: input.related != null && input.why ? { from: id, to: input.related, reason: input.why } : null,
+          pin,
+        });
         return id;
       },
       addPost: (input) => {

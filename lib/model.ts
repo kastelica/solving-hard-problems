@@ -1,5 +1,6 @@
 import rawCommunity from "@/data/community.json";
 import rawScenes from "@/data/scenes.json";
+import { normalizeGeo } from "./geo";
 import type { ChatMeta, Community, Edge, EventRec, Issue, MessageType, Plan, Post } from "./types";
 
 export const STAGES = ["Idea", "Researching", "Pilot", "Evaluating", "Complete"] as const;
@@ -79,14 +80,26 @@ export function sampleCommunity(): Community {
 
 export function presentIssue(issue: Issue): Issue {
   const rank = issue.featuredRank == null ? null : Number(issue.featuredRank);
+  const geo = normalizeGeo(issue);
   return {
     ...issue,
+    ...geo,
     imageUrl: issue.imageUrl ?? null,
     imageAlt: issue.imageAlt ?? null,
     imageCredit: issue.imageCredit ?? null,
     featured: issue.featured === true,
     featuredRank: rank != null && Number.isFinite(rank) ? rank : null,
   };
+}
+
+export function compareIssues(a: Issue, b: Issue) {
+  if (a.featured !== b.featured) return a.featured ? -1 : 1;
+  const rank = (item: Issue) => (item.featuredRank == null ? Number.MAX_SAFE_INTEGER : item.featuredRank);
+  if (rank(a) !== rank(b)) return rank(a) - rank(b);
+  const photo = (item: Issue) => (item.imageUrl ? 1 : 0);
+  if (photo(a) !== photo(b)) return photo(b) - photo(a);
+  if (b.urgency !== a.urgency) return b.urgency - a.urgency;
+  return a.id - b.id;
 }
 
 export function presentCommunity(data: Community): Community {

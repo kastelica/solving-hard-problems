@@ -1,4 +1,7 @@
+import type { GeoLevel } from "./geo";
+
 export type Scope = "Local" | "San Diego" | "California" | "National" | "Global" | "Topic only";
+export type { GeoLevel };
 
 export type MessageType = "Message" | "Question" | "Evidence" | "Concern" | "Action";
 
@@ -20,6 +23,10 @@ export type Issue = {
   scope: string;
   siteScope?: string | null;
   regionDetail?: string | null;
+  geoLevel: GeoLevel;
+  city: string | null;
+  state: string | null;
+  country: string | null;
   tags?: string[];
   urgency: number;
   severity: number;

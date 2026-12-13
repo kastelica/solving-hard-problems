@@ -3,10 +3,12 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { FormEvent, useState } from "react";
-import { ArrowLeft } from "lucide-react";
-import { BriefPhoto } from "@/components/problem-photo";
+import { ArrowLeft, Bookmark, Lightbulb, Waypoints } from "lucide-react";
+import { BriefPhoto, PhotoLightbox } from "@/components/problem-photo";
+import { geoBadge } from "@/lib/geo";
+import { isHttpsPhoto } from "@/lib/photos";
 import { useCommunity } from "@/lib/store";
-import { eventWhen, formatWhen, ideasFor, issueLinks, openQuestions, roomPosts, sceneFor } from "@/lib/model";
+import { eventWhen, formatWhen, ideasFor, issueLinks, openQuestions, roomPosts } from "@/lib/model";
 
 const TABS = [
   [0, "Overview"],
@@ -23,6 +25,7 @@ export function BriefView({ id }: { id: number }) {
   const issue = data.issues.find((item) => item.id === id);
   const [tab, setTab] = useState(Number(params.get("tab") ?? 0));
   const [body, setBody] = useState("");
+  const [lightbox, setLightbox] = useState(false);
   if (!issue) return <section className="wrap"><p>That problem is not on the desk.</p></section>;
   const ideas = ideasFor(data, id);
   const lead = ideas[0];
@@ -33,6 +36,8 @@ export function BriefView({ id }: { id: number }) {
   const related = issueLinks(data.edges, id);
   const kind = tab === 1 ? 1 : tab === 2 ? 2 : tab === 4 ? 4 : tab === 5 ? 5 : 0;
   const posts = data.posts.filter((post) => post.issueId === id && post.kind === kind);
+  const saved = user.saved.includes(id);
+  const hasPhoto = isHttpsPhoto(issue.imageUrl);
 
   function publish(event: FormEvent) {
     event.preventDefault();
@@ -45,22 +50,32 @@ export function BriefView({ id }: { id: number }) {
     <article className="brief wrap detailPage">
       <div className="split breadcrumb">
         <Link href="/problems" className="textLink"><ArrowLeft aria-hidden /> Problems</Link>
-        <span className="scopeBadge">{issue.scope}</span>
       </div>
-      <BriefPhoto src={issue.imageUrl} alt={issue.imageAlt || issue.title} credit={issue.imageCredit} />
-      <div className="briefTop">
-        <div>
+      <div className={hasPhoto ? "briefTop withPhoto" : "briefTop"}>
+        <div className="briefCopy">
+          <span className="scopeBadge">{geoBadge(issue)}</span>
           <h1>{issue.title}</h1>
           <p>{issue.question}</p>
           <div className="briefActions">
             <Link className="primary" href={`/chat?room=${id}`}>Join chat</Link>
-            <button type="button" className="textLink" onClick={() => open({ type: "ideaForm", problemId: id })}>Share an idea</button>
-            <Link className="textLink" href={`/connections?focus=${id}`}>Explore connections</Link>
-            <button type="button" className={user.saved.includes(id) ? "marked" : ""} onClick={() => toggleSaved(id)}>{user.saved.includes(id) ? "Saved" : "Save"}</button>
+            <button type="button" className="briefPill" onClick={() => open({ type: "ideaForm", problemId: id })}>
+              <Lightbulb aria-hidden /> Share an idea
+            </button>
+            <Link className="briefPill" href={`/connections?focus=${id}`}>
+              <Waypoints aria-hidden /> Connections
+            </Link>
+            <button type="button" className={saved ? "briefPill marked" : "briefPill"} onClick={() => toggleSaved(id)}>
+              <Bookmark aria-hidden /> {saved ? "Saved" : "Save"}
+            </button>
           </div>
         </div>
-        <div className="scene" dangerouslySetInnerHTML={{ __html: sceneFor(id) }} />
+        {hasPhoto ? (
+          <BriefPhoto src={issue.imageUrl} alt={issue.imageAlt || issue.title} credit={issue.imageCredit} onOpen={() => setLightbox(true)} />
+        ) : null}
       </div>
+      {lightbox && hasPhoto && issue.imageUrl ? (
+        <PhotoLightbox src={issue.imageUrl} alt={issue.imageAlt || issue.title} credit={issue.imageCredit} onClose={() => setLightbox(false)} />
+      ) : null}
       <div className="briefTabs">
         {TABS.map(([value, label]) => (
           <button key={value} type="button" className={tab === value ? "here" : ""} onClick={() => setTab(value)}>
@@ -114,7 +129,7 @@ export function BriefView({ id }: { id: number }) {
         <aside>
           <section>
             <h2>About this problem</h2>
-            <p>{issue.category} · {issue.scope}</p>
+            <p>{issue.category} · {geoBadge(issue)}</p>
             {pin ? <Link href={`/map?at=${pin.id}`}>{issue.illustrative ? "Example location · " : ""}{pin.label} ↗</Link> : <p>Urgency {issue.urgency}/5 · Severity {issue.severity}/5 · Impact {issue.impact}/5</p>}
             {issue.backgroundUrl ? <p><a href={issue.backgroundUrl} target="_blank" rel="noreferrer">Background ↗</a></p> : null}
           </section>

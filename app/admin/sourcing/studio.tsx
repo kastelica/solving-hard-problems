@@ -4,7 +4,12 @@ import { useState } from "react";
 import type { IssueOption } from "@/lib/desk";
 import type { SourcedDiscussion, SourcedIdea, SourcedLocation, SourcedMeeting, SourcedProblem } from "@/lib/ai/source";
 
-const SCOPES = ["San Diego", "California", "National"];
+const GEO_LEVELS = [
+  ["city", "City"],
+  ["state", "State"],
+  ["country", "Country"],
+  ["global", "Global"],
+] as const;
 const FORMATS = ["Town hall", "Working group", "Expert panel", "AI roundtable"] as const;
 const POST_TYPES = ["Message", "Question", "Evidence", "Concern", "Action"] as const;
 
@@ -68,7 +73,10 @@ export function SourcingStudio({
 }
 
 function ProblemSource({ disabled, model }: { issues: IssueOption[]; disabled: boolean; model: string }) {
-  const [scope, setScope] = useState("San Diego");
+  const [geoLevel, setGeoLevel] = useState<(typeof GEO_LEVELS)[number][0]>("city");
+  const [city, setCity] = useState("San Diego");
+  const [stateName, setStateName] = useState("California");
+  const [country, setCountry] = useState("United States");
   const [prompt, setPrompt] = useState("");
   const [count, setCount] = useState(3);
   const [rows, setRows] = useState<SourcedProblem[]>([]);
@@ -82,7 +90,13 @@ function ProblemSource({ disabled, model }: { issues: IssueOption[]; disabled: b
     const response = await fetch("/api/admin/ai", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ kind: "problems", scope, prompt, count, model }),
+      body: JSON.stringify({
+        kind: "problems",
+        scope: [geoLevel === "city" ? city : "", geoLevel === "state" || geoLevel === "city" ? stateName : "", geoLevel === "global" ? "Global" : country].filter(Boolean).join(", "),
+        prompt,
+        count,
+        model,
+      }),
     });
     const payload = await response.json();
     setBusy(false);
@@ -95,7 +109,7 @@ function ProblemSource({ disabled, model }: { issues: IssueOption[]; disabled: b
     const response = await fetch("/api/admin/save", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ kind: "problem", scope, problem: rows[index] }),
+      body: JSON.stringify({ kind: "problem", geoLevel, city, state: stateName, country, problem: rows[index] }),
     });
     const payload = await response.json();
     if (!response.ok || !payload.saved) return setError(payload.error || "Could not save.");
@@ -105,12 +119,28 @@ function ProblemSource({ disabled, model }: { issues: IssueOption[]; disabled: b
   return (
     <div className="studio">
       <label className="field">
-        Scope
-        <select value={scope} onChange={(event) => setScope(event.target.value)}>
-          {SCOPES.map((item) => (
-            <option key={item}>{item}</option>
+        Geography
+        <select value={geoLevel} onChange={(event) => setGeoLevel(event.target.value as (typeof GEO_LEVELS)[number][0])}>
+          {GEO_LEVELS.map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
           ))}
         </select>
+      </label>
+      <div className="two">
+        <label className="field">
+          City
+          <input value={city} onChange={(event) => setCity(event.target.value)} placeholder="San Diego" />
+        </label>
+        <label className="field">
+          State
+          <input value={stateName} onChange={(event) => setStateName(event.target.value)} placeholder="California" />
+        </label>
+      </div>
+      <label className="field">
+        Country
+        <input value={country} onChange={(event) => setCountry(event.target.value)} placeholder="United States" />
       </label>
       <label className="field">
         Topic or region

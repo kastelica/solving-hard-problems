@@ -1,21 +1,23 @@
 "use client";
 
-import { FormEvent, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useCommunity } from "@/lib/store";
 import { MESSAGE_TYPES, PROMPTS, clip, roomPosts } from "@/lib/model";
+import { geoBadge, matchesGeo, type GeoLevel } from "@/lib/geo";
 import { Star } from "lucide-react";
 import { PageFrame } from "./filters-panel";
+import { GeoLevelPills, GeoPlaceSelect } from "./geo-filters";
 import { MiniMap } from "./mini-map";
 import type { MessageType } from "@/lib/types";
-
-const SCOPES = ["All", "Near me", "San Diego", "California", "National", "Global", "Local"];
 
 export function ChatView() {
   const params = useSearchParams();
   const { data, user, open, addPost, togglePin, toggleStar, toggleResolved, seeRoom } = useCommunity();
   const [room, setRoom] = useState(Number(params.get("room") ?? 1));
-  const [scope, setScope] = useState("All");
+  const [level, setLevel] = useState<"all" | GeoLevel>("all");
+  const [geoPlace, setGeoPlace] = useState("");
+  const [near, setNear] = useState(false);
   const [query, setQuery] = useState("");
   const [tab, setTab] = useState<"Rooms" | "Talk" | "Notes">("Talk");
   const [text, setText] = useState("");
@@ -27,13 +29,15 @@ export function ChatView() {
   const rooms = useMemo(() => {
     const q = query.trim().toLowerCase();
     return data.issues.filter((item) => {
-      const where = item.siteScope || item.scope;
-      if (scope === "Near me" && !["Local", "San Diego"].includes(where)) return false;
-      if (!["All", "Near me"].includes(scope) && where !== scope) return false;
+      if (!matchesGeo(item, level, geoPlace, near)) return false;
       if (!q) return true;
-      return [item.title, item.question, data.locations[`p${item.id}`]?.label ?? ""].join(" ").toLowerCase().includes(q);
+      return [item.title, item.question, item.city, item.state, item.country, data.locations[`p${item.id}`]?.label ?? ""].join(" ").toLowerCase().includes(q);
     });
-  }, [data, scope, query]);
+  }, [data, level, geoPlace, near, query]);
+  useEffect(() => {
+    if (rooms.some((item) => item.id === room)) return;
+    if (rooms[0]) setRoom(rooms[0].id);
+  }, [rooms, room]);
 
   function send(event: FormEvent) {
     event.preventDefault();
@@ -52,13 +56,13 @@ export function ChatView() {
   }
 
   if (!issue) return null;
-  const where = [issue.siteScope || issue.scope, pin?.label || issue.placeLabel].filter(Boolean).join(" · ");
+  const where = [geoBadge(issue), pin?.label || issue.placeLabel].filter(Boolean).join(" · ");
 
   return (
     <section className="wrap commons" data-view={tab}>
       <PageFrame
         title="Chat"
-        activeCount={Number(scope !== "All") + Number(Boolean(query.trim()))}
+        activeCount={Number(level !== "all" || near) + Number(Boolean(geoPlace)) + Number(Boolean(query.trim()))}
         action={
           <button type="button" className="outline" onClick={() => open({ type: "help" })}>
             Help
@@ -66,12 +70,17 @@ export function ChatView() {
         }
         controls={
           <>
-            <div className="roomScopes" role="group" aria-label="Area">
-              {SCOPES.map((item) => (
-                <button key={item} type="button" aria-pressed={scope === item} onClick={() => setScope(item)}>
-                  {item}
-                </button>
-              ))}
+            <div className="geoFilterRow">
+              <GeoLevelPills
+                level={level}
+                near={near}
+                onNear={setNear}
+                onLevel={(value) => {
+                  setLevel(value);
+                  setGeoPlace("");
+                }}
+              />
+              <GeoPlaceSelect issues={data.issues} level={near ? "city" : level} place={geoPlace} onPlace={setGeoPlace} />
             </div>
             <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search rooms and messages" aria-label="Search rooms and messages" />
           </>
@@ -101,7 +110,7 @@ export function ChatView() {
                     }}
                   >
                     <strong>{item.title}</strong>
-                    <small className="roomWhere">{[item.siteScope || item.scope, spot?.label].filter(Boolean).join(" · ")}</small>
+                    <small className="roomWhere">{[geoBadge(item), spot?.label].filter(Boolean).join(" · ")}</small>
                     <small>{clip(item.question, 72)}</small>
                   </button>
                 );
@@ -116,9 +125,9 @@ export function ChatView() {
                 </button>
                 <p>{issue.question}</p>
                 <div className="roomPlace">
-                  <span className="scopeBadge">{issue.siteScope || issue.scope}</span>
+                  <span className="scopeBadge">{geoBadge(issue)}</span>
                   {pin || issue.placeLabel ? <span className="placeTag">{pin?.label || issue.placeLabel}</span> : <span>No single pin</span>}
-                  <a className="textLink" href={pin ? `/map?at=${pin.id}` : `/map?area=${encodeURIComponent(issue.siteScope || issue.scope)}`}>
+                  <a className="textLink" href={pin ? `/map?at=${pin.id}` : `/map?geo=${issue.geoLevel}`}>
                     View on map
                   </a>
                 </div>

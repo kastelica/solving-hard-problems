@@ -12,7 +12,11 @@ export async function POST(request: Request) {
   if (body.kind === "problem") {
     const problem = body.problem ?? {};
     const result = await saveSourcedProblem({
-      scope: String(body.scope || problem.scope || "National"),
+      scope: body.scope ? String(body.scope) : undefined,
+      geoLevel: body.geoLevel ? String(body.geoLevel) : problem.geoLevel ? String(problem.geoLevel) : undefined,
+      city: body.city == null ? null : String(body.city),
+      state: body.state == null ? null : String(body.state),
+      country: body.country == null ? null : String(body.country),
       title: String(problem.title || "").trim(),
       summary: String(problem.summary || ""),
       question: String(problem.question || ""),
