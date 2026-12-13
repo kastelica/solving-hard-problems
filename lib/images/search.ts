@@ -1,17 +1,19 @@
 import { generateStructured } from "@/lib/ai/source";
 import { isHttpsPhoto } from "@/lib/photos";
-import { assembleQueries, bulkPrompt, concreteQueries, imageBulkSchema, imageQuerySchema, imageRankSchema, queryKeepsKeywords, queryPrompt, rankPrompt, type QueryContext } from "@/lib/images/queries";
+import { assembleQueries, bulkPrompt, concreteQueries, imageBulkSchema, imageQuerySchema, imageRankSchema, queryPrompt, queryTiers, rankPrompt, type QueryContext } from "@/lib/images/queries";
 
 export const IMAGE_USER_AGENT = "SolvingHardProblems/1.0 (https://solvinghardproblems.online; admin image finder)";
-const MIN_WIDTH = 1200;
+const MIN_WIDTH = 1000;
+const MIN_ASPECT = 1.2;
+const SEARCH_BUDGET_MS = 9000;
 const MAX_BYTES = 15 * 1024 * 1024;
 const ALLOWED_MIME = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
 
 const REJECT =
-  /\b(logo|logos|wordmark|flag|flags|coat of arms|emblem|seal|seals|icon|icons|diagram|diagrams|schematic|flowchart|chart|charts|graph|graphs|infographic|infographics|map|maps|locator|svg|portrait|portraits|headshot|headshots|screenshot|screenshots|barcode|qr code|illustration|illustrations|drawing|drawings|painting|paintings|cartoon|cartoons|clipart|woodcut|etching)\b/i;
+  /\b(logo|logos|wordmark|flag|flags|coat of arms|emblem|seal|seals|icon|icons|diagram|diagrams|schematic|flowchart|chart|charts|graph|graphs|infographic|infographics|map|maps|locator|svg|portrait|portraits|headshot|headshots|screenshot|screenshots|barcode|qr code|illustration|illustrations|drawing|drawings|painting|paintings|cartoon|cartoons|clipart|woodcut|etching|spline|dataset|histogram|scatter plot)\b/i;
 
 const ARCHIVAL =
-  /\b(postcard|postcards|modis|landsat|engraving|engravings|lithograph|lithographs|daguerreotype|stereograph|stereographs|manuscript|manuscripts)\b|\bsatellite\b|\bscans?\b|\bhistorical documents?\b/i;
+  /\b(postcard|postcards|modis|landsat|engraving|engravings|lithograph|lithographs|daguerreotype|stereograph|stereographs|manuscript|manuscripts|policy levers|impact pathway|time points)\b|\bsatellite\b|\bscans?\b|\bhistorical documents?\b|\be\.g\./i;
 
 export type ImageCandidate = {
   id: string;
@@ -57,7 +59,7 @@ export function rejectReason(input: { title: string; description?: string; categ
   if (mime.includes("svg") || url.includes(".svg")) return "svg";
   if (mime && !ALLOWED_MIME.has(mime)) return "mime";
   if (!Number.isFinite(input.width) || input.width < minWidth) return "narrow";
-  if (!Number.isFinite(input.height) || input.height <= 0 || input.width <= input.height) return "not-landscape";
+  if (!Number.isFinite(input.height) || input.height <= 0 || input.width / input.height < MIN_ASPECT) return "not-landscape";
   const blob = [input.title, input.description || "", ...(input.categories || [])].join("\n");
   const keywords = input.keywords || "";
   if (REJECT.test(blob)) return "non-photo";
@@ -86,12 +88,15 @@ function metaValue(record: unknown, key: string) {
   return typeof value === "string" ? stripHtml(value) : "";
 }
 
-async function fetchJson(url: string, headers: Record<string, string>) {
+async function fetchJson(url: string, headers: Record<string, string>, timeoutMs = 4000) {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 12000);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const response = await fetch(url, { headers: { "user-agent": IMAGE_USER_AGENT, accept: "application/json", ...headers }, signal: controller.signal });
-    if (!response.ok) throw new Error(`${response.status}`);
+    if (!response.ok) {
+      const detail = await response.text().catch(() => "");
+      throw new Error(`${response.status} ${detail.replace(/\s+/g, " ").slice(0, 100)}`.trim());
+    }
     return (await response.json()) as unknown;
   } finally {
     clearTimeout(timer);
@@ -154,7 +159,7 @@ export async function searchWikimedia(query: string, keywords = ""): Promise<Gat
     generator: "search",
     gsrsearch: `filetype:bitmap ${query}`,
     gsrnamespace: "6",
-    gsrlimit: "20",
+    gsrlimit: "12",
     prop: "imageinfo|categories",
     iiprop: "url|size|mime|extmetadata",
     iiurlwidth: "1600",
@@ -186,7 +191,7 @@ export async function searchWikimedia(query: string, keywords = ""): Promise<Gat
     const thumbWidth = Number(info.thumbwidth);
     const thumbHeight = Number(info.thumbheight);
     if (rejectReason({ title, description, categories, mime, width, height, url: original, keywords })) continue;
-    const useThumb = thumb && thumbWidth >= MIN_WIDTH && thumbWidth > thumbHeight;
+    const useThumb = thumb && thumbWidth >= MIN_WIDTH && thumbHeight > 0 && thumbWidth / thumbHeight >= MIN_ASPECT;
     const url = useThumb ? thumb : original;
     const host = hostOf(url);
     if (!isFetchableHttps(url) || (host !== "upload.wikimedia.org" && host !== "thumb.wikimedia.org")) continue;
@@ -239,12 +244,13 @@ function openverseLicense(license: string, version: string) {
 export async function searchOpenverse(query: string, keywords = ""): Promise<Gathered[]> {
   const params = new URLSearchParams({
     q: query,
-    page_size: "20",
+    page_size: "12",
     aspect_ratio: "wide",
     category: "photograph",
     mature: "false",
   });
-  const payload = (await fetchJson(`https://api.openverse.org/v1/images/?${params}`, {})) as { results?: Record<string, unknown>[] };
+  const payload = (await fetchJson(`https://api.openverse.org/v1/images/?${params}`, {})) as { results?: Record<string, unknown>[]; detail?: unknown };
+  if (payload.detail) throw new Error(String(payload.detail).replace(/\s+/g, " ").slice(0, 140));
   const found: Gathered[] = [];
   for (const photo of payload.results || []) {
     const url = String(photo.url || "");
@@ -253,7 +259,7 @@ export async function searchOpenverse(query: string, keywords = ""): Promise<Gat
     const height = Number(photo.height);
     const title = String(photo.title || "");
     if (photo.category && photo.category !== "photograph") continue;
-    if (rejectReason({ title, mime: "image/jpeg", width, height, url, keywords, minWidth: 1000 })) continue;
+    if (rejectReason({ title, mime: "image/jpeg", width, height, url, keywords })) continue;
     if (!isFetchableHttps(url)) continue;
     const source = String(photo.foreign_landing_url || "");
     const license = openverseLicense(String(photo.license || ""), String(photo.license_version || ""));
@@ -361,58 +367,81 @@ async function mapPool<T, R>(items: T[], limit: number, run: (item: T) => Promis
   return out;
 }
 
-async function queriesFor(input: FindContext, notes: string[]) {
-  const previous = input.previousQueries ?? [];
-  try {
-    const output = await generateStructured(imageQuerySchema, queryPrompt(input, input.attempt || 1, previous), input.model);
-    const fromModel = output.queries.map((item) => item.query);
-    const queries = assembleQueries(input, fromModel, previous);
-    const kept = fromModel.filter((query) => queries.some((item) => item.toLowerCase() === query.replace(/\s+/g, " ").trim().toLowerCase()));
-    if (kept.length && queries.length) return { queries, source: "model" as const };
-    if (queries.length) return { queries, source: "fallback" as const };
-  } catch (error) {
-    notes.push(error instanceof Error ? error.message : "The model could not write search queries.");
-  }
-  return { queries: assembleQueries(input, [], previous), source: "fallback" as const };
+function providerError(error: unknown) {
+  if (error instanceof Error && error.name === "AbortError") return "timed out";
+  return error instanceof Error ? error.message : "search failed";
 }
 
-async function collect(queries: string[], perQuery: number, notes: string[], keywords = "") {
-  const gathered: Gathered[] = [];
+async function searchProviders(query: string, keywords: string, notes: string[]) {
+  const run = async (name: string, search: () => Promise<Gathered[]>) => {
+    try {
+      return await search();
+    } catch (error) {
+      notes.push(`${name}: ${providerError(error)}`);
+      return [] as Gathered[];
+    }
+  };
+  const batches = await Promise.all([
+    run("Wikimedia", () => searchWikimedia(query, keywords)),
+    run("Openverse", () => searchOpenverse(query, keywords)),
+    run("Unsplash", () => searchUnsplash(query, keywords)),
+    run("Pexels", () => searchPexels(query, keywords)),
+  ]);
+  return batches.flat().slice(0, 8);
+}
+
+function dedupeGathered(items: Gathered[]) {
   const seen = new Set<string>();
+  const unique: Gathered[] = [];
+  for (const item of items) {
+    const url = item.url.split("?")[0];
+    const title = (item.description || item.title).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().slice(0, 80);
+    if (seen.has(url) || (title && seen.has(`t:${title}`))) continue;
+    seen.add(url);
+    if (title) seen.add(`t:${title}`);
+    unique.push(item);
+  }
+  return unique;
+}
+
+function heuristicScore(item: Gathered, queries: string[]) {
+  const blob = `${item.title} ${item.description}`.toLowerCase();
+  let score = 0;
   for (const query of queries) {
-    const batches = await Promise.all([
-      searchWikimedia(query, keywords).catch((error: unknown) => {
-        notes.push(`Wikimedia: ${error instanceof Error ? error.message : "search failed"}`);
-        return [] as Gathered[];
-      }),
-      searchOpenverse(query, keywords).catch((error: unknown) => {
-        notes.push(`Openverse: ${error instanceof Error ? error.message : "search failed"}`);
-        return [] as Gathered[];
-      }),
-      searchUnsplash(query, keywords).catch(() => [] as Gathered[]),
-      searchPexels(query, keywords).catch(() => [] as Gathered[]),
-    ]);
-    for (const batch of batches) {
-      for (const item of batch.slice(0, perQuery)) {
-        if (seen.has(item.url)) continue;
-        seen.add(item.url);
-        gathered.push(item);
-      }
+    const phrase = query.toLowerCase();
+    if (phrase && blob.includes(phrase)) score += 6;
+    for (const word of phrase.split(" ")) {
+      if (word.length >= 4 && blob.includes(word)) score += 2;
     }
   }
-  return gathered;
+  if (item.width >= 1600) score += 1;
+  return score;
 }
 
-async function keepValid(items: Gathered[], limit: number) {
-  const checked = await mapPool(items.slice(0, 16), 4, async (item) => {
-    const result = await validateImageUrl(item.url);
-    return result.ok ? item : null;
-  });
-  return checked.filter((item): item is Gathered => item != null).slice(0, limit);
+function byHeuristic(items: Gathered[], queries: string[]) {
+  return [...items].sort((a, b) => heuristicScore(b, queries) - heuristicScore(a, queries) || b.width - a.width);
+}
+
+async function queriesFor(input: FindContext, notes: string[]) {
+  const previous = input.previousQueries ?? [];
+  const fallback = () => ({ queries: queryTiers(input, previous).flat(), source: "fallback" as const });
+  try {
+    const output = await Promise.race([
+      generateStructured(imageQuerySchema, queryPrompt(input, input.attempt || 1, previous), input.model),
+      new Promise<never>((_, reject) => setTimeout(() => reject(new Error("query model timed out")), 2500)),
+    ]);
+    const fromModel = output.queries.map((item) => item.query);
+    const queries = assembleQueries(input, fromModel, previous);
+    if (queries.length) return { queries, source: fromModel.length ? ("model" as const) : ("fallback" as const) };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "";
+    if (message && !/AI Gateway is not connected/i.test(message)) notes.push(message);
+  }
+  return fallback();
 }
 
 async function rank(items: Gathered[], subject: string, model?: string) {
-  if (!items.length) return items;
+  if (!items.length) return null;
   try {
     const labeled = items.map((item, index) => ({
       id: `c${index + 1}`,
@@ -420,15 +449,18 @@ async function rank(items: Gathered[], subject: string, model?: string) {
       description: item.description,
       provider: item.provider,
     }));
-    const output = await generateStructured(imageRankSchema, rankPrompt(subject, labeled), model);
+    const output = await Promise.race([
+      generateStructured(imageRankSchema, rankPrompt(subject, labeled), model),
+      new Promise<never>((_, reject) => setTimeout(() => reject(new Error("rank timed out")), 3000)),
+    ]);
     const order = new Map(output.picks.map((pick, index) => [pick.id, { index, keep: pick.keep }]));
     const kept = items
       .map((item, index) => ({ item, pick: order.get(`c${index + 1}`) }))
       .filter((row) => row.pick?.keep === true);
     kept.sort((a, b) => (a.pick?.index ?? 99) - (b.pick?.index ?? 99));
-    return kept.map((row) => row.item).slice(0, 8);
+    return kept.map((row) => row.item);
   } catch {
-    return items.slice(0, 8);
+    return null;
   }
 }
 
@@ -448,25 +480,58 @@ function withIds(items: Gathered[]): ImageCandidate[] {
   }));
 }
 
+function trustedImageHost(url: string) {
+  const host = hostOf(url);
+  return (
+    host === "upload.wikimedia.org" ||
+    host === "thumb.wikimedia.org" ||
+    host.endsWith("staticflickr.com") ||
+    host.endsWith("unsplash.com") ||
+    host.endsWith("pexels.com") ||
+    host === "api.openverse.org"
+  );
+}
+
+async function confirmImages(items: Gathered[]) {
+  const checked = await mapPool(items.slice(0, 12), 6, async (item) => {
+    if (trustedImageHost(item.url)) return item;
+    const result = await validateImageUrl(item.url);
+    return result.ok ? item : null;
+  });
+  return checked.filter((item): item is Gathered => item != null);
+}
+
 export async function findImages(input: FindContext) {
   const notes: string[] = [];
+  const started = Date.now();
   const exact = (input.query || "").replace(/\s+/g, " ").trim();
-  const planned = exact ? { queries: [exact], source: "query" as const } : await queriesFor(input, notes);
-  const { queries, source } = planned;
-  if (!queries.length) return { candidates: [] as ImageCandidate[], queries, querySource: source, notes: ["Add a title or keywords to search."] };
   const keywords = (input.keywords || "").trim();
-  const gathered = await collect(queries, 4, notes, keywords);
-  const tokens = [...new Set(queries.join(" ").toLowerCase().split(/[^a-z0-9]+/).filter((word) => word.length >= 4))];
-  const focused = gathered.filter((item) => {
-    const blob = `${item.title} ${item.description}`;
-    if (keywords) return queryKeepsKeywords(blob, keywords);
-    return tokens.some((token) => blob.toLowerCase().includes(token));
-  });
-  const pool = keywords ? (focused.length ? focused : gathered) : focused.length >= 4 ? focused : gathered;
-  const valid = await keepValid(pool, 12);
+  const tiers = exact ? [[exact]] : queryTiers(input, input.previousQueries ?? []);
+  let source: "model" | "fallback" | "query" = exact ? "query" : "fallback";
+  if (!exact) {
+    const planned = await queriesFor(input, notes);
+    if (planned.source === "model" && planned.queries.length) {
+      tiers[0] = planned.queries;
+      source = "model";
+    }
+  }
+  const searched: string[] = [];
+  let gathered: Gathered[] = [];
+  for (const tier of tiers) {
+    if (!tier.length) continue;
+    if (gathered.length >= 6 || Date.now() - started > SEARCH_BUDGET_MS) break;
+    const batches = await Promise.all(tier.map((query) => searchProviders(query, keywords, notes)));
+    searched.push(...tier);
+    gathered = dedupeGathered([...gathered, ...batches.flat()]);
+  }
+  if (!searched.length) return { candidates: [] as ImageCandidate[], queries: searched, querySource: source, notes: ["Add a title or keywords to search."] };
+  const confirmed = await confirmImages(gathered);
+  const ordered = byHeuristic(confirmed, searched);
   const subject = [input.keywords, input.title, input.question].filter(Boolean).join(". ");
-  const ranked = await rank(valid, subject, input.model);
-  return { candidates: withIds(ranked).slice(0, 8), queries, querySource: source, notes };
+  const ranked = ordered.length && Date.now() - started < SEARCH_BUDGET_MS ? await rank(ordered.slice(0, 12), subject, input.model) : null;
+  const chosen = ranked && ranked.length ? dedupeGathered([...ranked, ...ordered]).slice(0, 8) : ordered.slice(0, 8);
+  if (!chosen.length) notes.push("Every photo source returned no usable image.");
+  return { candidates: withIds(chosen), queries: searched, querySource: source, notes };
 }
 
 export async function validatePastedUrl(raw: string): Promise<{ candidate: ImageCandidate } | { error: string }> {
@@ -533,8 +598,8 @@ export async function findTopImages(problems: BulkProblem[], model?: string) {
   const proposals = await mapPool(slice, 2, async (problem) => {
     const query = queries.get(problem.id) || concreteQueries(problem)[0] || "";
     if (!query) return { id: problem.id, candidate: null as ImageCandidate | null };
-    const gathered = await collect([query], 4, notes, problem.keywords || "");
-    const valid = await keepValid(gathered, 1);
+    const gathered = await searchProviders(query, problem.keywords || "", notes);
+    const valid = await confirmImages(byHeuristic(dedupeGathered(gathered), [query]));
     const candidate = valid[0] ? withIds(valid)[0] : null;
     return { id: problem.id, candidate };
   });
