@@ -9,7 +9,7 @@ export default async function AdminHome() {
   const onVercel = onVercelDeployment();
   return (
     <section>
-      <p className="eyebrow">Desk</p>
+      <p className="eyebrow">Admin</p>
       <h1>Overview</h1>
       <p className="lede">Live counts from the shp schema, and whether the tools behind Promote are connected.</p>
       {!counts.configured ? <p className="authNote">Supabase service role is not configured, so these counts are empty.</p> : null}

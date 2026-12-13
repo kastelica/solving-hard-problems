@@ -1,6 +1,6 @@
 # Solving Hard Problems
 
-Community desk for local problems, ideas, meetings, and chat. Next.js App Router, TypeScript, styled as a warm editorial paper. Data lives in the Supabase `shp` schema when configured, and falls back to a small starter set in the browser when it is not.
+Community site for local problems, ideas, meetings, and chat. Next.js App Router, TypeScript, styled as a warm editorial paper. Data lives in the Supabase `shp` schema when configured, and falls back to a small starter set in the browser when it is not.
 
 ## Scripts
 

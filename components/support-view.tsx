@@ -111,7 +111,7 @@ export function SupportView() {
         href: "/problems",
         value: issues.length,
         label: issues.length === 1 ? "Published problem" : "Published problems",
-        hint: "On the desk",
+        hint: "Listed here",
       },
       {
         href: "/map",
@@ -232,7 +232,7 @@ export function SupportView() {
             </p>
           </div>
           {metrics.length ? (
-            <nav className={styles.impact} data-count={metrics.length} aria-label="What's on the desk">
+            <nav className={styles.impact} data-count={metrics.length} aria-label="What's published">
               {metrics.map((metric) => (
                 <Link key={metric.href} href={metric.href}>
                   <span className={styles.impactValue}>{metric.value}</span>
@@ -398,7 +398,7 @@ export function SupportView() {
                 <h3>Add a problem or an idea</h3>
                 <p>
                   <Link href="/problems">Add a problem</Link>
-                  {" on the desk, or "}
+                  {" here, or "}
                   <Link href="/ideas">add an idea</Link>
                   {" for one that is already listed."}
                 </p>
@@ -487,7 +487,7 @@ export function SupportView() {
         </dl>
       </section>
 
-      <p className={styles.close}>The desk stays open either way. Read a problem, leave an idea, or come to a meeting when you have the time.</p>
+      <p className={styles.close}>The site stays open either way. Read a problem, leave an idea, or come to a meeting when you have the time.</p>
     </article>
   );
 }

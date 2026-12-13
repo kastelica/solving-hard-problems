@@ -8,7 +8,7 @@ export async function generateMetadata({ searchParams }: Props) {
   const params = await searchParams;
   return pageMetadata({
     title: "Ideas",
-    description: "Short proposals for problems on the desk, each with a measure and a tradeoff.",
+    description: "Short proposals for problems already listed, each with a measure and a tradeoff.",
     path: "/ideas",
     noindex: queryHas(params, ["idea", "q"]),
   });

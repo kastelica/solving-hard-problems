@@ -504,7 +504,7 @@ export function ProblemForm({
               </button>
             </div>
           </div>
-          <p className="hint">Drafts stay off the public desk. Only an admin can open the brief, and it shows a Draft banner.</p>
+          <p className="hint">Drafts stay off the public site. Only an admin can open the brief, and it shows a Draft banner.</p>
           <button className="primary" type="submit" disabled={saving}>
             {saving ? "Saving…" : values.status === "draft" ? "Save draft" : "Publish problem"}
           </button>

@@ -287,7 +287,7 @@ export async function saveSourcedEvent(input: {
   const issueId = positiveInt(input.issueId);
   if (!issueId) return { saved: false as const, error: "Pick a problem." };
   const present = await db.from("issues").select("id").eq("id", issueId).maybeSingle();
-  if (present.error || !present.data) return { saved: false as const, error: present.error?.message ?? "That problem is no longer on the desk." };
+  if (present.error || !present.data) return { saved: false as const, error: present.error?.message ?? "We couldn't find that problem." };
   const when = new Date(coerceStartsAt(input.startsAt));
   const format = coerceFormat(input.format);
   const today = new Date();
@@ -341,10 +341,10 @@ export async function saveSourcedDiscussion(input: {
   const issueId = positiveInt(input.issueId);
   if (!issueId) return { saved: false as const, error: "Pick a problem." };
   const present = await db.from("issues").select("id").eq("id", issueId).maybeSingle();
-  if (present.error || !present.data) return { saved: false as const, error: present.error?.message ?? "That problem is no longer on the desk." };
+  if (present.error || !present.data) return { saved: false as const, error: present.error?.message ?? "We couldn't find that problem." };
   const type = coerceChatType(input.type);
   const kind = coercePostKind(type);
-  const { data, error } = await db.from("posts").insert({ issue_id: issueId, kind, author: "Desk", body, example: false, ...imageColumns(input) }).select("id").single();
+  const { data, error } = await db.from("posts").insert({ issue_id: issueId, kind, author: "Editor", body, example: false, ...imageColumns(input) }).select("id").single();
   if (error || !data) return { saved: false as const, error: error?.message ?? "Could not save the post." };
   const id = Number(data.id);
   const meta = await db.from("chat_meta").insert({
@@ -617,9 +617,9 @@ export async function saveSourcedIdea(input: {
   const body = input.body.trim();
   if (!body) return { saved: false as const, error: "The idea is empty." };
   const present = await db.from("issues").select("id").eq("id", issueId).maybeSingle();
-  if (present.error || !present.data) return { saved: false as const, error: present.error?.message ?? "That problem is no longer on the desk." };
+  if (present.error || !present.data) return { saved: false as const, error: present.error?.message ?? "We couldn't find that problem." };
   const shortTitle = String(input.shortTitle || "").trim();
-  const row = { issue_id: issueId, kind: 3, author: "Desk", body, example: false, ...imageColumns(input), ...(shortTitle ? { short_title: shortTitle.slice(0, 80) } : {}) };
+  const row = { issue_id: issueId, kind: 3, author: "Editor", body, example: false, ...imageColumns(input), ...(shortTitle ? { short_title: shortTitle.slice(0, 80) } : {}) };
   let inserted = await db.from("posts").insert(row).select("id").single();
   if (inserted.error && shortTitle && /short_title/i.test(inserted.error.message)) {
     const { short_title: _shortTitle, ...withoutTitle } = row;
