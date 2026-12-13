@@ -1,3 +1,4 @@
+import { isGeoLevel, legacyScope, type GeoLevel } from "./geo";
 import { isHttpsPhoto } from "./photos";
 import { supabaseAdmin } from "./repository";
 
@@ -27,7 +28,8 @@ export type PromoPost = {
   issueId: number | null;
 };
 
-const SCOPES = ["San Diego", "California", "National"] as const;
+const ISSUE_CURATION_COLUMNS =
+  "id, title, scope, site_scope, place_label, question, featured, featured_rank, image_url, image_alt, image_credit, geo_level, city, state, country";
 
 function shp() {
   const client = supabaseAdmin();
@@ -48,7 +50,7 @@ export async function overviewCounts() {
   const db = shp();
   const empty = {
     configured: false,
-    problems: { "San Diego": 0, California: 0, National: 0, other: 0, total: 0 },
+    problems: { city: 0, state: 0, country: 0, global: 0, total: 0 },
     locations: 0,
     edges: 0,
     profiles: 0,
@@ -57,19 +59,23 @@ export async function overviewCounts() {
   };
   if (!db) return empty;
   const [issues, locations, edges, profiles, outreach, promo] = await Promise.all([
-    db.from("issues").select("scope, site_scope"),
+    db.from("issues").select("geo_level, scope, site_scope"),
     db.from("locations").select("id", { count: "exact", head: true }),
     db.from("edges").select("id", { count: "exact", head: true }),
     db.from("profiles").select("id", { count: "exact", head: true }),
     db.from("outreach_targets").select("id", { count: "exact", head: true }),
     db.from("promo_posts").select("id", { count: "exact", head: true }),
   ]);
-  const problems = { "San Diego": 0, California: 0, National: 0, other: 0, total: 0 };
-  for (const row of issues.data ?? []) {
-    const scope = String(row.site_scope || row.scope || "");
+  let issueRows: Array<{ geo_level?: string | null; scope?: string | null; site_scope?: string | null }> = issues.data ?? [];
+  if (issues.error) {
+    const fallback = await db.from("issues").select("scope, site_scope");
+    issueRows = fallback.data ?? [];
+  }
+  const problems = { city: 0, state: 0, country: 0, global: 0, total: 0 };
+  for (const row of issueRows) {
+    const level = isGeoLevel(row.geo_level) ? row.geo_level : row.scope === "Global" ? "global" : row.scope === "National" ? "country" : row.scope === "California" ? "state" : "city";
     problems.total += 1;
-    if (scope === "San Diego" || scope === "California" || scope === "National") problems[scope] += 1;
-    else problems.other += 1;
+    problems[level] += 1;
   }
   return {
     configured: true,
@@ -88,6 +94,10 @@ export type IssueCuration = {
   scope: string;
   siteScope: string | null;
   placeLabel: string | null;
+  geoLevel: GeoLevel;
+  city: string | null;
+  state: string | null;
+  country: string | null;
   question: string;
   featured: boolean;
   featuredRank: number | null;
@@ -101,25 +111,13 @@ export async function listIssueCuration(): Promise<{ configured: boolean; issues
   if (!db) return { configured: false, issues: [], error: null };
   const { data, error } = await db
     .from("issues")
-    .select("id, title, scope, site_scope, place_label, question, featured, featured_rank, image_url, image_alt, image_credit")
+    .select(ISSUE_CURATION_COLUMNS)
     .order("title");
   if (error) return { configured: true, issues: [], error: error.message };
   return {
     configured: true,
     error: null,
-    issues: (data ?? []).map((row) => ({
-      id: Number(row.id),
-      title: String(row.title),
-      scope: String(row.scope ?? ""),
-      siteScope: (row.site_scope as string | null) ?? null,
-      placeLabel: (row.place_label as string | null) ?? null,
-      question: String(row.question ?? ""),
-      featured: row.featured === true,
-      featuredRank: row.featured_rank == null ? null : Number(row.featured_rank),
-      imageUrl: (row.image_url as string | null) ?? null,
-      imageAlt: (row.image_alt as string | null) ?? null,
-      imageCredit: (row.image_credit as string | null) ?? null,
-    })),
+    issues: (data ?? []).map((row) => curationFromRow(row)),
   };
 }
 
@@ -163,28 +161,59 @@ export async function updateIssueCuration(id: number, body: Record<string, unkno
     if (credit instanceof Error) return { saved: false as const, error: credit.message };
     row.image_credit = credit;
   }
+  if ("geoLevel" in body) {
+    if (!isGeoLevel(body.geoLevel)) return { saved: false as const, error: "Geography level must be city, state, country, or global." };
+    row.geo_level = body.geoLevel;
+  }
+  if ("city" in body) {
+    const city = cleanText(body.city, 120);
+    if (city instanceof Error) return { saved: false as const, error: city.message };
+    row.city = city;
+  }
+  if ("state" in body) {
+    const state = cleanText(body.state, 120);
+    if (state instanceof Error) return { saved: false as const, error: state.message };
+    row.state = state;
+  }
+  if ("country" in body) {
+    const country = cleanText(body.country, 120);
+    if (country instanceof Error) return { saved: false as const, error: country.message };
+    row.country = country;
+  }
+  if (isGeoLevel(row.geo_level)) {
+    const scope = legacyScope({
+      geoLevel: row.geo_level,
+      city: typeof row.city === "string" ? row.city : null,
+      state: typeof row.state === "string" ? row.state : null,
+      country: typeof row.country === "string" ? row.country : null,
+    });
+    row.scope = scope;
+    row.site_scope = scope;
+  }
   if (!Object.keys(row).length) return { saved: false as const, error: "Nothing to save." };
-  const { data, error } = await db
-    .from("issues")
-    .update(row)
-    .eq("id", id)
-    .select("id, title, scope, site_scope, place_label, question, featured, featured_rank, image_url, image_alt, image_credit")
-    .maybeSingle();
+  const { data, error } = await db.from("issues").update(row).eq("id", id).select(ISSUE_CURATION_COLUMNS).maybeSingle();
   if (error || !data) return { saved: false as const, error: error?.message ?? "Problem not found." };
-  const issue: IssueCuration = {
-    id: Number(data.id),
-    title: String(data.title),
-    scope: String(data.scope ?? ""),
-    siteScope: (data.site_scope as string | null) ?? null,
-    placeLabel: (data.place_label as string | null) ?? null,
-    question: String(data.question ?? ""),
-    featured: data.featured === true,
-    featuredRank: data.featured_rank == null ? null : Number(data.featured_rank),
-    imageUrl: (data.image_url as string | null) ?? null,
-    imageAlt: (data.image_alt as string | null) ?? null,
-    imageCredit: (data.image_credit as string | null) ?? null,
+  return { saved: true as const, issue: curationFromRow(data) };
+}
+
+function curationFromRow(row: Record<string, unknown>): IssueCuration {
+  return {
+    id: Number(row.id),
+    title: String(row.title),
+    scope: String(row.scope ?? ""),
+    siteScope: (row.site_scope as string | null) ?? null,
+    placeLabel: (row.place_label as string | null) ?? null,
+    geoLevel: isGeoLevel(row.geo_level) ? row.geo_level : "city",
+    city: (row.city as string | null) ?? null,
+    state: (row.state as string | null) ?? null,
+    country: (row.country as string | null) ?? null,
+    question: String(row.question ?? ""),
+    featured: row.featured === true,
+    featuredRank: row.featured_rank == null ? null : Number(row.featured_rank),
+    imageUrl: (row.image_url as string | null) ?? null,
+    imageAlt: (row.image_alt as string | null) ?? null,
+    imageCredit: (row.image_credit as string | null) ?? null,
   };
-  return { saved: true as const, issue };
 }
 
 const DISCUSSION_KIND: Record<string, number> = { Message: 0, Question: 0, Evidence: 1, Concern: 2, Action: 4 };
@@ -281,7 +310,11 @@ export async function listIssues(): Promise<IssueOption[]> {
 }
 
 export async function saveSourcedProblem(input: {
-  scope: string;
+  scope?: string;
+  geoLevel?: string;
+  city?: string | null;
+  state?: string | null;
+  country?: string | null;
   title: string;
   summary: string;
   question: string;
@@ -295,7 +328,13 @@ export async function saveSourcedProblem(input: {
 }) {
   const db = shp();
   if (!db) return { saved: false as const, error: "Supabase is not configured." };
-  const scope = SCOPES.includes(input.scope as (typeof SCOPES)[number]) ? input.scope : "National";
+  const geo = {
+    geoLevel: isGeoLevel(input.geoLevel) ? input.geoLevel : input.scope === "Global" ? "global" : input.scope === "National" ? "country" : input.scope === "California" ? "state" : "city",
+    city: input.city?.trim() || null,
+    state: input.state?.trim() || null,
+    country: input.country?.trim() || null,
+  } as const;
+  const scope = legacyScope(geo);
   let slug = slugify(input.title);
   const { data: taken } = await db.from("issues").select("slug").ilike("slug", `${slug}%`);
   const used = new Set((taken ?? []).map((row) => String(row.slug)));
@@ -320,6 +359,10 @@ export async function saveSourcedProblem(input: {
       why_now: input.stakes,
       root_causes: input.rootCauses,
       place_label: input.placeLabel || null,
+      geo_level: geo.geoLevel,
+      city: geo.city,
+      state: geo.state,
+      country: geo.country,
       latitude: lat,
       longitude: lng,
       related_slugs: input.relatedSlugs.filter(Boolean),

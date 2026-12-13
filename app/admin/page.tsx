@@ -14,9 +14,10 @@ export default async function AdminHome() {
       <p className="lede">Live counts from the shp schema, and whether the tools behind Promote are connected.</p>
       {!counts.configured ? <p className="authNote">Supabase service role is not configured, so these counts are empty.</p> : null}
       <dl className="statGrid">
-        <Stat label="San Diego" value={counts.problems["San Diego"]} />
-        <Stat label="California" value={counts.problems.California} />
-        <Stat label="National" value={counts.problems.National} />
+        <Stat label="City" value={counts.problems.city} />
+        <Stat label="State" value={counts.problems.state} />
+        <Stat label="Country" value={counts.problems.country} />
+        <Stat label="Global" value={counts.problems.global} />
         <Stat label="All problems" value={counts.problems.total} />
         <Stat label="Locations" value={counts.locations} />
         <Stat label="Edges" value={counts.edges} />

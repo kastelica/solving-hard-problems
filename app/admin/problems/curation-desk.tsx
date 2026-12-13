@@ -1,7 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { CoverFrame } from "@/components/problem-photo";
+import { GEO_LEVELS, geoBadge, type GeoLevel } from "@/lib/geo";
 import type { IssueCuration } from "@/lib/desk";
 
 export function CurationDesk({ initial }: { initial: IssueCuration[] }) {
@@ -11,17 +12,28 @@ export function CurationDesk({ initial }: { initial: IssueCuration[] }) {
   const [featuredOnly, setFeaturedOnly] = useState(false);
   const [photoOnly, setPhotoOnly] = useState(false);
   const [drafts, setDrafts] = useState<Record<number, Pick<IssueCuration, "imageUrl" | "imageAlt" | "imageCredit" | "featuredRank">>>({});
+  const [places, setPlaces] = useState<Record<number, { geoLevel: GeoLevel; city: string; state: string; country: string }>>({});
   const [notes, setNotes] = useState<Record<number, string>>({});
-  const scopes = useMemo(() => ["All", ...new Set(rows.map((row) => row.siteScope || row.scope).filter(Boolean))].sort((a, b) => (a === "All" ? -1 : b === "All" ? 1 : a.localeCompare(b))), [rows]);
+  const scopes = ["All", "City", "State", "Country", "Global"];
   const shown = rows.filter((row) => {
-    const label = row.siteScope || row.scope;
-    if (scope !== "All" && label !== scope) return false;
+    if (scope !== "All" && row.geoLevel !== scope.toLowerCase()) return false;
     if (featuredOnly && !row.featured) return false;
     if (photoOnly && !row.imageUrl) return false;
     const q = query.trim().toLowerCase();
     if (!q) return true;
-    return [row.title, row.scope, row.siteScope, row.placeLabel, row.question].join(" ").toLowerCase().includes(q);
+    return [row.title, row.scope, row.city, row.state, row.country, row.placeLabel, row.question].join(" ").toLowerCase().includes(q);
   });
+
+  function placeOf(row: IssueCuration) {
+    return places[row.id] ?? { geoLevel: row.geoLevel, city: row.city ?? "", state: row.state ?? "", country: row.country ?? "" };
+  }
+
+  function setPlace(row: IssueCuration, patch: Partial<{ geoLevel: GeoLevel; city: string; state: string; country: string }>) {
+    setPlaces((current) => {
+      const base = current[row.id] ?? { geoLevel: row.geoLevel, city: row.city ?? "", state: row.state ?? "", country: row.country ?? "" };
+      return { ...current, [row.id]: { ...base, ...patch } };
+    });
+  }
 
   function draftOf(row: IssueCuration) {
     return drafts[row.id] ?? { imageUrl: row.imageUrl, imageAlt: row.imageAlt, imageCredit: row.imageCredit, featuredRank: row.featuredRank };
@@ -53,6 +65,11 @@ export function CurationDesk({ initial }: { initial: IssueCuration[] }) {
       return;
     }
     setRows((current) => current.map((row) => (row.id === id ? payload.issue : row)));
+    setPlaces((current) => {
+      const next = { ...current };
+      delete next[id];
+      return next;
+    });
     setDrafts((current) => {
       const next = { ...current };
       delete next[id];
@@ -69,8 +86,8 @@ export function CurationDesk({ initial }: { initial: IssueCuration[] }) {
           <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Title or scope" aria-label="Search problems" />
         </label>
         <label>
-          Scope
-          <select value={scope} onChange={(event) => setScope(event.target.value)} aria-label="Filter by scope">
+          Geography
+          <select value={scope} onChange={(event) => setScope(event.target.value)} aria-label="Filter by geography">
             {scopes.map((item) => (
               <option key={item}>{item}</option>
             ))}
@@ -95,9 +112,49 @@ export function CurationDesk({ initial }: { initial: IssueCuration[] }) {
               <div>
                 <h3>{row.title}</h3>
                 <p>
-                  <span className="scopeBadge">{(row.siteScope || row.scope).toUpperCase()}</span>
+                  <span className="scopeBadge">{geoBadge(placeOf(row))}</span>
                   {row.placeLabel ? <span className="featuredPlace"> {row.placeLabel}</span> : null}
                 </p>
+                <div className="curationGeo">
+                  <label className="field">
+                    Geography
+                    <select
+                      aria-label={`Geography level for ${row.title}`}
+                      value={placeOf(row).geoLevel}
+                      onChange={(event) => setPlace(row, { geoLevel: event.target.value as GeoLevel })}
+                    >
+                      {GEO_LEVELS.map((level) => (
+                        <option key={level} value={level}>
+                          {level[0].toUpperCase() + level.slice(1)}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <div className="two">
+                    <label className="field">
+                      City
+                      <input value={placeOf(row).city} onChange={(event) => setPlace(row, { city: event.target.value })} />
+                    </label>
+                    <label className="field">
+                      State
+                      <input value={placeOf(row).state} onChange={(event) => setPlace(row, { state: event.target.value })} />
+                    </label>
+                  </div>
+                  <label className="field">
+                    Country
+                    <input value={placeOf(row).country} onChange={(event) => setPlace(row, { country: event.target.value })} />
+                  </label>
+                  <button
+                    type="button"
+                    className="outline"
+                    onClick={() => {
+                      const place = placeOf(row);
+                      save(row.id, { geoLevel: place.geoLevel, city: place.city, state: place.state, country: place.country }, "Geography saved.");
+                    }}
+                  >
+                    Save geography
+                  </button>
+                </div>
                 <div className="curationFlags">
                   <button
                     type="button"

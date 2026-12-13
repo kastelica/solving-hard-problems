@@ -6,11 +6,13 @@ import type { Map as LeafletMap, LayerGroup } from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { useCommunity } from "@/lib/store";
 import { Area, cities, matchesArea, states } from "@/lib/gazetteer";
+import { geoBadge, matchesGeo, type GeoLevel } from "@/lib/geo";
 import { CalendarDays, Lightbulb, MapPin, Plus } from "lucide-react";
 import { PageFrame } from "./filters-panel";
+import { GeoLevelPills, GeoPlaceSelect } from "./geo-filters";
 import { BASEMAPS, BasemapName, addBasemap, markerHtml } from "./basemap";
 
-type Marker = { key: string; name: string; kind: number; sub: string; lat: number; lng: number };
+type Marker = { key: string; name: string; kind: number; sub: string; lat: number; lng: number; issueId: number | null };
 
 export function MapView() {
   const params = useSearchParams();
@@ -21,6 +23,8 @@ export function MapView() {
   const [area, setArea] = useState<Area>({ kind: "city", name: "San Diego", city: cities().find((city) => city.name === "San Diego")! });
   const [railOpen, setRailOpen] = useState(false);
   const [kind, setKind] = useState(-1);
+  const [level, setLevel] = useState<"all" | GeoLevel>("all");
+  const [place, setPlace] = useState("");
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("");
   const [basemap, setBasemap] = useState<BasemapName>("Map");
@@ -32,20 +36,27 @@ export function MapView() {
     const items: Marker[] = [];
     data.events.forEach((event) => {
       const pin = data.locations[`m${event.id}`];
-      if (pin) items.push({ key: pin.id, name: event.title, kind: 0, sub: "Meeting", lat: pin.lat, lng: pin.lng });
+      if (pin) items.push({ key: pin.id, name: event.title, kind: 0, sub: "Meeting", lat: pin.lat, lng: pin.lng, issueId: event.issueId });
     });
     data.issues.forEach((issue) => {
       const pin = data.locations[`p${issue.id}`];
-      if (pin) items.push({ key: pin.id, name: issue.title, kind: 1, sub: issue.siteScope || issue.scope, lat: pin.lat, lng: pin.lng });
+      if (pin) items.push({ key: pin.id, name: issue.title, kind: 1, sub: geoBadge(issue), lat: pin.lat, lng: pin.lng, issueId: issue.id });
     });
     data.posts.forEach((post) => {
       if (post.kind !== 3) return;
       const target = data.plans[post.id]?.targets?.[0] ?? post.issueId;
       const pin = data.locations[`p${target}`];
-      if (pin) items.push({ key: `i${post.id}`, name: post.body, kind: 2, sub: "Idea", lat: pin.lat, lng: pin.lng });
+      if (pin) items.push({ key: `i${post.id}`, name: post.body, kind: 2, sub: "Idea", lat: pin.lat, lng: pin.lng, issueId: target });
     });
-    return items.filter((item) => (kind === -1 || item.kind === kind) && matchesArea(area, item.lat, item.lng, `${item.name}, ${item.sub}`) && `${item.name} ${item.sub}`.toLowerCase().includes(query.toLowerCase()));
-  }, [data, kind, area, query]);
+    return items.filter((item) => {
+      if (kind !== -1 && item.kind !== kind) return false;
+      if (!matchesArea(area, item.lat, item.lng, `${item.name}, ${item.sub}`)) return false;
+      if (!`${item.name} ${item.sub}`.toLowerCase().includes(query.toLowerCase())) return false;
+      if (level === "all" && !place) return true;
+      const issue = item.issueId == null ? undefined : data.issues.find((row) => row.id === item.issueId);
+      return issue ? matchesGeo(issue, level, place) : false;
+    });
+  }, [data, kind, area, query, level, place]);
 
   useEffect(() => {
     let cancelled = false;
@@ -113,14 +124,14 @@ export function MapView() {
   const shownStates = stateList.filter((item) => item.name.toLowerCase().includes(filter.toLowerCase()));
   const countFor = (candidate: Area) => markers.length && candidate.name === area.name ? markers.length : data.issues.filter((issue) => {
     const pin = data.locations[`p${issue.id}`];
-    return pin ? matchesArea(candidate, pin.lat, pin.lng, pin.label) : (issue.siteScope || issue.scope) === candidate.name;
+    return pin ? matchesArea(candidate, pin.lat, pin.lng, pin.label) : issue.city === candidate.name || issue.state === candidate.name || issue.country === candidate.name;
   }).length;
 
   return (
     <section className="wrap local">
       <PageFrame
         title="Community map"
-        activeCount={Number(kind !== -1) + Number(Boolean(query)) + Number(area.name !== "San Diego")}
+        activeCount={Number(kind !== -1) + Number(Boolean(query)) + Number(area.name !== "San Diego") + Number(level !== "all") + Number(Boolean(place))}
         action={
           <button type="button" className="primary" onClick={() => frame.current && (frame.current.dataset.drop = frame.current.dataset.drop === "1" ? "0" : "1")}>
             <Plus aria-hidden /> Drop a pin
@@ -128,6 +139,16 @@ export function MapView() {
         }
         controls={
           <>
+            <div className="geoFilterRow">
+              <GeoLevelPills
+                level={level}
+                onLevel={(value) => {
+                  setLevel(value);
+                  setPlace("");
+                }}
+              />
+              <GeoPlaceSelect issues={data.issues} level={level} place={place} onPlace={setPlace} />
+            </div>
             <div className="chips">
               {[
                 ["All", null],

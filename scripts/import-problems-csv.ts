@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { createClient } from "@supabase/supabase-js";
+import { inferGeo } from "../lib/geo";
 
 const COLUMNS = [
   "slug", "status", "scope", "site_scope", "region_detail", "category", "tags", "title", "subtitle", "question",
@@ -81,6 +82,16 @@ async function main() {
     row.question = record.question || record.title;
     row.category = record.category || "Society";
     row.scope = record.scope || record.site_scope || "Local";
+    const geo = inferGeo({
+      scope: String(row.scope),
+      siteScope: record.site_scope,
+      placeLabel: record.place_label,
+      regionDetail: record.region_detail,
+    });
+    row.geo_level = geo.geoLevel;
+    row.city = geo.city;
+    row.state = geo.state;
+    row.country = geo.country;
     const saved = await db.from("issues").upsert(row, { onConflict: "slug" }).select("id, slug").single();
     if (saved.error || !saved.data) throw saved.error ?? new Error(`Could not save ${record.slug}`);
     idBySlug.set(String(saved.data.slug), Number(saved.data.id));
