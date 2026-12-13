@@ -1,0 +1,406 @@
+"use client";
+
+import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { nextId, sampleCommunity } from "./model";
+import type { Community, DialogState, EventRec, LayoutMode, MessageType, Pin, Plan, Post, UserState, VoteChoice } from "./types";
+
+const STORAGE = "shp-community-v1";
+
+const defaultUser = (): UserState => ({
+  name: "Aaron",
+  saved: [],
+  thanks: [],
+  votes: {},
+  rsvp: [],
+  read: false,
+  pins: [],
+  stars: [],
+  tracking: {},
+  seen: {},
+  layouts: { problems: "List", ideas: "Cards", problemsGroup: "stage", ideasGroup: "stage" },
+  pledge: null,
+});
+
+type Store = {
+  data: Community;
+  user: UserState;
+  source: "sample" | "supabase";
+  dialog: DialogState;
+  open: (dialog: DialogState) => void;
+  close: () => void;
+  setName: (name: string) => void;
+  setLayout: (which: "problems" | "ideas", layout: LayoutMode) => void;
+  setGroup: (which: "problems" | "ideas", group: "stage" | "topic") => void;
+  toggleSaved: (id: number) => void;
+  vote: (postId: number, choice: VoteChoice) => void;
+  toggleRsvp: (eventId: number) => void;
+  toggleThank: (postId: number) => void;
+  togglePin: (postId: number) => void;
+  toggleStar: (issueId: number) => void;
+  toggleResolved: (postId: number) => void;
+  editPost: (postId: number, body: string) => void;
+  seeRoom: (issueId: number) => void;
+  markRead: () => void;
+  setPledge: (amount: number, monthly: boolean) => void;
+  clearPledge: () => void;
+  moveProblem: (id: number, column: number) => void;
+  moveIdea: (id: number, stage: number) => void;
+  addIssue: (input: {
+    title: string;
+    question: string;
+    category: string;
+    scope: Community["issues"][number]["scope"];
+    urgency: number;
+    severity: number;
+    impact: number;
+    related?: number;
+    why?: string;
+    pin?: Pin | null;
+  }) => number;
+  addPost: (input: {
+    issueId: number;
+    body: string;
+    type?: MessageType;
+    kind?: number;
+    parentId?: number | null;
+    placeId?: string | null;
+    placeLabel?: string | null;
+  }) => number;
+  addIdea: (input: {
+    problemId: number;
+    body: string;
+    metric: string;
+    risk: string;
+    targets: number[];
+    parentId?: number | null;
+    sources?: number[];
+    sourcePostId?: number | null;
+  }) => number;
+  updateProgress: (postId: number, stage: number, note: string) => void;
+  addEdge: (from: number, to: number, reason: string) => void;
+  addEvent: (input: {
+    title: string;
+    format: number;
+    issueId: number;
+    when: string;
+    agenda?: string;
+    online: boolean;
+    joinUrl?: string;
+    pin?: Pin | null;
+  }) => number;
+  addPin: (pin: Pin) => void;
+};
+
+const Ctx = createContext<Store | null>(null);
+
+function readLocal(): { data?: Community; user?: UserState } | null {
+  try {
+    const raw = localStorage.getItem(STORAGE);
+    return raw ? (JSON.parse(raw) as { data?: Community; user?: UserState }) : null;
+  } catch {
+    return null;
+  }
+}
+
+function clientKey() {
+  const key = "shp-client";
+  const existing = localStorage.getItem(key);
+  if (existing) return existing;
+  const next = crypto.randomUUID();
+  localStorage.setItem(key, next);
+  return next;
+}
+
+async function send(path: string, body: unknown, method = "POST") {
+  try {
+    const response = await fetch(path, {
+      method,
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    if (!response.ok) return { persisted: false };
+    return (await response.json()) as { persisted?: boolean };
+  } catch {
+    return { persisted: false };
+  }
+}
+
+export function Providers({ children }: { children: React.ReactNode }) {
+  const [data, setData] = useState<Community>(() => sampleCommunity());
+  const [user, setUser] = useState<UserState>(defaultUser);
+  const [source, setSource] = useState<"sample" | "supabase">("sample");
+  const [ready, setReady] = useState(false);
+  const [dialog, setDialog] = useState<DialogState>(null);
+
+  useEffect(() => {
+    let cancel = false;
+    const key = clientKey();
+    const local = readLocal();
+    const layouts = (() => {
+      try {
+        return JSON.parse(localStorage.getItem("shpLayouts") || "{}") as Partial<UserState["layouts"]>;
+      } catch {
+        return {};
+      }
+    })();
+    (async () => {
+      const response = await fetch(`/api/community?client=${encodeURIComponent(key)}`).catch(() => null);
+      const payload = response ? ((await response.json()) as { source: "sample" | "supabase"; data: Community; mine: { votes: UserState["votes"]; rsvps: number[]; pledge: UserState["pledge"] } }) : null;
+      if (cancel) return;
+      const baseUser = { ...defaultUser(), ...local?.user, layouts: { ...defaultUser().layouts, ...layouts, ...local?.user?.layouts } };
+      if (payload?.source === "supabase") {
+        setSource("supabase");
+        setData(payload.data);
+        setUser({ ...baseUser, votes: { ...baseUser.votes, ...payload.mine.votes }, rsvp: payload.mine.rsvps, pledge: payload.mine.pledge });
+      } else if (local?.data) {
+        setData(local.data);
+        setUser(baseUser);
+      } else {
+        setUser(baseUser);
+      }
+      setReady(true);
+    })();
+    return () => {
+      cancel = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!ready) return;
+    const layouts = user.layouts;
+    localStorage.setItem("shpLayouts", JSON.stringify(layouts));
+    localStorage.setItem(STORAGE, JSON.stringify(source === "supabase" ? { user } : { data, user }));
+  }, [data, user, ready, source]);
+
+  const api = useMemo<Store>(() => {
+    const patchUser = (recipe: (current: UserState) => UserState) => setUser((current) => recipe(current));
+    const patchData = (recipe: (current: Community) => Community) => setData((current) => recipe(current));
+    return {
+      data,
+      user,
+      source,
+      dialog,
+      open: setDialog,
+      close: () => setDialog(null),
+      setName: (name) => patchUser((current) => ({ ...current, name: name.trim() || current.name })),
+      setLayout: (which, layout) => patchUser((current) => ({ ...current, layouts: { ...current.layouts, [which]: layout } })),
+      setGroup: (which, group) =>
+        patchUser((current) => ({
+          ...current,
+          layouts: { ...current.layouts, [which === "problems" ? "problemsGroup" : "ideasGroup"]: group },
+        })),
+      toggleSaved: (id) =>
+        patchUser((current) => ({
+          ...current,
+          saved: current.saved.includes(id) ? current.saved.filter((item) => item !== id) : [...current.saved, id],
+        })),
+      vote: (postId, choice) => {
+        patchUser((current) => ({ ...current, votes: { ...current.votes, [postId]: choice } }));
+        void send("/api/votes", { clientKey: localStorage.getItem("shp-client"), postId, choice });
+      },
+      toggleRsvp: (eventId) => {
+        let going = false;
+        patchUser((current) => {
+          going = !current.rsvp.includes(eventId);
+          return { ...current, rsvp: going ? [...current.rsvp, eventId] : current.rsvp.filter((id) => id !== eventId) };
+        });
+        void send("/api/rsvps", { clientKey: localStorage.getItem("shp-client"), eventId, going });
+      },
+      toggleThank: (postId) =>
+        patchUser((current) => ({
+          ...current,
+          thanks: current.thanks.includes(postId) ? current.thanks.filter((id) => id !== postId) : [...current.thanks, postId],
+        })),
+      togglePin: (postId) =>
+        patchUser((current) => ({
+          ...current,
+          pins: current.pins.includes(postId) ? current.pins.filter((id) => id !== postId) : [...current.pins, postId],
+        })),
+      toggleStar: (issueId) =>
+        patchUser((current) => ({
+          ...current,
+          stars: current.stars.includes(issueId) ? current.stars.filter((id) => id !== issueId) : [...current.stars, issueId],
+        })),
+      toggleResolved: (postId) => {
+        patchData((current) => {
+          const meta = current.chatMeta[postId];
+          if (!meta) return current;
+          return { ...current, chatMeta: { ...current.chatMeta, [postId]: { ...meta, resolved: !meta.resolved } } };
+        });
+        void send("/api/posts", { id: postId, resolved: "toggle" }, "PATCH");
+      },
+      editPost: (postId, body) => {
+        patchData((current) => ({
+          ...current,
+          posts: current.posts.map((post) => (post.id === postId ? { ...post, body } : post)),
+        }));
+        void send("/api/posts", { id: postId, body }, "PATCH");
+      },
+      seeRoom: (issueId) =>
+        patchUser((current) => {
+          const latest = data.posts.filter((post) => post.issueId === issueId).reduce((max, post) => Math.max(max, post.id), -1);
+          return { ...current, seen: { ...current.seen, [issueId]: latest } };
+        }),
+      markRead: () => patchUser((current) => ({ ...current, read: true })),
+      setPledge: (amount, monthly) => {
+        patchUser((current) => ({ ...current, pledge: { amount, monthly } }));
+        void send("/api/pledges", { clientKey: localStorage.getItem("shp-client"), amount, monthly });
+      },
+      clearPledge: () => {
+        patchUser((current) => ({ ...current, pledge: null }));
+        void send("/api/pledges", { clientKey: localStorage.getItem("shp-client") }, "DELETE");
+      },
+      moveProblem: (id, column) => patchUser((current) => ({ ...current, tracking: { ...current.tracking, [id]: column } })),
+      moveIdea: (id, stage) => {
+        patchData((current) => {
+          const plan = current.plans[id] ?? {
+            postId: id,
+            stage: 0,
+            metric: null,
+            risk: null,
+            sample: false,
+            parentId: null,
+            sourcePostId: null,
+            targets: [current.posts.find((post) => post.id === id)?.issueId ?? 0],
+            sources: [],
+            notes: [],
+            unmapped: false,
+          };
+          return { ...current, plans: { ...current.plans, [id]: { ...plan, stage } } };
+        });
+        void send("/api/plans", { postId: id, stage }, "PATCH");
+      },
+      addIssue: (input) => {
+        const id = nextId(data.issues);
+        const pin = input.pin ? { ...input.pin, id: `p${id}`, kind: "problem" as const } : null;
+        const issue = {
+          id,
+          category: input.category,
+          title: input.title,
+          question: input.question,
+          interest: 0,
+          signals: 0,
+          scope: input.scope,
+          urgency: input.urgency,
+          severity: input.severity,
+          impact: input.impact,
+          backgroundUrl: null,
+          illustrative: false,
+        };
+        patchData((current) => {
+          const edges = input.related != null && input.why ? [...current.edges, { from: id, to: input.related, reason: input.why }] : current.edges;
+          const locations = pin ? { ...current.locations, [pin.id]: pin } : current.locations;
+          return { ...current, issues: [...current.issues, issue], edges, locations };
+        });
+        void send("/api/issues", { issue, edge: input.related != null && input.why ? { from: id, to: input.related, reason: input.why } : null, pin });
+        return id;
+      },
+      addPost: (input) => {
+        const id = nextId(data.posts);
+        const post: Post = { id, issueId: input.issueId, kind: input.kind ?? 0, author: null, body: input.body, example: false };
+        patchData((current) => ({
+          ...current,
+          posts: [...current.posts, post],
+          chatMeta: {
+            ...current.chatMeta,
+            [id]: {
+              postId: id,
+              type: input.type ?? "Message",
+              resolved: false,
+              example: false,
+              parentId: input.parentId ?? null,
+              placeId: input.placeId ?? null,
+              placeLabel: input.placeLabel ?? null,
+            },
+          },
+        }));
+        void send("/api/posts", { post, type: input.type ?? "Message", parentId: input.parentId ?? null, placeId: input.placeId ?? null, placeLabel: input.placeLabel ?? null });
+        return id;
+      },
+      addIdea: (input) => {
+        const id = nextId(data.posts);
+        const post: Post = { id, issueId: input.problemId, kind: 3, author: null, body: input.body, example: false };
+        const plan: Plan = {
+          postId: id,
+          stage: 0,
+          metric: input.metric,
+          risk: input.risk,
+          sample: false,
+          parentId: input.parentId ?? null,
+          sourcePostId: input.sourcePostId ?? null,
+          targets: input.targets,
+          sources: input.sources ?? [],
+          notes: [],
+          unmapped: false,
+        };
+        patchData((current) => ({ ...current, posts: [...current.posts, post], plans: { ...current.plans, [id]: plan } }));
+        void send("/api/plans", { post, plan });
+        return id;
+      },
+      updateProgress: (postId, stage, note) => {
+        patchData((current) => {
+          const existing = current.plans[postId];
+          const plan: Plan = existing ?? {
+            postId,
+            stage,
+            metric: null,
+            risk: null,
+            sample: false,
+            parentId: null,
+            sourcePostId: null,
+            targets: [current.posts.find((post) => post.id === postId)?.issueId ?? 0],
+            sources: [],
+            notes: [],
+            unmapped: false,
+          };
+          return {
+            ...current,
+            plans: { ...current.plans, [postId]: { ...plan, stage, notes: [...plan.notes, { stage, body: note, at: Date.now() }] } },
+          };
+        });
+        void send("/api/plans", { postId, stage, note, at: Date.now() }, "PATCH");
+      },
+      addEdge: (from, to, reason) => {
+        patchData((current) => ({ ...current, edges: [...current.edges, { from, to, reason }] }));
+        void send("/api/edges", { from, to, reason });
+      },
+      addEvent: (input) => {
+        const id = nextId(data.events);
+        const when = new Date(input.when);
+        const event: EventRec = {
+          id,
+          title: input.title,
+          format: input.format,
+          dayOffset: 0,
+          hour: when.getHours(),
+          minute: when.getMinutes(),
+          startsAt: when.toISOString(),
+          issueId: input.issueId,
+          agenda: input.agenda || null,
+          online: input.online,
+          joinUrl: input.joinUrl || null,
+          illustrative: false,
+        };
+        patchData((current) => ({
+          ...current,
+          events: [...current.events, event],
+          locations: input.pin ? { ...current.locations, [input.pin.id]: { ...input.pin, id: input.pin.id || `m${id}` } } : current.locations,
+        }));
+        void send("/api/events", { event, pin: input.pin ? { ...input.pin, id: input.pin.id || `m${id}` } : null });
+        return id;
+      },
+      addPin: (pin) => {
+        patchData((current) => ({ ...current, locations: { ...current.locations, [pin.id]: pin } }));
+        void send("/api/issues", { pin });
+      },
+    };
+  }, [data, user, source, dialog]);
+
+  return <Ctx.Provider value={api}>{children}</Ctx.Provider>;
+}
+
+export function useCommunity() {
+  const store = useContext(Ctx);
+  if (!store) throw new Error("Community provider missing");
+  return store;
+}
