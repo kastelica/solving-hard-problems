@@ -15,10 +15,12 @@ export function ConnectionsBoard({
   issues,
   focusId,
   onFocus,
+  backHref,
 }: {
   issues: Issue[];
   focusId: number | null;
   onFocus: (id: number) => void;
+  backHref?: string;
 }) {
   const { data, open } = useCommunity();
   const observer = useRef<ResizeObserver | null>(null);
@@ -93,11 +95,12 @@ export function ConnectionsBoard({
       <aside id="inspector">
         <GeoLabel issue={current} />
         <h3>{current.title}</h3>
-        <p>{current.summary || current.question}</p>
+        <InspectorCopy text={current.summary || current.question} />
         <div className="row">
           <Link className="primary" href={problemHref(current)}>
             Open brief
           </Link>
+          {backHref ? <Link href={backHref}>Back to chat</Link> : null}
           <button type="button" className="outline" onClick={() => open({ type: "ideaForm", problemId: current.id })}>
             Share an idea
           </button>
@@ -117,6 +120,18 @@ export function ConnectionsBoard({
         )}
       </aside>
     </div>
+  );
+}
+
+function InspectorCopy({ text }: { text: string }) {
+  const [more, setMore] = useState(false);
+  return (
+    <>
+      <p className={more ? "inspectorCopy isOpen" : "inspectorCopy"}>{text}</p>
+      <button type="button" className="inspectorToggle" aria-expanded={more} onClick={() => setMore((value) => !value)}>
+        {more ? "Less" : "More"}
+      </button>
+    </>
   );
 }
 
