@@ -1,3 +1,5 @@
+import { normalizeCountryName } from "./geo";
+
 export type Centroid = { lat: number; lng: number };
 
 /** Geographic centers for country-level problems that have no coordinates of their own. */
@@ -76,7 +78,7 @@ function countryKey(country: string) {
 }
 
 export function countryCentroid(country: string | null | undefined): Centroid | null {
-  if (!country?.trim()) return null;
-  const key = countryKey(country);
-  return CENTROIDS[key] ?? null;
+  const named = normalizeCountryName(country);
+  if (!named) return null;
+  return CENTROIDS[countryKey(named)] ?? CENTROIDS[countryKey(country ?? "")] ?? null;
 }

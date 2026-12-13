@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Field, Modal, Section, Segmented } from "./modal";
 import { RecordPhoto } from "./problem-photo";
 import { formatPhotoCredit } from "@/lib/images/credit";
-import { useCommunity } from "@/lib/store";
+import { useCommunity, useReloadIfMissing } from "@/lib/store";
 import { useViewer } from "@/lib/viewer";
 import { FORMATS, STAGES, miles } from "@/lib/model";
 import { GEO_LEVELS, geoBadge, legacyScope, type GeoLevel } from "@/lib/geo";
@@ -34,10 +34,18 @@ export function Dialogs() {
 }
 
 function IdeaDetails({ id }: { id: number }) {
-  const { data, user, close, open, vote } = useCommunity();
+  const { data, user, close, open, vote, ready } = useCommunity();
   const post = data.posts.find((item) => item.id === id);
+  const record = useReloadIfMissing(ready && !post, String(id));
   const plan = data.plans[id];
-  if (!post) return null;
+  if (!post && record !== "missing") return null;
+  if (!post) {
+    return (
+      <Modal eyebrow="Idea" title="Not on the desk" onClose={close}>
+        <p>That idea is not on the desk.</p>
+      </Modal>
+    );
+  }
   const stage = plan?.stage ?? 0;
   const targets = plan?.targets ?? [post.issueId];
   const choice = user.votes[id];
@@ -534,9 +542,17 @@ function MeetingForm() {
 }
 
 function MeetingDetail({ id }: { id: number }) {
-  const { data, user, close, toggleRsvp } = useCommunity();
+  const { data, user, close, toggleRsvp, ready } = useCommunity();
   const event = data.events.find((item) => item.id === id);
-  if (!event) return null;
+  const record = useReloadIfMissing(ready && !event, String(id));
+  if (!event && record !== "missing") return null;
+  if (!event) {
+    return (
+      <Modal eyebrow="Meeting" title="Not on the desk" onClose={close}>
+        <p>That meeting is not on the desk.</p>
+      </Modal>
+    );
+  }
   const issue = data.issues.find((item) => item.id === event.issueId);
   const when = event.startsAt ? new Date(event.startsAt) : new Date();
   const pin = data.locations[`m${event.id}`];
