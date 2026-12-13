@@ -9,7 +9,10 @@ import { Globe, Plus, SlidersHorizontal } from "lucide-react";
 import { useCommunity } from "@/lib/store";
 import { readGeoQuery, type GeoLevel } from "@/lib/geo";
 import { findPlace, placeCatalog, problemHref, type PlaceChoice } from "@/lib/places";
-import { collectMapItems, collectWorldwideItems, groupPins, issueInMapFilters, type MapEntry, type MapItem, type MapKind } from "@/lib/map-items";
+import { collectListedItems, collectMapItems, collectWorldwideItems, groupPins, issueInMapFilters, type MapEntry, type MapItem, type MapKind } from "@/lib/map-items";
+import { countryCentroid } from "@/lib/country-centroids";
+import { ideaCardModel } from "@/lib/idea-card";
+import { IdeaCard } from "./idea-card";
 import type { Issue } from "@/lib/types";
 import { states } from "@/lib/gazetteer";
 import { BASEMAPS, type BasemapName, addBasemap, markerHtml } from "./basemap";
@@ -149,9 +152,10 @@ export function MapView() {
   const place = useMemo(() => findPlace(catalog, placeKey, level), [catalog, placeKey, level]);
   const filters = useMemo(() => ({ level: place ? place.level : level, place, kind, query }), [level, place, kind, query]);
   const items = useMemo(() => collectMapItems(data, filters), [data, filters]);
+  const listedItems = useMemo(() => collectListedItems(data, filters), [data, filters]);
   const worldwideItems = useMemo(() => collectWorldwideItems(data, { kind, query }), [data, kind, query]);
   const worldwideActive = level === "global" || worldwideOn;
-  const listItems: MapEntry[] = worldwideActive ? worldwideItems : items;
+  const listItems: MapEntry[] = worldwideActive ? worldwideItems : listedItems;
   const connected = useMemo(() => data.issues.filter((issue) => issueInMapFilters(issue, data, { ...filters, kind: kind === 1 ? -1 : kind })), [data, filters, kind]);
   const focusIssue = data.issues.find((issue) => issue.id === focusId) ?? null;
   const fromChat = params.get("from") === "chat";
@@ -162,7 +166,7 @@ export function MapView() {
       counts[choice.key] =
         choice.level === "global"
           ? collectWorldwideItems(data, { kind, query }).length
-          : collectMapItems(data, { level: choice.level, place: choice, kind, query }).length;
+          : collectListedItems(data, { level: choice.level, place: choice, kind, query }).length;
     }
     return counts;
   }, [catalog, data, kind, query]);
@@ -644,6 +648,13 @@ function FocusSheet({
   );
 }
 
+function ideaIdFromKey(key: string) {
+  const world = key.match(/^world-i-(\d+)$/);
+  if (world) return Number(world[1]);
+  const local = key.match(/^i(\d+)$/);
+  return local ? Number(local[1]) : null;
+}
+
 function MapRow({
   item,
   active,
@@ -657,6 +668,22 @@ function MapRow({
   onSelect: () => void;
   labelled?: boolean;
 }) {
+  const { data } = useCommunity();
+  const ideaId = item.kind === 2 ? ideaIdFromKey(item.key) : null;
+  const post = ideaId == null ? undefined : data.posts.find((row) => row.id === ideaId);
+  if (post) {
+    return (
+      <div
+        id={labelled ? `map-row-${item.key}` : undefined}
+        className={active ? "place ideaPlace chosen" : "place ideaPlace"}
+        onMouseEnter={() => onHover(item.key)}
+        onMouseLeave={() => onHover(null)}
+        onClick={onSelect}
+      >
+        <IdeaCard idea={ideaCardModel(post, data.issues, data.plans[post.id])} layout="map" />
+      </div>
+    );
+  }
   return (
     <div
       id={labelled ? `map-row-${item.key}` : undefined}
@@ -773,6 +800,13 @@ function fitMap(leaflet: typeof import("leaflet"), map: LeafletMap, items: MapIt
     return;
   }
   if (!items.length) {
+    if ((level === "country" || place?.level === "country") && place?.country) {
+      const centroid = countryCentroid(place.country);
+      if (centroid) {
+        map.setView([centroid.lat, centroid.lng], 4, { animate: false });
+        return;
+      }
+    }
     const state = place?.level === "state" ? states().find((item) => item.name === place.state) : level === "state" ? null : null;
     if (state) map.fitBounds([[state.south, state.west], [state.north, state.east]], { ...pad, maxZoom });
     else if (level === "country" || (place && place.country === "United States")) map.fitBounds([[24.3, -125], [49.5, -66.5]], { ...pad, maxZoom });

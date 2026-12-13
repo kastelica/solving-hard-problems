@@ -15,7 +15,7 @@ import {
   type PlaceTree,
   type TopicNode,
 } from "./browse";
-import { ideaDetail, ideaHeadline } from "./idea-title";
+import { ideaCardModel, type IdeaCardModel } from "./idea-card";
 import { clip, compareIssues, eventWhen, formatWhen, openQuestions, upcomingEvents } from "./model";
 import { problemHref } from "./places";
 import { loadCommunity } from "./repository";
@@ -30,7 +30,7 @@ export const loadDirectory = unstable_cache(
 );
 
 export type Crumb = { label: string; href?: string };
-export type DirectoryRow = { href: string; label: string; note?: string };
+export type DirectoryRow = { href: string; label: string; note?: string; idea?: IdeaCardModel };
 export type CountedLink = { href: string; label: string; count: number };
 
 export type BrowseModel = {
@@ -96,7 +96,10 @@ function activity(data: Community, issues: Issue[], showGeo: boolean) {
   if (ideas.length) {
     sections.push({
       title: "Ideas",
-      items: ideas.map((post) => ({ href: `/ideas?idea=${post.id}`, label: ideaHeadline(post), note: ideaDetail(post) || undefined })),
+      items: ideas.map((post) => {
+        const card = ideaCardModel(post, data.issues, data.plans[post.id]);
+        return { href: `/ideas?idea=${post.id}`, label: card.headline, note: card.detail || undefined, idea: card };
+      }),
     });
   }
   if (meetings.length) {

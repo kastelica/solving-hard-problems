@@ -81,44 +81,45 @@ export function groupPins(items: MapItem[]): PinGroup[] {
   }));
 }
 
-export function collectMapItems(data: Community, filters: MapFilters): MapItem[] {
-  const items: MapItem[] = [];
+type MapDraft = { entry: MapEntry; point: { lat: number; lng: number } | null };
+
+/** Matching meetings, problems, and ideas. Country rows without coordinates stay in the list; pins are separate. */
+function collectDrafts(data: Community, filters: MapFilters): MapDraft[] {
+  const drafts: MapDraft[] = [];
   if (filters.kind === -1 || filters.kind === 0) {
     for (const event of data.events) {
       const issue = data.issues.find((row) => row.id === event.issueId);
-      const point = eventPoint(data, event, issue);
-      if (!point) continue;
       if (issue?.geoLevel === "global") continue;
       if (issue && !matchesScope(issue, filters.level, filters.place)) continue;
       if (!issue && (filters.place || filters.level !== "all")) continue;
       if (!textHit(filters.query, [event.title, "Meeting", issue?.title, issue?.city, issue?.state, issue?.country])) continue;
-      items.push({
-        key: data.locations[`m${event.id}`]?.id ?? `m${event.id}`,
-        name: event.title,
-        kind: 0,
-        lat: point.lat,
-        lng: point.lng,
-        issueId: issue?.id ?? null,
-        href: issue ? problemHref(issue) : null,
-        place: issue ? issue.city || issue.state || issue.country || "Meeting" : "Meeting",
+      drafts.push({
+        point: eventPoint(data, event, issue),
+        entry: {
+          key: data.locations[`m${event.id}`]?.id ?? `m${event.id}`,
+          name: event.title,
+          kind: 0,
+          issueId: issue?.id ?? null,
+          href: issue ? problemHref(issue) : null,
+          place: issue ? issue.city || issue.state || issue.country || "Meeting" : "Meeting",
+        },
       });
     }
   }
   if (filters.kind === -1 || filters.kind === 1) {
     for (const issue of data.issues) {
       if (issue.geoLevel === "global" || !matchesScope(issue, filters.level, filters.place)) continue;
-      const point = issueMapPoint(issue, data.locations);
-      if (!point) continue;
       if (!textHit(filters.query, [issue.title, issue.question, issue.category, issue.city, issue.state, issue.country, issue.placeLabel, issue.regionDetail])) continue;
-      items.push({
-        key: data.locations[`p${issue.id}`]?.id ?? `p${issue.id}`,
-        name: issue.title,
-        kind: 1,
-        lat: point.lat,
-        lng: point.lng,
-        issueId: issue.id,
-        href: problemHref(issue),
-        place: issue.city || issue.state || issue.country || "Problem",
+      drafts.push({
+        point: issueMapPoint(issue, data.locations),
+        entry: {
+          key: data.locations[`p${issue.id}`]?.id ?? `p${issue.id}`,
+          name: issue.title,
+          kind: 1,
+          issueId: issue.id,
+          href: problemHref(issue),
+          place: issue.city || issue.state || issue.country || "Problem",
+        },
       });
     }
   }
@@ -128,22 +129,32 @@ export function collectMapItems(data: Community, filters: MapFilters): MapItem[]
       const target = data.plans[post.id]?.targets?.[0] ?? post.issueId;
       const issue = data.issues.find((row) => row.id === target);
       if (!issue || issue.geoLevel === "global" || !matchesScope(issue, filters.level, filters.place)) continue;
-      const point = issueMapPoint(issue, data.locations);
-      if (!point) continue;
       if (!textHit(filters.query, [post.shortTitle, post.body, "Idea", issue.title, issue.city, issue.country])) continue;
-      items.push({
-        key: `i${post.id}`,
-        name: ideaHeadline(post),
-        kind: 2,
-        lat: point.lat,
-        lng: point.lng,
-        issueId: issue.id,
-        href: problemHref(issue),
-        place: issue.country || "Idea",
+      drafts.push({
+        point: issueMapPoint(issue, data.locations),
+        entry: {
+          key: `i${post.id}`,
+          name: ideaHeadline(post),
+          kind: 2,
+          issueId: issue.id,
+          href: problemHref(issue),
+          place: issue.country || "Idea",
+        },
       });
     }
   }
-  return items;
+  return drafts;
+}
+
+export function collectMapItems(data: Community, filters: MapFilters): MapItem[] {
+  return collectDrafts(data, filters).flatMap((draft) =>
+    draft.point ? [{ ...draft.entry, lat: draft.point.lat, lng: draft.point.lng }] : [],
+  );
+}
+
+/** Same matches as the map, including country and other rows that have no coordinates to plot. */
+export function collectListedItems(data: Community, filters: MapFilters): MapEntry[] {
+  return collectDrafts(data, filters).map((draft) => draft.entry);
 }
 
 /** Global problems, plus the meetings and ideas on them. They are not drawn as pins. */

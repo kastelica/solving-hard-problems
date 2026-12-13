@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { BrowseModel } from "@/lib/directory";
+import { IdeaCard } from "./idea-card";
 
 export function BrowseArticle({ model }: { model: BrowseModel }) {
   return (
@@ -65,9 +66,15 @@ export function BrowseArticle({ model }: { model: BrowseModel }) {
           <h2>{section.title}</h2>
           <ul className="browseList">
             {section.items.map((item, index) => (
-              <li key={`${section.title}-${item.href}-${index}`}>
-                <Link href={item.href}>{item.label}</Link>
-                {item.note ? <span className="browseNote">{item.note}</span> : null}
+              <li key={`${section.title}-${item.href}-${index}`} className={item.idea ? "browseIdea" : undefined}>
+                {item.idea ? (
+                  <IdeaCard idea={item.idea} layout="browse" />
+                ) : (
+                  <>
+                    <Link href={item.href}>{item.label}</Link>
+                    {item.note ? <span className="browseNote">{item.note}</span> : null}
+                  </>
+                )}
               </li>
             ))}
           </ul>

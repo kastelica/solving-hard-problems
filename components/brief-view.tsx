@@ -11,7 +11,8 @@ import { GeoLabel } from "@/components/geo-label";
 import { isHttpsPhoto } from "@/lib/photos";
 import { useCommunity, useReloadIfMissing } from "@/lib/store";
 import { useViewer } from "@/lib/viewer";
-import { ideaDetail, ideaHeadline } from "@/lib/idea-title";
+import { ideaCardModel } from "@/lib/idea-card";
+import { IdeaCard } from "./idea-card";
 import { eventWhen, formatWhen, ideasFor, issueLinks, openQuestions, roomPosts } from "@/lib/model";
 import type { Issue } from "@/lib/types";
 
@@ -99,15 +100,8 @@ export function BriefView({ id: rawId, preview }: { id: string; preview?: Issue 
           {tab === 0 ? (
             lead ? (
               <section className="pilot">
-                <div className="split"><em>{plan?.sample ? "Example pilot" : "Proposed idea"}</em><small>{["Idea", "Researching", "Pilot", "Evaluating", "Complete"][plan?.stage ?? 0]}</small></div>
-                <h3>{ideaHeadline(lead)}</h3>
-                {ideaDetail(lead) ? <p>{lead.body.trim()}</p> : null}
-                <dl>
-                  <div><dt>What to measure</dt><dd>{plan?.metric || "Not set"}</dd></div>
-                  <div><dt>Tradeoff</dt><dd>{plan?.risk || "Not set"}</dd></div>
-                </dl>
+                <IdeaCard idea={ideaCardModel(lead, data.issues, plan)} layout="brief" />
                 <div className="briefActions">
-                  <button type="button" className="primary" onClick={() => open({ type: "idea", id: lead.id })}>Review & vote</button>
                   <button type="button" className="textLink" onClick={() => open({ type: "ideaForm", problemId: id, parentId: lead.id })}>Build on this idea</button>
                 </div>
               </section>
@@ -119,13 +113,7 @@ export function BriefView({ id: rawId, preview }: { id: string; preview?: Issue 
             <>
               <button type="button" className="primary" onClick={() => open({ type: "ideaForm", problemId: id })}>Share an idea</button>
               {ideas.map((idea) => (
-                <article key={idea.id} className="post">
-                  <b>{ideaHeadline(idea)}</b>
-                  {ideaDetail(idea) ? <p>{idea.body.trim()}</p> : null}
-                  <div className="chips">
-                    <button type="button" className="textLink" onClick={() => open({ type: "idea", id: idea.id })}>Details & progress</button>
-                  </div>
-                </article>
+                <IdeaCard key={idea.id} idea={ideaCardModel(idea, data.issues, data.plans[idea.id])} layout="brief" />
               ))}
             </>
           ) : null}

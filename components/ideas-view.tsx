@@ -5,12 +5,11 @@ import { useEffect, useMemo, useState } from "react";
 import { useCommunity } from "@/lib/store";
 import { STAGES } from "@/lib/model";
 import type { GeoLevel } from "@/lib/geo";
-import { findPlace, matchesScope, placeCatalog, placeChoiceFromGeo, type PlaceChoice } from "@/lib/places";
+import { findPlace, matchesScope, placeCatalog, type PlaceChoice } from "@/lib/places";
 import { Plus } from "lucide-react";
 import { CompactToolbar } from "./compact-toolbar";
-import { RecordPhoto } from "./problem-photo";
-import { formatPhotoCredit } from "@/lib/images/credit";
-import { ideaDetail, ideaHeadline } from "@/lib/idea-title";
+import { IdeaCard as SharedIdeaCard } from "./idea-card";
+import { ideaCardModel } from "@/lib/idea-card";
 import type { LayoutMode, Post } from "@/lib/types";
 
 export function IdeasView() {
@@ -117,40 +116,12 @@ export function IdeasView() {
 }
 
 function IdeaCard({ idea, layout }: { idea: Post; layout: string }) {
-  const { data, user, open } = useCommunity();
-  const plan = data.plans[idea.id];
-  const targets = plan?.targets ?? [idea.issueId];
-  const names = targets.map((id) => data.issues.find((issue) => issue.id === id)?.title).filter(Boolean).join(" · ");
-  const issue = data.issues.find((item) => item.id === targets[0]);
-  const placeLabel = issue ? placeChoiceFromGeo(issue)?.label : undefined;
-  const headline = ideaHeadline(idea);
-  const detail = ideaDetail(idea);
-  if (layout === "List") {
-    return (
-      <article className="compactItem">
-        <div>
-          <button type="button" className="compactTitle ideaTitle" onClick={() => open({ type: "idea", id: idea.id })}>{headline}</button>
-          {detail ? <p className="ideaDetail">{detail}</p> : null}
-          <small>{names}</small>
-        </div>
-        <div className="byStage">{STAGES[plan?.stage ?? 0]}{placeLabel ? ` · ${placeLabel}` : ""}</div>
-        <button type="button" className="textLink" onClick={() => open({ type: "idea", id: idea.id })}>{user.votes[idea.id] || "Review"}</button>
-      </article>
-    );
-  }
+  const { data } = useCommunity();
   return (
-    <article className="workItem" draggable onDragStart={(event) => event.dataTransfer.setData("text/plain", String(idea.id))}>
-      <div className="workMeta">{STAGES[plan?.stage ?? 0]}{placeLabel ? ` · ${placeLabel}` : ""}</div>
-      <RecordPhoto src={idea.imageUrl} alt="" credit={formatPhotoCredit(idea)} sourceUrl={idea.imageSourceUrl} />
-      <button type="button" className="workName ideaTitle" onClick={() => open({ type: "idea", id: idea.id })}>{headline}</button>
-      {detail ? <p className="ideaDetail">{detail}</p> : null}
-      <p className="targets">{names}</p>
-      {plan?.metric ? <p className="measure"><strong>Measure</strong> · {plan.metric}</p> : null}
-      {plan?.risk ? <p className="measure"><strong>Tradeoff</strong> · {plan.risk}</p> : null}
-      <div className="miniTools">
-        <button type="button" className="textLink" onClick={() => open({ type: "progress", id: idea.id })}>Update</button>
-        <button type="button" className="textLink" onClick={() => open({ type: "idea", id: idea.id })}>{user.votes[idea.id] || "Vote"}</button>
-      </div>
-    </article>
+    <SharedIdeaCard
+      idea={ideaCardModel(idea, data.issues, data.plans[idea.id])}
+      layout={layout === "List" ? "list" : "card"}
+      draggable={layout !== "List"}
+    />
   );
 }
