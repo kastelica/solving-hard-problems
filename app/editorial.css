@@ -226,6 +226,20 @@ dialog.dossier::backdrop{background:#142f40b8}
 .briefCopy .scopeBadge{margin-bottom:10px}
 .briefCopy h1{margin-top:8px}
 .briefActions{gap:8px;margin-top:4px}
+.briefTabs button:focus-visible,.tabPrompt .primary:focus-visible,.briefFollow:focus-visible,.briefSideAction:focus-visible,.briefPill:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.tabPrompt{display:flex;flex-direction:column;gap:12px;border:1px solid var(--line);background:#fffef8;padding:16px;margin:0 0 16px}
+.briefBody .tabPrompt h2{margin:0;font-size:22px;line-height:1.2}
+.briefBody .tabPrompt p{margin:4px 0 0;color:#444c4d;font-size:15px;line-height:1.45}
+.tabPrompt form{display:flex;flex-direction:column;gap:10px;width:100%}
+.tabPrompt .primary,.briefFollow,.briefSideAction{height:auto;min-height:44px;width:100%;justify-content:center;padding:0 16px}
+.tabEmpty{margin:0 0 10px;color:#444c4d}
+.briefFollow{margin-top:12px}
+.briefSideAction{margin-top:8px}
+@media (min-width:801px){
+  .tabPrompt:not(.isStack){flex-direction:row;align-items:center;justify-content:space-between;gap:24px}
+  .tabPrompt:not(.isStack) .primary,.briefBody aside .briefSideAction{width:auto;flex:none}
+  .briefFollow{width:auto}
+}
 .briefPill{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 12px;border:1px solid var(--line);border-radius:999px;background:#fffef8;color:var(--ink);font-size:13px;font-weight:650;text-decoration:none}
 .briefPill:hover{border-color:var(--ink);color:var(--ink)}
 .briefPill.marked{border-color:var(--accent);color:var(--accent)}

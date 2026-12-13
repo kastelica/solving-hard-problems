@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
-import { FormEvent, useState } from "react";
-import { ArrowLeft, Bookmark, Lightbulb, Waypoints } from "lucide-react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { FormEvent, type KeyboardEvent, useEffect, useRef, useState } from "react";
+import { ArrowLeft, Bookmark, Waypoints } from "lucide-react";
 import { BriefPhoto, PhotoLightbox } from "@/components/problem-photo";
 import { CategoryLink, PlaceText } from "@/components/browse-links";
 import { formatPhotoCredit } from "@/lib/images/credit";
@@ -25,16 +25,59 @@ const TABS = [
   [5, "Outcomes"],
 ] as const;
 
+const NOTE_PROMPTS = {
+  1: {
+    title: "What should we know?",
+    detail: "Add a source, a fact, or a short note.",
+    label: "Post a note",
+    placeholder: "A source, a fact, or a short note",
+  },
+  2: {
+    title: "Where do you disagree?",
+    detail: "Name the concern in a sentence or two.",
+    label: "Post a concern",
+    placeholder: "The concern, in a sentence or two",
+  },
+  4: {
+    title: "What could someone try?",
+    detail: "Suggest a next step others can take.",
+    label: "Post an action",
+    placeholder: "A next step someone could take",
+  },
+  5: {
+    title: "What happened?",
+    detail: "Share a result, even a small one.",
+    label: "Post an outcome",
+    placeholder: "What changed, even a little",
+  },
+} as const;
+
 export function BriefView({ id: rawId, preview, seed }: { id: string; preview?: Issue; seed?: Issue }) {
   const params = useSearchParams();
+  const pathname = usePathname();
+  const router = useRouter();
   const { data, user, open, addPost, toggleSaved, ready } = useCommunity();
   const viewer = useViewer();
+  const openedShare = useRef(false);
   const stored = data.issues.find((item) => item.slug === rawId || String(item.id) === rawId);
   const record = useReloadIfMissing(ready && !preview && !seed && !stored, rawId);
   const issue = stored ?? preview ?? seed;
   const [tab, setTab] = useState(Number(params.get("tab") ?? 0));
   const [body, setBody] = useState("");
   const [lightbox, setLightbox] = useState(false);
+  const issueId = issue?.id;
+  useEffect(() => {
+    if (issueId == null || openedShare.current || !viewer || params.get("share") !== "1") return;
+    openedShare.current = true;
+    const parentRaw = params.get("parent");
+    const parent = parentRaw != null && /^\d+$/.test(parentRaw) ? Number(parentRaw) : null;
+    open({ type: "ideaForm", problemId: issueId, ...(parent != null ? { parentId: parent } : {}) });
+    const next = new URLSearchParams(params.toString());
+    next.delete("share");
+    next.delete("parent");
+    const query = next.toString();
+    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+  }, [issueId, open, params, pathname, router, viewer]);
   if (!issue && (!ready || record === "pending")) return <section className="wrap"><p>Loading brief…</p></section>;
   if (!issue) return <section className="wrap"><p>That problem is not on the desk.</p></section>;
   const id = issue.id;
@@ -57,6 +100,33 @@ export function BriefView({ id: rawId, preview, seed }: { id: string; preview?: 
     setBody("");
   }
 
+  function shareIdea(parentId?: number) {
+    if (!viewer) {
+      const next = new URLSearchParams(params.toString());
+      next.set("tab", "3");
+      next.set("share", "1");
+      if (parentId != null) next.set("parent", String(parentId));
+      else next.delete("parent");
+      router.push(`/login?next=${encodeURIComponent(`${pathname}?${next.toString()}`)}`);
+      return;
+    }
+    open({ type: "ideaForm", problemId: id, ...(parentId != null ? { parentId } : {}) });
+  }
+
+  function chooseTab(value: number, focus = false) {
+    setTab(value);
+    if (focus) document.getElementById(`brief-tab-${value}`)?.focus();
+  }
+
+  function onTabKey(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+    event.preventDefault();
+    const index = TABS.findIndex(([value]) => value === tab);
+    const step = event.key === "ArrowRight" ? 1 : -1;
+    const next = TABS[(index + step + TABS.length) % TABS.length][0];
+    chooseTab(next, true);
+  }
+
   return (
     <article className="brief wrap detailPage">
       <div className="split breadcrumb">
@@ -71,13 +141,10 @@ export function BriefView({ id: rawId, preview, seed }: { id: string; preview?: 
           {issue.summary && issue.summary.trim() && issue.summary.trim() !== issue.question.trim() ? <p>{issue.summary.trim()}</p> : null}
           <div className="briefActions">
             <Link className="primary" href={`/chat?room=${id}`}>Join chat</Link>
-            <button type="button" className="briefPill" onClick={() => open({ type: "ideaForm", problemId: id })}>
-              <Lightbulb aria-hidden /> Share an idea
-            </button>
             <Link className="briefPill" href={`/map?view=connections&focus=${id}`}>
               <Waypoints aria-hidden /> Connections
             </Link>
-            <button type="button" className={saved ? "briefPill marked" : "briefPill"} onClick={() => toggleSaved(id)}>
+            <button type="button" className={saved ? "briefPill marked" : "briefPill"} aria-pressed={saved} onClick={() => toggleSaved(id)}>
               <Bookmark aria-hidden /> {saved ? "Saved" : "Save"}
             </button>
           </div>
@@ -89,40 +156,47 @@ export function BriefView({ id: rawId, preview, seed }: { id: string; preview?: 
       {lightbox && hasPhoto && issue.imageUrl ? (
         <PhotoLightbox src={issue.imageUrl} alt={issue.imageAlt || issue.title} credit={formatPhotoCredit(issue)} onClose={() => setLightbox(false)} />
       ) : null}
-      <div className="briefTabs">
+      <div className="briefTabs" role="tablist" aria-label="Problem sections" onKeyDown={onTabKey}>
         {TABS.map(([value, label]) => (
-          <button key={value} type="button" className={tab === value ? "here" : ""} onClick={() => setTab(value)}>
+          <button
+            key={value}
+            id={`brief-tab-${value}`}
+            type="button"
+            role="tab"
+            className={tab === value ? "here" : ""}
+            aria-selected={tab === value}
+            aria-controls={`brief-panel-${value}`}
+            tabIndex={tab === value ? 0 : -1}
+            onClick={() => chooseTab(value)}
+          >
             {label}
           </button>
         ))}
       </div>
       <div className="briefBody">
-        <div>
+        <div id={`brief-panel-${tab}`} role="tabpanel" aria-labelledby={`brief-tab-${tab}`}>
           {tab === 0 ? (
             lead ? (
               <section className="pilot">
                 <IdeaCard idea={ideaCardModel(lead, data.issues, plan)} layout="brief" />
-                <div className="briefActions">
-                  <button type="button" className="textLink" onClick={() => open({ type: "ideaForm", problemId: id, parentId: lead.id })}>Build on this idea</button>
-                </div>
+                <button type="button" className="primary briefFollow" onClick={() => shareIdea(lead.id)}>
+                  Build on this idea
+                </button>
               </section>
             ) : (
-              <p>Start with a small change. <button type="button" className="textLink" onClick={() => open({ type: "ideaForm", problemId: id })}>Share the first idea</button></p>
+              <IdeaPrompt onShare={() => shareIdea()} />
             )
           ) : null}
           {tab === 3 ? (
             <>
-              <button type="button" className="primary" onClick={() => open({ type: "ideaForm", problemId: id })}>Share an idea</button>
+              <IdeaPrompt onShare={() => shareIdea()} />
               {ideas.map((idea) => (
                 <IdeaCard key={idea.id} idea={ideaCardModel(idea, data.issues, data.plans[idea.id])} layout="brief" />
               ))}
             </>
           ) : null}
           {tab !== 0 && tab !== 3 ? (
-            <form onSubmit={publish}>
-              <textarea value={body} onChange={(event) => setBody(event.target.value)} placeholder="Add a note to this brief" />
-              <button className="primary" type="submit">Post</button>
-            </form>
+            <NotePrompt prompt={NOTE_PROMPTS[tab as 1 | 2 | 4 | 5]} body={body} onBody={setBody} onSubmit={publish} empty={!posts.length} />
           ) : null}
           {tab !== 3 && posts.slice(0, 4).map((post) => (
             <p key={post.id}><b>{post.author || user.name}</b> — {post.body}</p>
@@ -148,8 +222,10 @@ export function BriefView({ id: rawId, preview, seed }: { id: string; preview?: 
                 <span>{formatWhen(eventWhen(event), { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</span>
               </Link>
             ))}
-            {!meetings.length ? <p>No upcoming meetings.</p> : null}
-            <button type="button" className="textLink" onClick={() => open({ type: "meeting", issueId: id })}>Schedule a meeting</button>
+            {!meetings.length ? <p className="tabEmpty">No meetings scheduled.</p> : null}
+            <button type="button" className="primary briefSideAction" onClick={() => open({ type: "meeting", issueId: id })}>
+              Suggest a meeting
+            </button>
           </section>
           {questions.length ? (
             <section>
@@ -178,5 +254,51 @@ export function BriefView({ id: rawId, preview, seed }: { id: string; preview?: 
         </aside>
       </div>
     </article>
+  );
+}
+
+function IdeaPrompt({ onShare }: { onShare: () => void }) {
+  return (
+    <section className="tabPrompt">
+      <div>
+        <h2>Have a fix for this?</h2>
+        <p>Share an idea in a sentence or two. Others can vote and build on it.</p>
+      </div>
+      <button type="button" className="primary" onClick={onShare}>
+        Share an idea
+      </button>
+    </section>
+  );
+}
+
+function NotePrompt({
+  prompt,
+  body,
+  onBody,
+  onSubmit,
+  empty,
+}: {
+  prompt: (typeof NOTE_PROMPTS)[keyof typeof NOTE_PROMPTS];
+  body: string;
+  onBody: (value: string) => void;
+  onSubmit: (event: FormEvent) => void;
+  empty: boolean;
+}) {
+  return (
+    <section className="tabPrompt isStack">
+      <div>
+        <h2>{prompt.title}</h2>
+        <p>{empty ? `Nothing here yet. ${prompt.detail}` : prompt.detail}</p>
+      </div>
+      <form onSubmit={onSubmit}>
+        <label className="sr" htmlFor={`brief-note-${prompt.label}`}>
+          {prompt.label}
+        </label>
+        <textarea id={`brief-note-${prompt.label}`} value={body} onChange={(event) => onBody(event.target.value)} placeholder={prompt.placeholder} />
+        <button className="primary" type="submit">
+          {prompt.label}
+        </button>
+      </form>
+    </section>
   );
 }
