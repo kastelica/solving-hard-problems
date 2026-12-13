@@ -20,7 +20,7 @@ export default async function AdminHome() {
         <Stat label="Global" value={counts.problems.global} />
         <Stat label="All problems" value={counts.problems.total} />
         <Stat label="Locations" value={counts.locations} />
-        <Stat label="Edges" value={counts.edges} />
+        <Stat label="Connections" value={counts.edges} />
         <Stat label="Profiles" value={counts.profiles} />
         <Stat label="Outreach" value={counts.outreach} />
         <Stat label="Promo posts" value={counts.promo} />

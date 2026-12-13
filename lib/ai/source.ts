@@ -73,9 +73,9 @@ const problemSchema = z.object({
       latitude: z.number().nullable(),
       longitude: z.number().nullable(),
       relatedSlugs: z.array(z.string()),
-      urgency: z.number().nullable().optional(),
-      severity: z.number().nullable().optional(),
-      impact: z.number().nullable().optional(),
+      urgency: z.number().nullable(),
+      severity: z.number().nullable(),
+      impact: z.number().nullable(),
     }),
   ),
 });
@@ -139,6 +139,17 @@ const discussionSchema = z.object({
     }),
   ),
 });
+
+/** Every property is required. OpenAI strict structured outputs reject a key that is missing from `required`. */
+export const sourcingOutputSchemas = {
+  problems: problemSchema,
+  ideas: ideaSchema,
+  locations: locationSchema,
+  meetings: meetingSchema,
+  posts: discussionSchema,
+  letter: letterSchema,
+  social: postSchema,
+} as const;
 
 async function structured<T>(schema: z.ZodType<T>, prompt: string, model?: string): Promise<T> {
   if (!(await gatewayGenerateEnabled())) {
@@ -241,7 +252,7 @@ Problem: ${input.title}
 Scope: ${input.scope}
 Summary: ${input.summary}
 Hint for neighborhood, format, or date: ${input.hint || "a weekday evening in the next month"}
-For each meeting return a specific title, a short agenda, one format from Town hall, Working group, Expert panel, or AI roundtable, a future startsAt in ISO 8601, a real venue name, the city or neighborhood, whether it is online, a joinUrl only when online (otherwise an empty string), and latitude/longitude for the venue when you know a real place (otherwise null). Do not invent a fake address number.`,
+For each meeting return a specific title, a short agenda, one format from Town hall, Working group, Expert panel, or AI roundtable, a future startsAt in ISO 8601, a real venue name, the city or neighborhood, whether it is online, a joinUrl only when online (otherwise an empty string), and latitude/longitude for the venue when you know a real place (otherwise null). When the scope is global, city is an empty string and both coordinates are null. Do not invent a city, a state, or a fake address number.`,
     input.model,
   );
   return output.meetings.slice(0, 4).map((meeting) => ({
@@ -266,7 +277,7 @@ Problem: ${input.title}
 Scope: ${input.scope}
 Summary: ${input.summary}
 Angle: ${input.angle || "what a neighbor would want to know first"}
-Each post is 2-5 sentences in plain language. type is one of Message, Question, Evidence, Concern, or Action. placeLabel is a neighborhood or city when the note is local, otherwise an empty string. No slogans, no hashtags, no invented statistics.`,
+Each post is 2-5 sentences in plain language. type is one of Message, Question, Evidence, Concern, or Action. placeLabel is a neighborhood or city when the note is local, otherwise an empty string. When the scope is global, placeLabel is an empty string. No slogans, no hashtags, no invented statistics.`,
     input.model,
   );
   return output.posts.slice(0, 4).map((post) => ({
