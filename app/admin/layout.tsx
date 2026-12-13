@@ -1,6 +1,8 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getViewer } from "@/lib/auth";
+import { AdminNav, AdminNavLinks } from "./nav";
 
 export const dynamic = "force-dynamic";
 
@@ -24,19 +26,9 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   }
   return (
     <div className="adminShell">
-      <aside className="adminNav" aria-label="Admin">
-        <p className="eyebrow">Admin</p>
-        <Link href="/admin">Overview</Link>
-        <Link href="/admin/problems">Problems</Link>
-        <Link href="/admin/sourcing">AI Sourcing</Link>
-        <p className="adminGroup">Promote</p>
-        <Link className="sub" href="/admin/promote">
-          Outreach
-        </Link>
-        <Link className="sub" href="/admin/promote?tab=social">
-          Social & Integrations
-        </Link>
-      </aside>
+      <Suspense fallback={<AdminNavLinks />}>
+        <AdminNav />
+      </Suspense>
       <div className="adminMain">{children}</div>
     </div>
   );

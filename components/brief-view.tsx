@@ -21,11 +21,12 @@ const TABS = [
 
 export function BriefView({ id }: { id: number }) {
   const params = useSearchParams();
-  const { data, user, open, addPost, toggleSaved } = useCommunity();
+  const { data, user, open, addPost, toggleSaved, ready } = useCommunity();
   const issue = data.issues.find((item) => item.id === id);
   const [tab, setTab] = useState(Number(params.get("tab") ?? 0));
   const [body, setBody] = useState("");
   const [lightbox, setLightbox] = useState(false);
+  if (!ready) return <section className="wrap"><p>Loading brief…</p></section>;
   if (!issue) return <section className="wrap"><p>That problem is not on the desk.</p></section>;
   const ideas = ideasFor(data, id);
   const lead = ideas[0];

@@ -1,7 +1,7 @@
 import { applyGeoLevel, isGeoLevel, legacyScope, placeLabelFromGeo, type GeoLevel } from "./geo";
 import { isHttpsPhoto } from "./photos";
 import { supabaseAdmin } from "./repository";
-import { coerceChatType, coerceFormat, coercePostKind, coerceStartsAt, finiteOrNull, locationKind, positiveInt, problemRecord, type ProblemDraftInput } from "./sourcing-payload";
+import { coerceChatType, coerceFormat, coercePostKind, coerceStartsAt, finiteOrNull, locationKind, manualFieldErrors, positiveInt, problemRecord, titleWarning, type ProblemDraftInput } from "./sourcing-payload";
 
 export type OutreachStatus = "researching" | "drafted" | "contacted" | "replied" | "partnered";
 export type PromoStatus = "draft" | "scheduled" | "published";
@@ -30,7 +30,7 @@ export type PromoPost = {
 };
 
 const ISSUE_CURATION_COLUMNS =
-  "id, title, scope, site_scope, place_label, question, featured, featured_rank, image_url, image_alt, image_credit, geo_level, city, state, country";
+  "id, title, scope, site_scope, place_label, question, featured, featured_rank, image_url, image_alt, image_credit, geo_level, city, state, country, status";
 
 function shp() {
   const client = supabaseAdmin();
@@ -105,6 +105,7 @@ export type IssueCuration = {
   imageUrl: string | null;
   imageAlt: string | null;
   imageCredit: string | null;
+  status: string;
 };
 
 export async function listIssueCuration(): Promise<{ configured: boolean; issues: IssueCuration[]; error: string | null }> {
@@ -220,6 +221,7 @@ function curationFromRow(row: Record<string, unknown>): IssueCuration {
     imageUrl: (row.image_url as string | null) ?? null,
     imageAlt: (row.image_alt as string | null) ?? null,
     imageCredit: (row.image_credit as string | null) ?? null,
+    status: String(row.status ?? "published"),
   };
 }
 
@@ -318,24 +320,52 @@ export async function listIssues(): Promise<IssueOption[]> {
   }));
 }
 
-export async function saveSourcedProblem(input: ProblemDraftInput) {
-  const db = shp();
-  if (!db) return { saved: false as const, error: "Supabase is not configured." };
-  const record = problemRecord(input);
-  let slug = slugify(record.title);
-  const { data: taken } = await db.from("issues").select("slug").ilike("slug", `${slug}%`);
-  const used = new Set((taken ?? []).map((row) => String(row.slug)));
+type ProblemRow = ReturnType<typeof problemRecord>;
+
+async function uniqueSlug(db: NonNullable<ReturnType<typeof shp>>, title: string, exceptId?: number) {
+  let slug = slugify(title);
+  const { data: taken } = await db.from("issues").select("id, slug").ilike("slug", `${slug}%`);
+  const used = new Set(
+    (taken ?? [])
+      .filter((row) => exceptId == null || Number(row.id) !== exceptId)
+      .map((row) => String(row.slug)),
+  );
   if (used.has(slug)) {
     let n = 2;
     while (used.has(`${slug}-${n}`)) n += 1;
     slug = `${slug}-${n}`;
   }
+  return slug;
+}
+
+async function syncProblemPin(db: NonNullable<ReturnType<typeof shp>>, id: number, record: ProblemRow) {
+  if (record.latitude != null && record.longitude != null) {
+    await db.from("locations").upsert({ id: `p${id}`, label: record.place_label, lat: record.latitude, lng: record.longitude, kind: "problem" });
+    return;
+  }
+  await db.from("locations").delete().eq("id", `p${id}`);
+}
+
+async function assertFeaturedRoom(db: NonNullable<ReturnType<typeof shp>>, exceptId?: number) {
+  let query = db.from("issues").select("id", { count: "exact", head: true }).eq("featured", true);
+  if (exceptId) query = query.neq("id", exceptId);
+  const { count, error } = await query;
+  if (error) return error.message;
+  if ((count ?? 0) >= 6) return "Six problems are already featured. Unfeature one on Featured & photos before featuring another.";
+  return null;
+}
+
+function editorialUpdate(record: ProblemRow) {
+  const { related_slugs: _related, metadata: _metadata, interest: _interest, signals: _signals, illustrative: _illustrative, ...editorial } = record;
+  return editorial;
+}
+
+async function insertProblem(db: NonNullable<ReturnType<typeof shp>>, record: ProblemRow) {
+  const slug = await uniqueSlug(db, record.title);
   const { data, error } = await db.from("issues").insert({ ...record, slug }).select("id, slug").single();
   if (error || !data) return { saved: false as const, error: error?.message ?? "Could not save the problem." };
   const id = Number(data.id);
-  if (record.latitude != null && record.longitude != null) {
-    await db.from("locations").upsert({ id: `p${id}`, label: record.place_label, lat: record.latitude, lng: record.longitude, kind: "problem" });
-  }
+  await syncProblemPin(db, id, record);
   if (record.related_slugs.length) {
     const { data: related } = await db.from("issues").select("id, slug").in("slug", record.related_slugs);
     for (const row of related ?? []) {
@@ -344,7 +374,166 @@ export async function saveSourcedProblem(input: ProblemDraftInput) {
       await db.from("edges").upsert({ from_issue: id, to_issue: other, reason: "Related problem" }, { onConflict: "from_issue,to_issue" });
     }
   }
-  return { saved: true as const, id, slug: String(data.slug) };
+  return { saved: true as const, id, slug: String(data.slug), warning: null as string | null };
+}
+
+export async function saveSourcedProblem(input: ProblemDraftInput) {
+  const db = shp();
+  if (!db) return { saved: false as const, error: "Supabase is not configured." };
+  return insertProblem(db, problemRecord(input));
+}
+
+const EDITOR_COLUMNS =
+  "id, slug, status, category, title, subtitle, question, summary, urgency, severity, impact, why_now, root_causes, key_facts_and_metrics, who_is_affected, key_stakeholders, existing_efforts, tradeoffs_and_obstacles, open_questions, solution_directions, pilot_idea, success_metric, risk_note, place_label, latitude, longitude, tags, source_urls, image_url, image_alt, image_credit, featured, featured_rank, geo_level, city, state, country";
+
+export type EditorProblem = {
+  id: number;
+  slug: string | null;
+  status: "published" | "draft";
+  category: string;
+  title: string;
+  subtitle: string;
+  question: string;
+  summary: string;
+  urgency: number;
+  severity: number;
+  impact: number;
+  whyNow: string;
+  rootCauses: string;
+  keyFacts: string;
+  whoIsAffected: string;
+  stakeholders: string;
+  existingEfforts: string;
+  tradeoffs: string;
+  openQuestions: string;
+  solutionDirections: string;
+  pilotIdea: string;
+  successMetric: string;
+  riskNote: string;
+  placeLabel: string;
+  latitude: string;
+  longitude: string;
+  tags: string[];
+  sourceUrls: string;
+  imageUrl: string;
+  imageAlt: string;
+  imageCredit: string;
+  featured: boolean;
+  featuredRank: string;
+  geoLevel: GeoLevel;
+  city: string;
+  state: string;
+  country: string;
+};
+
+export type FeaturedSlot = { id: number; title: string; rank: number | null };
+
+export async function problemFormOptions() {
+  const empty = { categories: [] as string[], titles: [] as { id: number; title: string }[], featured: [] as FeaturedSlot[] };
+  const db = shp();
+  if (!db) return empty;
+  const { data } = await db.from("issues").select("id, title, category, featured, featured_rank").order("title");
+  const rows = data ?? [];
+  return {
+    categories: [...new Set(rows.map((row) => String(row.category ?? "")).filter(Boolean))].sort((a, b) => a.localeCompare(b)),
+    titles: rows.map((row) => ({ id: Number(row.id), title: String(row.title ?? "") })),
+    featured: rows
+      .filter((row) => row.featured === true)
+      .map((row) => ({
+        id: Number(row.id),
+        title: String(row.title ?? ""),
+        rank: row.featured_rank == null ? null : Number(row.featured_rank),
+      })),
+  };
+}
+
+function textField(value: unknown) {
+  return value == null ? "" : String(value);
+}
+
+export async function loadProblemEditor(id: number): Promise<EditorProblem | null> {
+  const db = shp();
+  if (!db || !Number.isInteger(id)) return null;
+  const { data, error } = await db.from("issues").select(EDITOR_COLUMNS).eq("id", id).maybeSingle();
+  if (error || !data) return null;
+  const row = data as Record<string, unknown>;
+  return {
+    id: Number(row.id),
+    slug: (row.slug as string | null) ?? null,
+    status: row.status === "draft" ? "draft" : "published",
+    category: textField(row.category),
+    title: textField(row.title),
+    subtitle: textField(row.subtitle),
+    question: textField(row.question),
+    summary: textField(row.summary),
+    urgency: clampEditorScore(row.urgency),
+    severity: clampEditorScore(row.severity),
+    impact: clampEditorScore(row.impact),
+    whyNow: textField(row.why_now),
+    rootCauses: textField(row.root_causes),
+    keyFacts: textField(row.key_facts_and_metrics),
+    whoIsAffected: textField(row.who_is_affected),
+    stakeholders: textField(row.key_stakeholders),
+    existingEfforts: textField(row.existing_efforts),
+    tradeoffs: textField(row.tradeoffs_and_obstacles),
+    openQuestions: textField(row.open_questions),
+    solutionDirections: textField(row.solution_directions),
+    pilotIdea: textField(row.pilot_idea),
+    successMetric: textField(row.success_metric),
+    riskNote: textField(row.risk_note),
+    placeLabel: textField(row.place_label),
+    latitude: row.latitude == null ? "" : String(row.latitude),
+    longitude: row.longitude == null ? "" : String(row.longitude),
+    tags: Array.isArray(row.tags) ? row.tags.map(String) : [],
+    sourceUrls: Array.isArray(row.source_urls) ? row.source_urls.map(String).join("\n") : "",
+    imageUrl: textField(row.image_url),
+    imageAlt: textField(row.image_alt),
+    imageCredit: textField(row.image_credit),
+    featured: row.featured === true,
+    featuredRank: row.featured_rank == null ? "" : String(row.featured_rank),
+    geoLevel: isGeoLevel(row.geo_level) ? row.geo_level : "city",
+    city: textField(row.city),
+    state: textField(row.state),
+    country: textField(row.country),
+  };
+}
+
+function clampEditorScore(value: unknown) {
+  const number = Number(value);
+  if (!Number.isInteger(number) || number < 1 || number > 5) return 3;
+  return number;
+}
+
+export async function saveManualProblem(input: ProblemDraftInput, id?: number) {
+  const db = shp();
+  if (!db) return { saved: false as const, error: "Supabase is not configured." };
+  const fields = manualFieldErrors(input);
+  if (Object.keys(fields).length) {
+    return { saved: false as const, error: Object.values(fields)[0] ?? "Check the form.", fields };
+  }
+  const record = problemRecord(input);
+  if (record.featured) {
+    const blocked = await assertFeaturedRoom(db, id);
+    if (blocked) return { saved: false as const, error: blocked, fields: { featured: blocked } };
+  }
+  const { data: titles } = await db.from("issues").select("id, title");
+  const warning = titleWarning(
+    record.title,
+    (titles ?? []).map((row) => ({ id: Number(row.id), title: String(row.title ?? "") })),
+    id ?? null,
+  );
+  if (!id) {
+    const created = await insertProblem(db, record);
+    if (!created.saved) return created;
+    return { ...created, warning };
+  }
+  const existing = await db.from("issues").select("id, slug").eq("id", id).maybeSingle();
+  if (existing.error || !existing.data) return { saved: false as const, error: existing.error?.message ?? "Problem not found." };
+  const slug = existing.data.slug ? String(existing.data.slug) : await uniqueSlug(db, record.title, id);
+  const { data, error } = await db.from("issues").update({ ...editorialUpdate(record), slug }).eq("id", id).select("id, slug").maybeSingle();
+  if (error || !data) return { saved: false as const, error: error?.message ?? "Could not save the problem." };
+  await syncProblemPin(db, id, record);
+  return { saved: true as const, id, slug: String(data.slug), warning };
 }
 
 /** Ideas live on shp.posts (kind 3) plus shp.plans. There is no shp.ideas table. */

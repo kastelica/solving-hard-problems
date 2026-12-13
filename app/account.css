@@ -59,6 +59,52 @@
 .rankField{display:flex;align-items:center;gap:8px;font-size:13px}
 .rankField input{width:72px}
 .curationNote{margin:6px 0 0;font-size:13px;color:var(--accent)}
+.curationTitle{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:baseline}
+.curationTitle h3{margin:0}
+.curationTitle h3 a{color:inherit;text-decoration:none}
+.curationTitle h3 a:hover{color:var(--accent)}
+.draftBadge{border:1px solid #8a5a12;color:#8a5a12;padding:1px 6px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;font-weight:750}
+.adminHead{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;margin-bottom:8px}
+.adminHead h1{margin:0}
+.adminHead .primary{display:inline-flex;align-items:center;text-decoration:none;white-space:nowrap}
+.editorLayout{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,320px);gap:22px;align-items:start;margin-top:18px}
+.editorPreview{position:sticky;top:12px;display:grid;gap:8px}
+.previewLabel{margin:8px 0 0;font-size:11px;letter-spacing:.08em;text-transform:uppercase;font-weight:750;color:#466264}
+.previewCard,.previewBrief{background:#fffef8;border:1px solid var(--line);padding:12px}
+.previewCard{display:grid;grid-template-columns:88px minmax(0,1fr);gap:10px;align-items:start}
+.previewCover{display:block;aspect-ratio:4/3;overflow:hidden;background:#f3e6d4}
+.previewCover img,.previewBriefPhoto img,.editorPhoto img{width:100%;height:100%;object-fit:cover;display:block}
+.previewCard h3,.previewBrief h3{margin:8px 0 4px;font:620 22px/1.15 var(--font-serif),Georgia,serif}
+.previewCard p,.previewBrief p{margin:0;font:430 15px/1.35 var(--font-serif),Georgia,serif}
+.previewCard small{display:block;margin-top:8px;color:#466264;font-size:12px}
+.previewBrief{display:grid;gap:12px}
+.previewBrief.withPhoto{grid-template-columns:minmax(0,1fr) 120px}
+.previewBriefPhoto,.editorPhoto{display:block;aspect-ratio:4/3;overflow:hidden;background:#f3e6d4}
+.editorPhoto{max-width:280px;margin:0 0 12px}
+.editorSection{background:#fffef8;border:1px solid var(--line);padding:14px 16px 6px;margin:0 0 14px}
+.editorSection h2{margin:0 0 12px;font-size:22px}
+.editorDetails summary{cursor:pointer;margin:0 0 12px;list-style:none}
+.editorDetails summary h2{display:inline;margin:0}
+.editorDetails summary::-webkit-details-marker{display:none}
+.fieldError{color:#8c2f1b;font-size:13px;font-weight:650}
+.fieldWarn{color:#8a5a12;font-size:13px;font-weight:650}
+.field input[aria-invalid=true],.field textarea[aria-invalid=true],.field select[aria-invalid=true]{border-color:#8c2f1b}
+.scoreGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.scoreGrid .segmented div{width:100%}
+.scoreGrid .segmented button{flex:1;padding:0 8px}
+.tagChips{display:flex;flex-wrap:wrap;gap:6px}
+.tagChips button{border:1px solid var(--ink);border-radius:99px;min-height:28px;padding:0 10px;font-size:13px}
+.tagEntry{display:flex;gap:8px;align-items:center}
+.tagEntry input{flex:1}
+.tagEntry .outline{flex:none}
+.placeMap{height:220px;border:1px solid var(--line);background:#e7efe4;margin:0 0 12px}
+.placeMap .leaflet-container{height:100%;width:100%;font:inherit}
+.placeMap .mapmark{background:transparent;border:0}
+.editorBanner{background:#e7f0ea;border:1px solid #9dbdac;padding:12px 14px;margin:0 0 14px}
+.editorBanner p{margin:0 0 6px}
+.editorBanner a{color:var(--accent);font-weight:700;margin-right:14px}
+.editorSave .primary{margin:4px 0 12px}
+.featureToggle:disabled{opacity:.45;cursor:not-allowed}
 .draftGrid{display:grid;gap:8px}
 .welcome .heroMeta{font:550 14px/1.45 var(--font-sans),Arial,sans-serif;letter-spacing:0;color:#466264;margin:12px 0 0}
 .attention{padding:4px 0 8px}
@@ -76,8 +122,9 @@
 .graphStack .graphCard.center{order:-1}
 
 @media (width<=800px){
-  .adminShell,.activityGrid,.statGrid,.statusGrid,.curationRow{grid-template-columns:1fr}
-  .adminNav{position:static}
+  .adminShell,.activityGrid,.statGrid,.statusGrid,.curationRow,.editorLayout,.scoreGrid,.previewBrief.withPhoto{grid-template-columns:1fr}
+  .adminNav,.editorPreview{position:static}
+  .adminHead{flex-wrap:wrap;align-items:flex-start}
   .accountName{display:none}
 }
 @media (max-width:767px){
