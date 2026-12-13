@@ -2,6 +2,7 @@ import { generateText, Output } from "ai";
 import { headers } from "next/headers";
 import { z } from "zod";
 import { geoPrompt } from "@/lib/geo";
+import { fitIdeaTitle } from "@/lib/idea-title";
 import { clampScore, coerceChatType, coerceStartsAt, finishProblemDraft, finiteOrNull, formatName, resolveGeo, textOrEmpty, type ChatType, type MeetingFormat } from "@/lib/sourcing-payload";
 
 /** Fast structured-output model on the live AI Gateway catalog (https://ai-gateway.vercel.sh/v1/models). */
@@ -83,6 +84,7 @@ const problemSchema = z.object({
 const ideaSchema = z.object({
   ideas: z.array(
     z.object({
+      shortTitle: z.string(),
       body: z.string(),
       metric: z.string(),
       risk: z.string(),
@@ -221,14 +223,19 @@ Problem: ${input.title}
 Scope: ${input.scope}
 Summary: ${input.summary}
 Extra focus: ${input.focus || "a small pilot a neighborhood group could start"}
-Each idea is something people can do, with a way to measure it and an honest risk or tradeoff. No slogans.`,
+Each idea is something people can do, with a way to measure it and an honest risk or tradeoff. No slogans.
+shortTitle is a separate headline of at most 70 characters. Do not copy the full plan into shortTitle. body is the full plan.`,
     input.model,
   );
-  return output.ideas.slice(0, 4).map((idea) => ({
-    body: textOrEmpty(idea.body),
-    metric: textOrEmpty(idea.metric),
-    risk: textOrEmpty(idea.risk),
-  }));
+  return output.ideas.slice(0, 4).map((idea) => {
+    const body = textOrEmpty(idea.body);
+    return {
+      shortTitle: fitIdeaTitle(textOrEmpty(idea.shortTitle), body),
+      body,
+      metric: textOrEmpty(idea.metric),
+      risk: textOrEmpty(idea.risk),
+    };
+  });
 }
 
 export async function sourceLocations(input: { topic: string; scope: string; model?: string }) {

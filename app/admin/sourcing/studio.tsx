@@ -337,6 +337,7 @@ function IdeaSource({ issues, disabled, model }: { issues: IssueOption[]; disabl
             <div className="reviewHead">
               <p>Idea {index + 1}</p>
             </div>
+            <Field label="Title" value={row.shortTitle} onChange={(shortTitle) => drafts.patch(row.draftId, { shortTitle: shortTitle.slice(0, 70) })} />
             <Field label="Idea" value={row.body} rows={3} onChange={(body) => drafts.patch(row.draftId, { body })} />
             <Field label="What to measure" value={row.metric} onChange={(metric) => drafts.patch(row.draftId, { metric })} />
             <Field label="Tradeoff" value={row.risk} onChange={(risk) => drafts.patch(row.draftId, { risk })} />

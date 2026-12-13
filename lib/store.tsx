@@ -84,6 +84,7 @@ type Store = {
   addIdea: (input: {
     problemId: number;
     body: string;
+    shortTitle?: string | null;
     metric: string;
     risk: string;
     targets: number[];
@@ -418,6 +419,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
           kind: 3,
           author: noteAuthor(input.author, user.name),
           body: input.body,
+          shortTitle: input.shortTitle?.trim() || null,
           example: false,
           createdAt: new Date().toISOString(),
         };

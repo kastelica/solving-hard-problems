@@ -135,6 +135,7 @@ function communityFromRows(rows: {
       author: (row.author as string | null) ?? null,
       body: String(row.body),
       example: Boolean(row.example),
+      shortTitle: text(row.short_title),
       imageUrl: text(row.image_url),
       imageAlt: text(row.image_alt),
       imageCredit: text(row.image_credit),
@@ -259,11 +260,24 @@ export async function lookupIssue(key: string): Promise<{ configured: false } | 
   return { configured: true, issue: issueFromRow(data as Row) };
 }
 
+export function missingColumn(message: string | undefined, column: string) {
+  return Boolean(message && new RegExp(column, "i").test(message));
+}
+
 export async function persist(table: string, row: Record<string, unknown>, method: "insert" | "upsert" = "insert") {
   const client = supabaseAdmin();
   if (!client) return { persisted: false as const };
-  const query = db(client).from(table);
-  const result = method === "upsert" ? await query.upsert(row) : await query.insert(row);
+  const write = (payload: Record<string, unknown>) => {
+    const query = db(client).from(table);
+    return method === "upsert" ? query.upsert(payload) : query.insert(payload);
+  };
+  const result = await write(row);
+  if (result.error && "short_title" in row && missingColumn(result.error.message, "short_title")) {
+    const { short_title: _shortTitle, ...rest } = row;
+    const retry = await write(rest);
+    if (retry.error) return { persisted: false as const, error: retry.error.message };
+    return { persisted: true as const };
+  }
   if (result.error) return { persisted: false as const, error: result.error.message };
   return { persisted: true as const };
 }

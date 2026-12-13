@@ -44,6 +44,7 @@ export async function POST(request: Request) {
     const result = await saveSourcedIdea({
       issueId: Number(body.issueId),
       body: String(idea.body || "").trim(),
+      shortTitle: String(idea.shortTitle || "").trim(),
       metric: String(idea.metric || ""),
       risk: String(idea.risk || ""),
       imageUrl: idea.imageUrl,

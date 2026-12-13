@@ -365,3 +365,19 @@ nav.browseCrumbs{display:flex;flex-wrap:wrap;justify-content:flex-start;align-it
 .browseCities{margin:4px 0 0;padding:0 0 0 16px}
 .browseCities li{border-bottom:0;padding:4px 0}
 .footerBrowse{white-space:normal}
+
+dialog.dossier.ideaSheet{width:min(640px,calc(100vw - 32px));height:min(88dvh,780px);max-height:min(88dvh,780px)}
+.ideaSheet .dossierHead{flex:0 0 auto;position:sticky;top:0;z-index:2;background:var(--stock);padding-bottom:12px;border-bottom:1px solid var(--line)}
+.ideaSheet .dossierTitle h2{max-width:100%;font:560 clamp(22px,2.6vw,30px)/1.22 var(--font-serif),Georgia,serif;letter-spacing:-.03em;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.ideaSheet .dossierBody{display:block}
+.ideaSheet .measureGrid{grid-template-columns:1fr}
+.ideaSheet .actionBar{flex:0 0 auto;position:sticky;bottom:0;z-index:2;background:var(--stock)}
+.ideaFoot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;width:100%}
+.ideaCopy{margin:4px 0 14px;font:400 18px/1.45 var(--font-serif),Georgia,serif;color:var(--ink)}
+.ideaSheet .stageTrack li{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fieldLabel{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.titleCount{font-weight:650;color:#526064;font-variant-numeric:tabular-nums}
+.titleCount[data-full="true"]{color:var(--accent)}
+button.ideaTitle{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.ideaDetail{margin:4px 0 0;color:#444c4d;font-size:14px;line-height:1.4;font-weight:450;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.mapSheetIdea{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}

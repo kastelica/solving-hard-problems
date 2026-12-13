@@ -76,6 +76,13 @@ img, svg, canvas, video { max-width: 100%; }
   .session { align-items: flex-start; }
   .sessionTitle { min-width: 0; }
   dialog.dossier, dialog.dossier.wide { width: min(100vw - 16px, 720px); max-width: calc(100vw - 16px); height: fit-content; max-height: min(92dvh, 860px); margin: auto; display: flex; flex-direction: column; }
+  dialog.dossier.ideaSheet { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; border: 0; border-radius: 0; }
+  .ideaSheet .ideaFoot { flex-direction: column; align-items: stretch; }
+  .ideaSheet .voteSeg { width: 100%; }
+  .ideaSheet .voteSeg button { flex: 1; min-height: 44px; }
+  .ideaSheet .cluster { width: 100%; }
+  .ideaSheet .cluster .primary, .ideaSheet .cluster .outline { flex: 1 1 140px; min-height: 44px; }
+  .ideaSheet .stageTrack li { font-size: 9px; letter-spacing: 0; padding-top: 6px; }
   dialog.dossier.compact { width: min(100vw - 16px, 480px); }
   .dossierHead { position: sticky; top: 0; background: var(--stock); z-index: 2; padding: 16px 16px 8px; }
   .dossierBody { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 8px 16px 16px; background: transparent; }

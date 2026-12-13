@@ -1,3 +1,4 @@
+import { ideaHeadline } from "./idea-title";
 import type { Community } from "./types";
 import type { GeoLevel } from "./geo";
 import { matchesScope, problemHref, type PlaceChoice } from "./places";
@@ -74,10 +75,10 @@ export function collectMapItems(data: Community, filters: MapFilters): MapItem[]
       const issue = data.issues.find((row) => row.id === target);
       const pin = data.locations[`p${target}`];
       if (!pin || (issue && !matchesScope(issue, filters.level, filters.place))) continue;
-      if (!textHit(filters.query, [post.body, "Idea", issue?.title, issue?.city])) continue;
+      if (!textHit(filters.query, [post.shortTitle, post.body, "Idea", issue?.title, issue?.city])) continue;
       items.push({
         key: `i${post.id}`,
-        name: post.body,
+        name: ideaHeadline(post),
         kind: 2,
         lat: pin.lat,
         lng: pin.lng,
