@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { MapPin, X } from "lucide-react";
@@ -10,10 +11,14 @@ export function CoverFrame({
   src,
   alt,
   className = "featuredCover",
+  sizes = "(max-width: 800px) 100vw, 33vw",
+  priority = false,
 }: {
   src?: string | null;
   alt?: string | null;
   className?: string;
+  sizes?: string;
+  priority?: boolean;
 }) {
   const [failed, setFailed] = useState(false);
   useEffect(() => setFailed(false), [src]);
@@ -21,7 +26,7 @@ export function CoverFrame({
   return (
     <span className={className}>
       {show ? (
-        <img src={src} alt={alt?.trim() || ""} loading="lazy" decoding="async" onError={() => setFailed(true)} />
+        <Image src={src} alt={alt?.trim() || ""} fill sizes={sizes} priority={priority} onError={() => setFailed(true)} />
       ) : (
         <span className="photoFallback" aria-hidden="true" />
       )}
@@ -81,7 +86,7 @@ export function BriefPhoto({
   return (
     <figure className="briefFigure">
       <button type="button" className="briefBanner" onClick={onOpen} aria-label={alt?.trim() ? `Expand photo: ${alt.trim()}` : "Expand photo"}>
-        <img src={src} alt={alt?.trim() || ""} decoding="async" onError={() => setFailed(true)} />
+        <Image src={src} alt={alt?.trim() || ""} fill sizes="(max-width: 900px) 100vw, 480px" onError={() => setFailed(true)} />
       </button>
       <PhotoCredit credit={credit} sourceUrl={sourceUrl} />
     </figure>
@@ -118,7 +123,13 @@ export function ProblemThumb({ issue, variant }: { issue: Issue; variant: "card"
   return (
     <span className={`problemThumb ${variantClass}`}>
       {show ? (
-        <img src={issue.imageUrl!} alt={issue.imageAlt?.trim() || ""} loading="lazy" decoding="async" onError={() => setFailed(true)} />
+        <Image
+          src={issue.imageUrl!}
+          alt={issue.imageAlt?.trim() || issue.title}
+          fill
+          sizes={variant === "row" ? "176px" : "(max-width: 800px) 100vw, 280px"}
+          onError={() => setFailed(true)}
+        />
       ) : (
         <span className="photoPlaceholder">
           <MapPin aria-hidden />

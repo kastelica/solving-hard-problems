@@ -143,7 +143,7 @@ dialog.dossier::backdrop{background:#142f40b8}
 .featuredHead{border-bottom:2px solid var(--ink);align-items:baseline;margin:0 0 18px;padding-bottom:8px}
 .featuredGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px 22px}
 .featuredCard{display:grid;align-content:start;gap:8px;color:inherit;text-decoration:none}
-.featuredCover,.curationPreview{display:block;aspect-ratio:16/10;border-radius:8px;overflow:hidden;background:#f3ead6}
+.featuredCover,.curationPreview{display:block;position:relative;aspect-ratio:16/10;border-radius:8px;overflow:hidden;background:#f3ead6}
 .featuredCover img,.featuredCover .photoFallback,.curationPreview img,.curationPreview .photoFallback,.briefBanner img,.briefBanner .photoFallback,.cardPhoto,.boardPhoto,.compactThumb{width:100%;height:100%;object-fit:cover;display:block}
 .photoFallback{background:radial-gradient(120% 90% at 100% 0%,#f6d7c4 0%,transparent 52%),linear-gradient(165deg,#fbf6ea 0%,#f0e2cc 55%,#e4cbb6 100%)}
 .featuredCredit{color:#6d6458;font-size:12px;line-height:1.35}
@@ -193,7 +193,7 @@ dialog.dossier::backdrop{background:#142f40b8}
 .featuredCard h3{margin:2px 0 0;font-size:clamp(22px,2vw,28px);line-height:1.12}
 .featuredExcerpt{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin:0;color:#3e4c49;font-size:15px;line-height:1.45}
 .briefHero{margin:4px 0 18px}
-.briefBanner{aspect-ratio:21/9;max-height:380px;border-radius:10px;overflow:hidden;background:#f3ead6}
+.briefBanner{position:relative;aspect-ratio:21/9;max-height:380px;border-radius:10px;overflow:hidden;background:#f3ead6}
 .briefHero figcaption{margin-top:6px;color:#6d6458;font-size:12px}
 .cardPhoto{aspect-ratio:240/155}
 .compactLead{display:flex;gap:12px;align-items:center;min-width:0}
@@ -231,7 +231,7 @@ dialog.dossier::backdrop{background:#142f40b8}
 .briefPill.marked{border-color:var(--accent);color:var(--accent)}
 a.briefPill,a.briefPill:visited,a.briefPill:hover{color:var(--ink);text-decoration:none}
 .briefFigure{margin:0}
-.briefFigure .briefBanner{display:block;width:100%;aspect-ratio:16/10;padding:0;border-radius:10px;overflow:hidden;background:#f3ead6;cursor:zoom-in}
+.briefFigure .briefBanner{display:block;position:relative;width:100%;aspect-ratio:16/10;padding:0;border-radius:10px;overflow:hidden;background:#f3ead6;cursor:zoom-in}
 .briefFigure .briefBanner img{width:100%;height:100%;object-fit:cover;display:block}
 .briefFigure figcaption{margin-top:6px;color:#6d6458;font-size:12px;line-height:1.4}
 .lightbox{position:fixed;inset:0;z-index:80;background:#0e1720;display:grid;place-items:center;padding:72px 28px 88px}

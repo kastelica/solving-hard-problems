@@ -151,27 +151,7 @@ function communityFromRows(rows: {
       to: Number(row.to_issue),
       reason: String(row.reason),
     })),
-    events: rows.events.map((row) => ({
-      id: Number(row.id),
-      title: String(row.title),
-      format: Number(row.format),
-      dayOffset: Number(row.day_offset),
-      hour: Number(row.hour),
-      minute: Number(row.minute),
-      startsAt: row.starts_at ? String(row.starts_at) : null,
-      issueId: Number(row.issue_id),
-      agenda: (row.agenda as string | null) ?? null,
-      online: Boolean(row.online),
-      joinUrl: (row.join_url as string | null) ?? null,
-      illustrative: Boolean(row.illustrative),
-      imageUrl: text(row.image_url),
-      imageAlt: text(row.image_alt),
-      imageCredit: text(row.image_credit),
-      imageLicense: text(row.image_license),
-      imageSourceUrl: text(row.image_source_url),
-      imageProvider: text(row.image_provider),
-      createdAt: row.created_at ? String(row.created_at) : null,
-    })),
+    events: rows.events.map(eventFromRow),
     locations,
     chatMeta,
   };
@@ -247,6 +227,38 @@ function publicProblemRows(rows: {
     }),
     chat: rows.chat.filter((row) => postIds.has(Number(row.post_id))),
   };
+}
+
+function eventFromRow(row: Row): EventRec {
+  return {
+    id: Number(row.id),
+    title: String(row.title),
+    format: Number(row.format),
+    dayOffset: Number(row.day_offset),
+    hour: Number(row.hour),
+    minute: Number(row.minute),
+    startsAt: row.starts_at ? String(row.starts_at) : null,
+    issueId: Number(row.issue_id),
+    agenda: (row.agenda as string | null) ?? null,
+    online: Boolean(row.online),
+    joinUrl: (row.join_url as string | null) ?? null,
+    illustrative: Boolean(row.illustrative),
+    imageUrl: text(row.image_url),
+    imageAlt: text(row.image_alt),
+    imageCredit: text(row.image_credit),
+    imageLicense: text(row.image_license),
+    imageSourceUrl: text(row.image_source_url),
+    imageProvider: text(row.image_provider),
+    createdAt: row.created_at ? String(row.created_at) : null,
+  };
+}
+
+export async function lookupIssueEvents(issueId: number): Promise<EventRec[]> {
+  const client = supabaseAdmin();
+  if (!client) return [];
+  const { data, error } = await db(client).from("events").select("*").eq("issue_id", issueId);
+  if (error || !data) return [];
+  return (data as Row[]).map(eventFromRow);
 }
 
 export async function lookupIssue(key: string): Promise<{ configured: false } | { configured: true; issue: Issue | null }> {
