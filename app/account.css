@@ -64,6 +64,7 @@
 .curationTitle h3 a{color:inherit;text-decoration:none}
 .curationTitle h3 a:hover{color:var(--accent)}
 .draftBadge{border:1px solid #8a5a12;color:#8a5a12;padding:1px 6px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;font-weight:750}
+.draftBanner{background:#f8e7d8;border:1px solid #e2c2a4;padding:10px 12px;margin:0 0 16px;font-weight:750;letter-spacing:.04em;text-transform:uppercase}
 .adminHead{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;margin-bottom:8px}
 .adminHead h1{margin:0}
 .adminHead .primary{display:inline-flex;align-items:center;text-decoration:none;white-space:nowrap}

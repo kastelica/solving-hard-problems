@@ -24,6 +24,13 @@ function text(value: unknown) {
   return trimmed ? trimmed : null;
 }
 
+/** Public pages only show published problems. Blank status matches the column default. */
+export function isPublicProblem(status: unknown) {
+  if (status == null) return true;
+  const value = String(status).trim();
+  return value === "" || value === "published";
+}
+
 function issueFromRow(row: Row): Issue {
   const rank = row.featured_rank == null || row.featured_rank === "" ? null : Number(row.featured_rank);
   return {
@@ -168,15 +175,17 @@ export async function loadCommunity(clientKey?: string) {
       shp.from("chat_meta").select("*"),
     ]);
     if (issues.error || !issues.data?.length) return fallback;
-    const data = communityFromRows({
-      issues: issues.data as Row[],
-      posts: (posts.data ?? []) as Row[],
-      plans: (plans.data ?? []) as Row[],
-      edges: (edges.data ?? []) as Row[],
-      events: (events.data ?? []) as Row[],
-      locations: (locations.data ?? []) as Row[],
-      chat: (chat.data ?? []) as Row[],
-    });
+    const data = communityFromRows(
+      publicProblemRows({
+        issues: issues.data as Row[],
+        posts: (posts.data ?? []) as Row[],
+        plans: (plans.data ?? []) as Row[],
+        edges: (edges.data ?? []) as Row[],
+        events: (events.data ?? []) as Row[],
+        locations: (locations.data ?? []) as Row[],
+        chat: (chat.data ?? []) as Row[],
+      }),
+    );
     const mine = { votes: {} as Record<number, VoteChoice>, rsvps: [] as number[], pledge: null as { amount: number; monthly: boolean } | null };
     if (clientKey) {
       const [votes, rsvps, pledges] = await Promise.all([
@@ -193,6 +202,44 @@ export async function loadCommunity(clientKey?: string) {
   } catch {
     return fallback;
   }
+}
+
+function publicProblemRows(rows: {
+  issues: Row[];
+  posts: Row[];
+  plans: Row[];
+  edges: Row[];
+  events: Row[];
+  locations: Row[];
+  chat: Row[];
+}) {
+  const issues = rows.issues.filter((row) => isPublicProblem(row.status));
+  const ids = new Set(issues.map((row) => Number(row.id)));
+  const keptPosts = rows.posts.filter((row) => ids.has(Number(row.issue_id)));
+  const postIds = new Set(keptPosts.map((row) => Number(row.id)));
+  return {
+    issues,
+    posts: keptPosts,
+    plans: rows.plans.filter((row) => postIds.has(Number(row.post_id))),
+    edges: rows.edges.filter((row) => ids.has(Number(row.from_issue)) && ids.has(Number(row.to_issue))),
+    events: rows.events.filter((row) => ids.has(Number(row.issue_id))),
+    locations: rows.locations.filter((row) => {
+      const problem = /^p(\d+)$/.exec(String(row.id ?? ""));
+      return !problem || ids.has(Number(problem[1]));
+    }),
+    chat: rows.chat.filter((row) => postIds.has(Number(row.post_id))),
+  };
+}
+
+export async function lookupIssue(key: string): Promise<{ configured: false } | { configured: true; issue: Issue | null }> {
+  const client = supabaseAdmin();
+  if (!client) return { configured: false };
+  const shp = db(client);
+  const numeric = /^\d+$/.test(key) ? Number(key) : null;
+  const query = shp.from("issues").select("*");
+  const { data, error } = numeric != null ? await query.eq("id", numeric).maybeSingle() : await query.eq("slug", key).maybeSingle();
+  if (error || !data) return { configured: true, issue: null };
+  return { configured: true, issue: issueFromRow(data as Row) };
 }
 
 export async function persist(table: string, row: Record<string, unknown>, method: "insert" | "upsert" = "insert") {

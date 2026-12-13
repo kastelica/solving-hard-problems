@@ -9,6 +9,7 @@ import { geoBadge } from "@/lib/geo";
 import { isHttpsPhoto } from "@/lib/photos";
 import { useCommunity } from "@/lib/store";
 import { eventWhen, formatWhen, ideasFor, issueLinks, openQuestions, roomPosts } from "@/lib/model";
+import type { Issue } from "@/lib/types";
 
 const TABS = [
   [0, "Overview"],
@@ -19,14 +20,14 @@ const TABS = [
   [5, "Outcomes"],
 ] as const;
 
-export function BriefView({ id }: { id: number }) {
+export function BriefView({ id, preview }: { id: number; preview?: Issue }) {
   const params = useSearchParams();
   const { data, user, open, addPost, toggleSaved, ready } = useCommunity();
-  const issue = data.issues.find((item) => item.id === id);
+  const issue = data.issues.find((item) => item.id === id) ?? preview;
   const [tab, setTab] = useState(Number(params.get("tab") ?? 0));
   const [body, setBody] = useState("");
   const [lightbox, setLightbox] = useState(false);
-  if (!ready) return <section className="wrap"><p>Loading brief…</p></section>;
+  if (!issue && !ready) return <section className="wrap"><p>Loading brief…</p></section>;
   if (!issue) return <section className="wrap"><p>That problem is not on the desk.</p></section>;
   const ideas = ideasFor(data, id);
   const lead = ideas[0];
@@ -52,6 +53,7 @@ export function BriefView({ id }: { id: number }) {
       <div className="split breadcrumb">
         <Link href="/problems" className="textLink"><ArrowLeft aria-hidden /> Problems</Link>
       </div>
+      {preview ? <p className="draftBanner" role="status">Draft</p> : null}
       <div className={hasPhoto ? "briefTop withPhoto" : "briefTop"}>
         <div className="briefCopy">
           <span className="scopeBadge">{geoBadge(issue)}</span>
