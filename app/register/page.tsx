@@ -1,4 +1,12 @@
+import { pageMetadata } from "@/lib/seo";
 import { registerAction } from "./actions";
+
+export const metadata = pageMetadata({
+  title: "Join",
+  description: "Create an account on Solving Hard Problems.",
+  path: "/register",
+  noindex: true,
+});
 
 const ERRORS: Record<string, string> = {
   config: "Joining needs NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY (or the anon key).",

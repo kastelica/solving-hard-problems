@@ -1,7 +1,8 @@
-import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { BrowseArticle } from "@/components/browse-article";
+import { JsonLd } from "@/components/json-ld";
 import { topicPageModel } from "@/lib/directory";
+import { breadcrumbJsonLd, pageMetadata, queryHas } from "@/lib/seo";
 
 export const revalidate = 60;
 
@@ -20,14 +21,33 @@ async function modelFor({ params, searchParams }: Props) {
   return topicPageModel(category, { place: one(query.place), cities: one(query.cities) });
 }
 
-export async function generateMetadata(props: Props): Promise<Metadata> {
+export async function generateMetadata(props: Props) {
   const model = await modelFor(props);
-  if (!model) return { title: "Topic · Solving Hard Problems" };
-  return { title: model.title, description: model.description };
+  const { category } = await props.params;
+  const query = await props.searchParams;
+  if (!model) return { title: "Topic", robots: { index: false, follow: true } };
+  return pageMetadata({
+    title: model.title,
+    description: model.description,
+    path: `/topics/${category}`,
+    noindex: queryHas(query, ["place", "cities"]),
+  });
 }
 
 export default async function Page(props: Props) {
   const model = await modelFor(props);
   if (!model) notFound();
-  return <BrowseArticle model={model} />;
+  const { category } = await props.params;
+  return (
+    <>
+      <JsonLd
+        data={breadcrumbJsonLd([
+          { name: "Home", path: "/" },
+          { name: "Topics", path: "/topics" },
+          { name: model.heading, path: `/topics/${category}` },
+        ])}
+      />
+      <BrowseArticle model={model} />
+    </>
+  );
 }

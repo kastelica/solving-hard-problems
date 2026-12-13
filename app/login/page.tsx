@@ -1,4 +1,12 @@
+import { pageMetadata } from "@/lib/seo";
 import { loginAction } from "./actions";
+
+export const metadata = pageMetadata({
+  title: "Sign in",
+  description: "Sign in to pick up your profile, votes, and rooms.",
+  path: "/login",
+  noindex: true,
+});
 
 const ERRORS: Record<string, string> = {
   config: "Sign-in needs NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY (or the anon key).",

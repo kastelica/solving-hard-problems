@@ -7,15 +7,16 @@ import { useCommunity } from "@/lib/store";
 import { TRACKING, compareIssues, ideasFor } from "@/lib/model";
 import { CategoryLink, PlaceBadge, PlaceText } from "@/components/browse-links";
 import { geoBadge, readGeoQuery, type GeoLevel } from "@/lib/geo";
-import { findPlace, matchesScope, placeCatalog, type PlaceChoice } from "@/lib/places";
+import { findPlace, matchesScope, placeCatalog, problemHref, type PlaceChoice } from "@/lib/places";
 import type { Issue, LayoutMode } from "@/lib/types";
 import { Plus } from "lucide-react";
 import { ProblemThumb } from "./problem-photo";
 import { CompactToolbar } from "./compact-toolbar";
 
-export function ProblemsView() {
+export function ProblemsView({ initialIssues = [] }: { initialIssues?: Issue[] }) {
   const params = useSearchParams();
   const { data, user, open, setLayout, setGroup, toggleSaved, moveProblem } = useCommunity();
+  const issues = data.issues.length ? data.issues : initialIssues;
   const initial = readGeoQuery(params.get("geo"), params.get("place"), params.get("scope"));
   const [level, setLevel] = useState<"all" | GeoLevel>(initial.level);
   const [placeKey, setPlaceKey] = useState(initial.place);
@@ -24,10 +25,10 @@ export function ProblemsView() {
   const [category, setCategory] = useState("");
   const [sort, setSort] = useState("");
   const layout = user.layouts.problems;
-  const place = useMemo(() => findPlace(placeCatalog(data.issues), placeKey, level), [data.issues, placeKey, level]);
-  const categories = [...new Set(data.issues.map((issue) => issue.category))].sort();
+  const place = useMemo(() => findPlace(placeCatalog(issues), placeKey, level), [issues, placeKey, level]);
+  const categories = [...new Set(issues.map((issue) => issue.category))].sort();
   const rows = useMemo(() => {
-    let list = data.issues.filter((issue) => matchesScope(issue, level, place));
+    let list = issues.filter((issue) => matchesScope(issue, level, place));
     if (savedOnly) list = list.filter((issue) => user.saved.includes(issue.id));
     if (category) list = list.filter((issue) => issue.category === category);
     const q = query.trim().toLowerCase();
@@ -38,7 +39,7 @@ export function ProblemsView() {
     else if (sort === "place") list.sort((a, b) => geoBadge(a).localeCompare(geoBadge(b)) || a.id - b.id);
     else list.sort(compareIssues);
     return list;
-  }, [data, level, place, query, category, sort, user.saved, savedOnly]);
+  }, [data, issues, level, place, query, category, sort, user.saved, savedOnly]);
 
   function chooseLevel(next: "all" | GeoLevel) {
     setLevel(next);
@@ -69,7 +70,7 @@ export function ProblemsView() {
         Browse by <Link href="/topics">topic</Link> or <Link href="/places">place</Link>
       </p>
       <CompactToolbar
-        issues={data.issues}
+        issues={issues}
         level={level}
         onLevel={chooseLevel}
         placeKey={place?.key ?? ""}
@@ -146,7 +147,7 @@ function ProblemRow({ issue, layout, saved, onSave, column, onMove }: { issue: I
   if (layout === "List" || layout === "Board") {
     const title = (
       <div>
-        <Link href={`/problems/${issue.id}`} className={layout === "List" ? "compactTitle" : "workName"}>
+        <Link href={problemHref(issue)} className={layout === "List" ? "compactTitle" : "workName"}>
           {issue.title}
         </Link>
         <small>
@@ -157,7 +158,7 @@ function ProblemRow({ issue, layout, saved, onSave, column, onMove }: { issue: I
     const tools = (
       <div className="miniTools">
         <Link href={`/chat?room=${issue.id}`}>Chat</Link>
-        <Link href={`/problems/${issue.id}?tab=3`}>
+        <Link href={`${problemHref(issue)}?tab=3`}>
           {ideas.length} {ideas.length === 1 ? "idea" : "ideas"}
         </Link>
         <button type="button" className={saved ? "marked" : ""} onClick={onSave}>
@@ -205,13 +206,13 @@ function ProblemRow({ issue, layout, saved, onSave, column, onMove }: { issue: I
   const mapHref = place ? `/map?at=${place.id}&focus=${issue.id}` : `/map?geo=${issue.geoLevel}&focus=${issue.id}`;
   return (
     <article className="problemCard">
-      <Link href={`/problems/${issue.id}`} className="problemCardArt" aria-label={issue.title}>
+      <Link href={problemHref(issue)} className="problemCardArt" aria-label={issue.title}>
         <ProblemThumb issue={issue} variant="card" />
       </Link>
       <div className="problemCardBody">
         <PlaceBadge issue={issue} />
         <h3>
-          <Link href={`/problems/${issue.id}`}>{issue.title}</Link>
+          <Link href={problemHref(issue)}>{issue.title}</Link>
         </h3>
         <p>{issue.question}</p>
         <div className="problemCardTools">
@@ -227,7 +228,7 @@ function ProblemRow({ issue, layout, saved, onSave, column, onMove }: { issue: I
         </div>
         <div className="problemCardLinks">
           <Link href={`/chat?room=${issue.id}`}>Chat · {chatCount}</Link>
-          <Link href={`/problems/${issue.id}?tab=3`}>Share idea</Link>
+          <Link href={`${problemHref(issue)}?tab=3`}>Share idea</Link>
           <Link href={mapHref}>View on SHP Map</Link>
         </div>
       </div>

@@ -1,5 +1,13 @@
 import { redirect } from "next/navigation";
 import { getViewer } from "@/lib/auth";
+import { pageMetadata } from "@/lib/seo";
+
+export const metadata = pageMetadata({
+  title: "Your desk",
+  description: "Your profile on Solving Hard Problems.",
+  path: "/profile",
+  noindex: true,
+});
 import { updateProfile } from "./actions";
 import { ProfileActivity } from "./activity";
 

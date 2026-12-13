@@ -29,7 +29,7 @@ export function IdeaCard({
     >
       {idea.kicker ? <div className="workMeta">{idea.kicker}</div> : null}
       {layout === "card" || layout === "brief" ? (
-        <RecordPhoto src={idea.imageUrl} alt={idea.imageAlt || ""} credit={formatPhotoCredit(idea)} sourceUrl={idea.imageSourceUrl} />
+        <RecordPhoto src={idea.imageUrl} alt={idea.imageAlt || idea.headline} credit={formatPhotoCredit(idea)} sourceUrl={idea.imageSourceUrl} />
       ) : null}
       <button type="button" className={compact ? "compactTitle ideaTitle" : "workName ideaTitle"} onClick={() => open({ type: "idea", id: idea.id })}>
         {idea.headline}

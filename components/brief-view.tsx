@@ -25,13 +25,13 @@ const TABS = [
   [5, "Outcomes"],
 ] as const;
 
-export function BriefView({ id: rawId, preview }: { id: string; preview?: Issue }) {
+export function BriefView({ id: rawId, preview, seed }: { id: string; preview?: Issue; seed?: Issue }) {
   const params = useSearchParams();
   const { data, user, open, addPost, toggleSaved, ready } = useCommunity();
   const viewer = useViewer();
   const stored = data.issues.find((item) => item.slug === rawId || String(item.id) === rawId);
-  const record = useReloadIfMissing(ready && !preview && !stored, rawId);
-  const issue = stored ?? preview;
+  const record = useReloadIfMissing(ready && !preview && !seed && !stored, rawId);
+  const issue = stored ?? preview ?? seed;
   const [tab, setTab] = useState(Number(params.get("tab") ?? 0));
   const [body, setBody] = useState("");
   const [lightbox, setLightbox] = useState(false);
@@ -62,12 +62,13 @@ export function BriefView({ id: rawId, preview }: { id: string; preview?: Issue 
       <div className="split breadcrumb">
         <Link href="/problems" className="textLink"><ArrowLeft aria-hidden /> Problems</Link>
       </div>
-      {preview ? <p className="draftBanner" role="status">Draft</p> : null}
+      {preview && preview.status === "draft" ? <p className="draftBanner" role="status">Draft</p> : null}
       <div className={hasPhoto ? "briefTop withPhoto" : "briefTop"}>
         <div className="briefCopy">
           <GeoLabel issue={issue} linked />
           <h1>{issue.title}</h1>
           <p>{issue.question}</p>
+          {issue.summary && issue.summary.trim() && issue.summary.trim() !== issue.question.trim() ? <p>{issue.summary.trim()}</p> : null}
           <div className="briefActions">
             <Link className="primary" href={`/chat?room=${id}`}>Join chat</Link>
             <button type="button" className="briefPill" onClick={() => open({ type: "ideaForm", problemId: id })}>

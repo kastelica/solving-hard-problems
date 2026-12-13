@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FormEvent, useEffect, useMemo, useState } from "react";
@@ -12,7 +13,8 @@ import { PlaceBadge } from "@/components/browse-links";
 import { formatPhotoCredit } from "@/lib/images/credit";
 import { GeoLabel } from "@/components/geo-label";
 import { clip, compareIssues, eventWhen, featuredIssues, formatWhen, openQuestions, upcomingEvents } from "@/lib/model";
-import type { Issue } from "@/lib/types";
+import { problemHref } from "@/lib/places";
+import type { EventRec, Issue } from "@/lib/types";
 
 const EXPLORE_PAGE = 5;
 const EXPLORE_SORTS = [
@@ -36,7 +38,7 @@ function isListed(issue: Issue) {
   return status === "" || status === "published";
 }
 
-export function HomeView() {
+export function HomeView({ initialIssues = [], initialEvents = [] }: { initialIssues?: Issue[]; initialEvents?: EventRec[] }) {
   const { data, user, ready } = useCommunity();
   const viewer = useViewer();
   const router = useRouter();
@@ -46,10 +48,12 @@ export function HomeView() {
   const [exploreGeo, setExploreGeo] = useState<ExploreGeo>("all");
   const [explorePage, setExplorePage] = useState(0);
   const now = useMemo(() => new Date(), []);
-  const meetings = upcomingEvents(data, now).slice(0, 3);
+  const issues = ready && data.issues.length ? data.issues : initialIssues;
+  const events = ready && data.events.length ? data.events : initialEvents;
+  const meetings = upcomingEvents({ ...data, events }, now).slice(0, 3);
   const questions = openQuestions(data);
   const pilots = data.posts.filter((post) => post.kind === 3 && (data.plans[post.id]?.stage ?? 0) < 4);
-  const listed = useMemo(() => data.issues.filter(isListed), [data.issues]);
+  const listed = useMemo(() => issues.filter(isListed), [issues]);
   const featured = useMemo(() => featuredIssues(listed), [listed]);
   const exploreRows = useMemo(() => {
     const rows = listed.filter((issue) => exploreGeo === "all" || issue.geoLevel === exploreGeo);
@@ -85,7 +89,7 @@ export function HomeView() {
     <>
       <section className="front wrap">
         <div className="coast">
-          <img src="/illustrations/hero.svg" alt="" />
+          <Image src="/illustrations/hero.svg" alt="" fill priority sizes="(max-width: 800px) 110vw, 64vw" />
         </div>
         <div className="welcome heroWelcome">
           {viewer ? <p className="heroGreeting">Welcome back, {firstName(viewer.displayName, viewer.email)}</p> : null}
@@ -113,10 +117,10 @@ export function HomeView() {
             <Link href="/problems?geo=global">Global</Link>
             <Link href="/map">SHP Map</Link>
           </div>
-          {ready && listed.length ? <p className="heroMeta">{deskLine(listed, pilots.length, upcomingEvents(data, now).length, questions.length)}</p> : null}
+          {listed.length ? <p className="heroMeta">{deskLine(listed, pilots.length, upcomingEvents({ ...data, events }, now).length, questions.length)}</p> : null}
         </div>
       </section>
-      {ready && featured.length ? (
+      {featured.length ? (
         <section className="wrap featuredShelf" aria-labelledby="featured-heading">
           <div className="between featuredHead">
             <h2 id="featured-heading">Featured problems</h2>
@@ -125,11 +129,11 @@ export function HomeView() {
             </Link>
           </div>
           <div className="featuredGrid">
-            {featured.map((issue) => {
+            {featured.map((issue, index) => {
               const excerpt = (issue.summary || issue.question || "").replace(/\s+/g, " ").trim();
               return (
-                <Link key={issue.id} href={`/problems/${issue.id}`} className="featuredCard">
-                  <CoverFrame src={issue.imageUrl} alt={issue.imageAlt || ""} />
+                <Link key={issue.id} href={problemHref(issue)} className="featuredCard">
+                  <CoverFrame src={issue.imageUrl} alt={issue.imageAlt || issue.title} priority={index === 0} sizes="(max-width: 800px) 100vw, 33vw" />
                   {formatPhotoCredit(issue) ? <span className="featuredCredit">{formatPhotoCredit(issue)}</span> : null}
                   <span className="featuredKicker">
                     <GeoLabel issue={issue} />
@@ -160,13 +164,13 @@ export function HomeView() {
             <div className="exploreList" key={`${exploreSort}-${exploreGeo}-${exploreIndex}`}>
               {exploreSlice.map((issue) => (
                 <article className="exploreRow" key={issue.id}>
-                  <Link href={`/problems/${issue.id}`} className="exploreThumb" aria-label={issue.title}>
+                  <Link href={problemHref(issue)} className="exploreThumb" aria-label={issue.title}>
                     <ProblemThumb issue={issue} variant="row" />
                   </Link>
                   <div>
                     <PlaceBadge issue={issue} />
                     <h3>
-                      <Link href={`/problems/${issue.id}`}>{issue.title}</Link>
+                      <Link href={problemHref(issue)}>{issue.title}</Link>
                     </h3>
                     <p>{clip(issue.question, 140)}</p>
                   </div>
