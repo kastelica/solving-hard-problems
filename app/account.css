@@ -80,8 +80,9 @@
 .graphStack .graphCard.center{order:-1}
 
 @media (width<=800px){
-  .adminShell,.activityGrid,.statGrid,.statusGrid,.curationRow{grid-template-columns:1fr}
-  .adminNav{position:static}
+  .adminShell,.activityGrid,.statGrid,.statusGrid,.curationRow,.editorLayout,.scoreGrid,.previewBrief.withPhoto{grid-template-columns:1fr}
+  .adminNav,.editorPreview{position:static}
+  .adminHead{flex-wrap:wrap;align-items:flex-start}
   .accountName{display:none}
 }
 @media (max-width:767px){

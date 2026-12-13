@@ -10,6 +10,7 @@ import { GeoLabel } from "@/components/geo-label";
 import { isHttpsPhoto } from "@/lib/photos";
 import { useCommunity } from "@/lib/store";
 import { eventWhen, formatWhen, ideasFor, issueLinks, openQuestions, roomPosts } from "@/lib/model";
+import type { Issue } from "@/lib/types";
 
 const TABS = [
   [0, "Overview"],
@@ -27,6 +28,7 @@ export function BriefView({ id: rawId }: { id: string }) {
   const [tab, setTab] = useState(Number(params.get("tab") ?? 0));
   const [body, setBody] = useState("");
   const [lightbox, setLightbox] = useState(false);
+  if (!issue && !ready) return <section className="wrap"><p>Loading brief…</p></section>;
   if (!issue) return <section className="wrap"><p>That problem is not on the desk.</p></section>;
   const id = issue.id;
   const ideas = ideasFor(data, id);
@@ -53,6 +55,7 @@ export function BriefView({ id: rawId }: { id: string }) {
       <div className="split breadcrumb">
         <Link href="/problems" className="textLink"><ArrowLeft aria-hidden /> Problems</Link>
       </div>
+      {preview ? <p className="draftBanner" role="status">Draft</p> : null}
       <div className={hasPhoto ? "briefTop withPhoto" : "briefTop"}>
         <div className="briefCopy">
           <GeoLabel issue={issue} />

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { CoverFrame } from "@/components/problem-photo";
 import { GEO_LEVELS, geoBadge, type GeoLevel } from "@/lib/geo";
@@ -110,7 +111,15 @@ export function CurationDesk({ initial }: { initial: IssueCuration[] }) {
             <article key={row.id} className="curationRow">
               <CoverFrame className="curationPreview" src={draft.imageUrl} alt={draft.imageAlt || row.title} />
               <div>
-                <h3>{row.title}</h3>
+                <div className="curationTitle">
+                  <h3>
+                    <Link href={`/admin/problems/${row.id}/edit`}>{row.title}</Link>
+                  </h3>
+                  {row.status === "draft" ? <span className="draftBadge">Draft</span> : null}
+                  <Link className="textLink" href={`/admin/problems/${row.id}/edit`}>
+                    Edit
+                  </Link>
+                </div>
                 <p>
                   <span className="scopeBadge">{geoBadge(placeOf(row))}</span>
                   {row.placeLabel ? <span className="featuredPlace"> {row.placeLabel}</span> : null}
