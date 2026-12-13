@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { ImageFinder } from "@/components/admin/image-finder";
 import { CoverFrame } from "@/components/problem-photo";
+import { formatPhotoCredit } from "@/lib/images/credit";
 import { cities, states } from "@/lib/gazetteer";
 import { alignedPlaceLabel, applyGeoLevel, geoBadge, legacyScope, type GeoLevel } from "@/lib/geo";
 import type { EditorProblem, FeaturedSlot } from "@/lib/desk";
@@ -72,6 +74,9 @@ const blank = (): FormValues => ({
   imageUrl: "",
   imageAlt: "",
   imageCredit: "",
+  imageLicense: "",
+  imageSourceUrl: "",
+  imageProvider: "",
   featured: false,
   featuredRank: "",
   geoLevel: "city",
@@ -427,6 +432,19 @@ export function ProblemForm({
 
         <section className="editorSection">
           <h2>Photo</h2>
+          <ImageFinder
+            kind="problem"
+            title={values.title}
+            question={values.question}
+            summary={values.summary}
+            category={values.category}
+            geoLevel={values.geoLevel}
+            city={values.city}
+            state={values.state}
+            country={values.country}
+            value={values}
+            onChange={(image) => patch(image)}
+          />
           <label className="field" data-field="imageUrl">
             Image URL
             <input value={values.imageUrl} placeholder="https://" aria-invalid={Boolean(errors.imageUrl)} onChange={(event) => patch({ imageUrl: event.target.value })} />
@@ -445,7 +463,7 @@ export function ProblemForm({
             </label>
           </div>
           <CoverFrame className="editorPhoto" src={values.imageUrl} alt={values.imageAlt || values.title} />
-          {values.imageCredit.trim() ? <p className="hint">{values.imageCredit.trim()}</p> : null}
+          {formatPhotoCredit(values) ? <p className="hint">{formatPhotoCredit(values)}</p> : null}
           <div className="curationFlags" data-field="featured">
             <button
               type="button"

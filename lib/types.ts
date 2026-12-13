@@ -56,6 +56,9 @@ export type Issue = {
   imageUrl: string | null;
   imageAlt: string | null;
   imageCredit: string | null;
+  imageLicense: string | null;
+  imageSourceUrl: string | null;
+  imageProvider: string | null;
   featured: boolean;
   featuredRank: number | null;
 };
@@ -67,6 +70,12 @@ export type Post = {
   author: string | null;
   body: string;
   example: boolean;
+  imageUrl?: string | null;
+  imageAlt?: string | null;
+  imageCredit?: string | null;
+  imageLicense?: string | null;
+  imageSourceUrl?: string | null;
+  imageProvider?: string | null;
 };
 
 export type Note = { stage: number; body: string; at: number };
@@ -100,6 +109,12 @@ export type EventRec = {
   online: boolean;
   joinUrl: string | null;
   illustrative: boolean;
+  imageUrl?: string | null;
+  imageAlt?: string | null;
+  imageCredit?: string | null;
+  imageLicense?: string | null;
+  imageSourceUrl?: string | null;
+  imageProvider?: string | null;
 };
 
 export type Pin = {

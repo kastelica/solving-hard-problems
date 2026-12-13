@@ -30,6 +30,12 @@ export async function POST(request: Request) {
       severity: problem.severity,
       impact: problem.impact,
       relatedSlugs: problem.relatedSlugs,
+      imageUrl: problem.imageUrl,
+      imageAlt: problem.imageAlt,
+      imageCredit: problem.imageCredit,
+      imageLicense: problem.imageLicense,
+      imageSourceUrl: problem.imageSourceUrl,
+      imageProvider: problem.imageProvider,
     });
     return NextResponse.json(result, { status: result.saved ? 200 : 400 });
   }
@@ -40,6 +46,12 @@ export async function POST(request: Request) {
       body: String(idea.body || "").trim(),
       metric: String(idea.metric || ""),
       risk: String(idea.risk || ""),
+      imageUrl: idea.imageUrl,
+      imageAlt: idea.imageAlt,
+      imageCredit: idea.imageCredit,
+      imageLicense: idea.imageLicense,
+      imageSourceUrl: idea.imageSourceUrl,
+      imageProvider: idea.imageProvider,
     });
     return NextResponse.json(result, { status: result.saved ? 200 : 400 });
   }
@@ -57,6 +69,12 @@ export async function POST(request: Request) {
       joinUrl: String(meeting.joinUrl || ""),
       latitude: numberOrNull(meeting.latitude),
       longitude: numberOrNull(meeting.longitude),
+      imageUrl: meeting.imageUrl,
+      imageAlt: meeting.imageAlt,
+      imageCredit: meeting.imageCredit,
+      imageLicense: meeting.imageLicense,
+      imageSourceUrl: meeting.imageSourceUrl,
+      imageProvider: meeting.imageProvider,
     });
     return NextResponse.json(result, { status: result.saved ? 200 : 400 });
   }
@@ -67,6 +85,12 @@ export async function POST(request: Request) {
       body: String(post.body || ""),
       type: String(post.type || "Message"),
       placeLabel: String(post.placeLabel || ""),
+      imageUrl: post.imageUrl,
+      imageAlt: post.imageAlt,
+      imageCredit: post.imageCredit,
+      imageLicense: post.imageLicense,
+      imageSourceUrl: post.imageSourceUrl,
+      imageProvider: post.imageProvider,
     });
     return NextResponse.json(result, { status: result.saved ? 200 : 400 });
   }

@@ -8,6 +8,8 @@ import type { GeoLevel } from "@/lib/geo";
 import { findPlace, matchesScope, placeCatalog, placeChoiceFromGeo, type PlaceChoice } from "@/lib/places";
 import { Plus } from "lucide-react";
 import { CompactToolbar } from "./compact-toolbar";
+import { RecordPhoto } from "./problem-photo";
+import { formatPhotoCredit } from "@/lib/images/credit";
 import type { LayoutMode, Post } from "@/lib/types";
 
 export function IdeasView() {
@@ -135,6 +137,7 @@ function IdeaCard({ idea, layout }: { idea: Post; layout: string }) {
   return (
     <article className="workItem" draggable onDragStart={(event) => event.dataTransfer.setData("text/plain", String(idea.id))}>
       <div className="workMeta">{STAGES[plan?.stage ?? 0]}{placeLabel ? ` · ${placeLabel}` : ""}</div>
+      <RecordPhoto src={idea.imageUrl} alt="" credit={formatPhotoCredit(idea)} sourceUrl={idea.imageSourceUrl} />
       <button type="button" className="workName" onClick={() => open({ type: "idea", id: idea.id })}>{idea.body}</button>
       <p className="targets">{names}</p>
       {plan?.metric ? <p className="measure"><strong>Measure</strong> · {plan.metric}</p> : null}

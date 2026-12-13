@@ -314,6 +314,9 @@ export function Providers({ children }: { children: React.ReactNode }) {
           imageUrl: null,
           imageAlt: null,
           imageCredit: null,
+          imageLicense: null,
+          imageSourceUrl: null,
+          imageProvider: null,
           featured: false,
           featuredRank: null,
         };
