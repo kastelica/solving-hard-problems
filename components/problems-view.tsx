@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { useCommunity } from "@/lib/store";
 import { TRACKING, compareIssues, ideasFor } from "@/lib/model";
+import { CategoryLink, PlaceBadge, PlaceText } from "@/components/browse-links";
 import { geoBadge, readGeoQuery, type GeoLevel } from "@/lib/geo";
 import { findPlace, matchesScope, placeCatalog, type PlaceChoice } from "@/lib/places";
 import type { Issue, LayoutMode } from "@/lib/types";
@@ -64,6 +65,9 @@ export function ProblemsView() {
           </div>
         </div>
       </div>
+      <p className="browseHint">
+        Browse by <Link href="/topics">topic</Link> or <Link href="/places">place</Link>
+      </p>
       <CompactToolbar
         issues={data.issues}
         level={level}
@@ -120,7 +124,8 @@ function Catalogue<T extends { id: number }>({ layout, rows, render, group }: { 
       {columns.map((name, index) => (
         <section className="lane" key={name}>
           <h3>
-            {name} <small>{rows.filter((row) => columnOf(row, group) === index || ("category" in row && (row as { category?: string }).category === name)).length}</small>
+            {group === "topic" ? <CategoryLink category={name} /> : name}{" "}
+            <small>{rows.filter((row) => columnOf(row, group) === index || ("category" in row && (row as { category?: string }).category === name)).length}</small>
           </h3>
           {rows.filter((row) => (group === "topic" ? (row as { category?: string }).category === name : columnOf(row, group) === index)).map(render)}
         </section>
@@ -145,7 +150,7 @@ function ProblemRow({ issue, layout, saved, onSave, column, onMove }: { issue: I
           {issue.title}
         </Link>
         <small>
-          {geoBadge(issue)}
+          <PlaceText issue={issue} />
         </small>
       </div>
     );
@@ -167,7 +172,9 @@ function ProblemRow({ issue, layout, saved, onSave, column, onMove }: { issue: I
             <ProblemThumb issue={issue} variant="row" />
             {title}
           </div>
-          <div className="byStage">{issue.category}</div>
+          <div className="byStage">
+            <CategoryLink category={issue.category} />
+          </div>
           {tools}
         </article>
       );
@@ -202,7 +209,7 @@ function ProblemRow({ issue, layout, saved, onSave, column, onMove }: { issue: I
         <ProblemThumb issue={issue} variant="card" />
       </Link>
       <div className="problemCardBody">
-        <span className="scopeBadge">{geoBadge(issue)}</span>
+        <PlaceBadge issue={issue} />
         <h3>
           <Link href={`/problems/${issue.id}`}>{issue.title}</Link>
         </h3>

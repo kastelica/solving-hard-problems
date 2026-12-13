@@ -143,7 +143,7 @@ export function ChatView() {
                 </button>
                 <p>{issue.question}</p>
                 <div className="roomPlace">
-                  <GeoLabel issue={issue} />
+                  <GeoLabel issue={issue} linked />
                   <a className="textLink" href={pin ? `/map?at=${pin.id}&focus=${issue.id}&from=chat` : `/map?geo=${issue.geoLevel}&focus=${issue.id}&from=chat`}>
                     View on SHP Map
                   </a>

@@ -8,7 +8,7 @@ import { useCommunity } from "@/lib/store";
 import { useViewer } from "@/lib/viewer";
 import { firstName } from "@/lib/member";
 import { CoverFrame, ProblemThumb } from "@/components/problem-photo";
-import { geoBadge } from "@/lib/geo";
+import { PlaceBadge } from "@/components/browse-links";
 import { GeoLabel } from "@/components/geo-label";
 import { clip, compareIssues, eventWhen, featuredIssues, formatWhen, openQuestions, upcomingEvents } from "@/lib/model";
 import type { Issue } from "@/lib/types";
@@ -162,7 +162,7 @@ export function HomeView() {
                     <ProblemThumb issue={issue} variant="row" />
                   </Link>
                   <div>
-                    <span className="scopeBadge">{geoBadge(issue)}</span>
+                    <PlaceBadge issue={issue} />
                     <h3>
                       <Link href={`/problems/${issue.id}`}>{issue.title}</Link>
                     </h3>

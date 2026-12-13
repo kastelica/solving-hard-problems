@@ -468,7 +468,7 @@ export function MapView() {
           <aside id="results">
             {focusIssue ? (
               <div className="mapDetail">
-                <GeoLabel issue={focusIssue} />
+                <GeoLabel issue={focusIssue} linked />
                 <h3>
                   <Link href={problemHref(focusIssue)}>{focusIssue.title}</Link>
                 </h3>
@@ -559,8 +559,14 @@ function FocusSheet({
         <i aria-hidden />
         <span className="sr">{expanded ? "Collapse details" : "Expand details"}</span>
       </button>
-      <div className="mapSheetCopy" onClick={() => onExpanded(!expanded)}>
-        <GeoLabel issue={issue} />
+      <div
+        className="mapSheetCopy"
+        onClick={(event) => {
+          if ((event.target as HTMLElement).closest("a")) return;
+          onExpanded(!expanded);
+        }}
+      >
+        <GeoLabel issue={issue} linked />
         <h2>{issue.title}</h2>
         <p className={expanded ? "mapSheetText" : "mapSheetText clamp"}>{issue.question}</p>
         {expanded && issue.summary && issue.summary.trim() && issue.summary.trim() !== issue.question.trim() ? <p className="mapSheetText">{issue.summary}</p> : null}
