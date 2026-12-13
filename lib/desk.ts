@@ -1,4 +1,4 @@
-import { geoCaption, isGeoLevel, legacyScope, type GeoLevel } from "./geo";
+import { applyGeoLevel, geoCaption, isGeoLevel, legacyScope, placeLabelFromGeo, type GeoLevel } from "./geo";
 import { isHttpsPhoto } from "./photos";
 import { supabaseAdmin } from "./repository";
 import { coerceChatType, coerceFormat, coercePostKind, coerceStartsAt, finiteOrNull, locationKind, manualFieldErrors, positiveInt, problemRecord, titleWarning, type ProblemDraftInput } from "./sourcing-payload";

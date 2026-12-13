@@ -12,7 +12,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
     if (!Number.isInteger(numeric)) notFound();
     return (
       <Suspense fallback={<p className="wrap">Loading brief…</p>}>
-        <BriefView id={numeric} />
+        <BriefView id={String(numeric)} />
       </Suspense>
     );
   }
@@ -22,7 +22,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
     if (viewer?.role !== "admin") notFound();
     return (
       <Suspense fallback={<p className="wrap">Loading brief…</p>}>
-        <BriefView id={lookup.issue.id} preview={lookup.issue} />
+        <BriefView id={id} preview={lookup.issue} />
       </Suspense>
     );
   }
