@@ -6,8 +6,8 @@ import "./globals.css";
 import "./editorial.css";
 import "./mobile.css";
 
-const sans = DM_Sans({ subsets: ["latin"], variable: "--font-sans" });
-const serif = Source_Serif_4({ subsets: ["latin"], style: ["normal", "italic"], variable: "--font-serif" });
+const sans = DM_Sans({ subsets: ["latin"], display: "swap", variable: "--font-sans" });
+const serif = Source_Serif_4({ subsets: ["latin"], display: "swap", style: ["normal", "italic"], variable: "--font-serif" });
 
 export const metadata: Metadata = {
   title: "Solving Hard Problems",
@@ -17,7 +17,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={`${sans.variable} ${serif.variable}`}>
-      <body>
+      <body className={sans.className}>
         <Providers>
           <Shell>{children}</Shell>
         </Providers>

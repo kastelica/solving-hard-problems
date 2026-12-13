@@ -4,7 +4,9 @@ import { FormEvent, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useCommunity } from "@/lib/store";
 import { MESSAGE_TYPES, PROMPTS, clip, roomPosts } from "@/lib/model";
+import { Star } from "lucide-react";
 import { PageFrame } from "./filters-panel";
+import { MiniMap } from "./mini-map";
 import type { MessageType } from "@/lib/types";
 
 const SCOPES = ["All", "Near me", "San Diego", "California", "National", "Global", "Local"];
@@ -122,7 +124,7 @@ export function ChatView() {
                 </div>
               </div>
               <button type="button" className="textLink" onClick={() => toggleStar(issue.id)}>
-                {user.stars.includes(issue.id) ? "Starred" : "Star"}
+                <Star aria-hidden /> {user.stars.includes(issue.id) ? "Starred" : "Star"}
               </button>
             </div>
             <div className="transcript" role="log">
@@ -175,7 +177,7 @@ export function ChatView() {
             <h2>Room notes</h2>
             <h4>Location & map</h4>
             <p>{where || issue.scope}</p>
-            {pin ? <p className="scopeNote">Centered on {pin.label}. Open the full map to see nearby meetings and ideas.</p> : <p className="scopeNote">This room has no single point. Linked meetings and chapters still appear on the community map.</p>}
+            {pin ? <MiniMap lat={pin.lat} lng={pin.lng} label={pin.label} /> : <p className="scopeNote">This room has no single point. Linked meetings and chapters still appear on the community map.</p>}
             <a className="textLink" href={pin ? `/map?at=${pin.id}` : "/map"}>Open in Local Map</a>
             <a className="textLink" href={`/map?drop=1&issue=${issue.id}`}>Drop a pin for this room</a>
             <h4>Pinned for discussion</h4>

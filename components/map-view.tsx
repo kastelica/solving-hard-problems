@@ -6,7 +6,9 @@ import type { Map as LeafletMap, LayerGroup } from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { useCommunity } from "@/lib/store";
 import { Area, cities, matchesArea, states } from "@/lib/gazetteer";
+import { CalendarDays, Lightbulb, MapPin, Plus } from "lucide-react";
 import { PageFrame } from "./filters-panel";
+import { BASEMAPS, BasemapName, addBasemap, markerHtml } from "./basemap";
 
 type Marker = { key: string; name: string; kind: number; sub: string; lat: number; lng: number };
 
@@ -21,6 +23,8 @@ export function MapView() {
   const [kind, setKind] = useState(-1);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("");
+  const [basemap, setBasemap] = useState<BasemapName>("Map");
+  const bases = useRef<ReturnType<typeof addBasemap> | null>(null);
   const cityList = cities();
   const stateList = states();
 
@@ -57,14 +61,7 @@ export function MapView() {
       map.on("click", (event) => {
         if (host.dataset.drop === "1") open({ type: "drop", lat: event.latlng.lat, lng: event.latlng.lng });
       });
-      const [us, region] = await Promise.all([fetch("/geo/us.json").then((response) => response.json()), fetch("/geo/region.json").then((response) => response.json())]);
-      if (cancelled) return;
-      const paint = (rings: number[][][], fill: string, color: string) => {
-        leaflet.polygon(rings.map((ring) => [ring] as unknown as [number, number][][]), { fillColor: fill, color, weight: 0.8, fillOpacity: 1, interactive: false }).addTo(map);
-      };
-      if (us?.neighbors) paint(us.neighbors, "#e0e3d6", "#b9c4b6");
-      if (us?.states) paint(us.states, "#f6f1df", "#b5b4a1");
-      if (region?.lakes) paint(region.lakes, "#aad5df", "#8ec4d4");
+      bases.current = addBasemap(leaflet, map, "Map");
       map.invalidateSize();
     })();
     return () => {
@@ -83,7 +80,7 @@ export function MapView() {
       group.clearLayers();
       markers.forEach((item) => {
         const marker = leaflet.marker([item.lat, item.lng], {
-          icon: leaflet.divIcon({ className: "mapmark", html: `<span class="pin kind${item.kind}">${item.kind === 0 ? "M" : item.kind === 1 ? "P" : "I"}</span>`, iconSize: [36, 36] }),
+          icon: leaflet.divIcon({ className: "mapmark", html: markerHtml(item.kind), iconSize: [32, 32], iconAnchor: [16, 16] }),
           title: item.name,
         });
         marker.bindPopup(`<strong>${item.name}</strong><br>${item.sub}`);
@@ -97,6 +94,16 @@ export function MapView() {
       cancelled = true;
     };
   }, [markers, area]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    const layers = bases.current;
+    if (!map || !layers) return;
+    (Object.keys(layers) as BasemapName[]).forEach((name) => {
+      if (map.hasLayer(layers[name])) map.removeLayer(layers[name]);
+    });
+    layers[basemap].addTo(map);
+  }, [basemap]);
 
   useEffect(() => {
     if (params.get("drop") === "1" && frame.current) frame.current.dataset.drop = "1";
@@ -116,15 +123,21 @@ export function MapView() {
         activeCount={Number(kind !== -1) + Number(Boolean(query)) + Number(area.name !== "San Diego")}
         action={
           <button type="button" className="primary" onClick={() => frame.current && (frame.current.dataset.drop = frame.current.dataset.drop === "1" ? "0" : "1")}>
-            + Drop a pin
+            <Plus aria-hidden /> Drop a pin
           </button>
         }
         controls={
           <>
             <div className="chips">
-              {["All", "Meetings", "Problems", "Ideas"].map((label, index) => (
-                <button key={label} type="button" className={kind === index - 1 ? "primary" : "outline"} onClick={() => setKind(index - 1)}>
-                  {label}
+              {[
+                ["All", null],
+                ["Meetings", CalendarDays],
+                ["Problems", MapPin],
+                ["Ideas", Lightbulb],
+              ].map(([label, Icon], index) => (
+                <button key={label as string} type="button" className={kind === index - 1 ? "primary" : "outline"} onClick={() => setKind(index - 1)}>
+                  {Icon ? <Icon aria-hidden /> : null}
+                  {label as string}
                 </button>
               ))}
               <button type="button" className="railToggle outline" onClick={() => setRailOpen((value) => !value)}>
@@ -165,6 +178,13 @@ export function MapView() {
           </aside>
           <div className="geoLayout">
             <div className="geoFrame">
+              <div className="basemapSwitch" role="group" aria-label="Base map">
+                {BASEMAPS.map((name) => (
+                  <button key={name} type="button" aria-pressed={basemap === name} onClick={() => setBasemap(name)}>
+                    {name}
+                  </button>
+                ))}
+              </div>
               <div id="geo" ref={frame} aria-label="Interactive community map" />
             </div>
             <aside id="results">

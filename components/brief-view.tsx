@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { FormEvent, useState } from "react";
+import { ArrowLeft } from "lucide-react";
 import { useCommunity } from "@/lib/store";
 import { eventWhen, formatWhen, ideasFor, issueLinks, openQuestions, roomPosts, sceneFor } from "@/lib/model";
 
@@ -42,7 +43,7 @@ export function BriefView({ id }: { id: number }) {
   return (
     <article className="brief wrap detailPage">
       <div className="split breadcrumb">
-        <Link href="/problems" className="textLink">← Problems</Link>
+        <Link href="/problems" className="textLink"><ArrowLeft aria-hidden /> Problems</Link>
         <span className="scopeBadge">{issue.scope}</span>
       </div>
       <div className="briefTop">

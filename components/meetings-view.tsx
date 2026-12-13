@@ -4,6 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { useCommunity } from "@/lib/store";
 import { FORMATS, eventWhen, formatWhen } from "@/lib/model";
+import { Check, Plus } from "lucide-react";
 import { PageFrame } from "./filters-panel";
 
 export function MeetingsView() {
@@ -29,7 +30,7 @@ export function MeetingsView() {
         activeCount={mode === 0 ? 0 : 1}
         action={
           <button type="button" className="primary" onClick={() => open({ type: "pick", intent: "meeting" })}>
-            + Add
+            <Plus aria-hidden /> Add
           </button>
         }
         controls={
@@ -67,7 +68,7 @@ export function MeetingsView() {
                 </button>
                 <div>
                   <button type="button" className={user.rsvp.includes(event.id) ? "primary" : "outline"} onClick={() => toggleRsvp(event.id)}>
-                    {user.rsvp.includes(event.id) ? "Going ✓" : "RSVP"}
+                    {user.rsvp.includes(event.id) ? <><Check aria-hidden /> Going</> : "RSVP"}
                   </button>
                 </div>
               </article>
