@@ -44,7 +44,7 @@ export function HomeView() {
 
   return (
     <>
-      <section className="front">
+      <section className="front wrap">
         <div className="coast">
           <img src="/illustrations/hero.svg" alt="" />
         </div>

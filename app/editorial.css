@@ -5,7 +5,19 @@ header nav.wrap a.active{text-underline-offset:5px;font-weight:750;text-decorati
 .utilities a{font-size:13px;font-weight:650;text-decoration:none}
 .sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);border:0}
 
-.heroWelcome{max-width:min(640px,58%);position:relative;z-index:1}
+.chatLayout{height:clamp(540px,calc(100dvh - 220px),900px)}
+.pageHead{padding-top:8px}
+.briefTabs{width:100%}
+.briefTabs button{min-height:48px}
+.front.wrap{position:relative}
+.coast img{width:100%;height:100%;display:block;object-fit:cover}
+.heroWelcome{max-width:min(680px,58%);position:relative;z-index:1}
+.edition img{width:58px;height:48px;display:block}
+#results .place{display:flex;gap:12px;align-items:baseline;width:100%;text-align:left;padding:12px 4px;border-bottom:1px solid var(--line)}
+.kindTag{font-size:11px;font-weight:750;letter-spacing:.04em;text-transform:uppercase;white-space:nowrap}
+.kindTag.kind0{color:#1b644e}
+.kindTag.kind1{color:#b55330}
+.kindTag.kind2{color:#69539d}
 .welcome.heroWelcome h1,.welcome.heroWelcome p{max-width:none}
 .kicker{color:var(--accent);letter-spacing:.14em;text-transform:uppercase;font-size:12px;font-weight:750;margin:0 0 8px}
 .lede{font:400 clamp(18px,1.5vw,23px)/1.35 var(--font-serif),Georgia,serif;color:var(--ink);margin:8px 0 16px}

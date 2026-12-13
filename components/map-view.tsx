@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import type { Map as LeafletMap, LayerGroup } from "leaflet";
+import "leaflet/dist/leaflet.css";
 import { useCommunity } from "@/lib/store";
 import { Area, cities, matchesArea, states } from "@/lib/gazetteer";
 import { PageFrame } from "./filters-panel";
@@ -170,7 +171,7 @@ export function MapView() {
               <strong>{markers.length} in view</strong>
               {markers.slice(0, 8).map((item) => (
                 <button key={item.key} type="button" className="place" onClick={() => open(item.kind === 2 ? { type: "idea", id: Number(item.key.slice(1)) } : { type: "search" })}>
-                  <span className={`badge kind${item.kind}`}>{item.sub}</span>
+                  <span className={`kindTag kind${item.kind}`}>{item.sub}</span>
                   <span><b>{item.name}</b></span>
                 </button>
               ))}
