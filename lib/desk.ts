@@ -1,6 +1,7 @@
-import { isGeoLevel, legacyScope, type GeoLevel } from "./geo";
+import { applyGeoLevel, isGeoLevel, legacyScope, placeLabelFromGeo, type GeoLevel } from "./geo";
 import { isHttpsPhoto } from "./photos";
 import { supabaseAdmin } from "./repository";
+import { coerceChatType, coerceFormat, coercePostKind, coerceStartsAt, finiteOrNull, locationKind, positiveInt, problemRecord, type ProblemDraftInput } from "./sourcing-payload";
 
 export type OutreachStatus = "researching" | "drafted" | "contacted" | "replied" | "partnered";
 export type PromoStatus = "draft" | "scheduled" | "published";
@@ -181,14 +182,20 @@ export async function updateIssueCuration(id: number, body: Record<string, unkno
     row.country = country;
   }
   if (isGeoLevel(row.geo_level)) {
-    const scope = legacyScope({
-      geoLevel: row.geo_level,
-      city: typeof row.city === "string" ? row.city : null,
-      state: typeof row.state === "string" ? row.state : null,
-      country: typeof row.country === "string" ? row.country : null,
-    });
+    const geo = applyGeoLevel(
+      row.geo_level,
+      typeof row.city === "string" ? row.city : null,
+      typeof row.state === "string" ? row.state : null,
+      typeof row.country === "string" ? row.country : null,
+    );
+    row.geo_level = geo.geoLevel;
+    row.city = geo.city;
+    row.state = geo.state;
+    row.country = geo.country;
+    const scope = legacyScope(geo);
     row.scope = scope;
     row.site_scope = scope;
+    row.place_label = placeLabelFromGeo(geo);
   }
   if (!Object.keys(row).length) return { saved: false as const, error: "Nothing to save." };
   const { data, error } = await db.from("issues").update(row).eq("id", id).select(ISSUE_CURATION_COLUMNS).maybeSingle();
@@ -216,30 +223,29 @@ function curationFromRow(row: Record<string, unknown>): IssueCuration {
   };
 }
 
-const DISCUSSION_KIND: Record<string, number> = { Message: 0, Question: 0, Evidence: 1, Concern: 2, Action: 4 };
-
 export async function saveSourcedEvent(input: {
   issueId: number;
   title: string;
   agenda: string;
-  format: number;
+  format: unknown;
   startsAt: string;
   venue: string;
   city: string;
   online: boolean;
   joinUrl: string;
-  latitude: number | null;
-  longitude: number | null;
+  latitude: unknown;
+  longitude: unknown;
 }) {
   const db = shp();
   if (!db) return { saved: false as const, error: "Supabase is not configured." };
   const title = input.title.trim();
   if (!title) return { saved: false as const, error: "Add a meeting title." };
-  const issueId = Number(input.issueId);
-  if (!Number.isInteger(issueId)) return { saved: false as const, error: "Pick a problem." };
-  const when = new Date(input.startsAt);
-  if (Number.isNaN(when.getTime())) return { saved: false as const, error: "Set a real date and time." };
-  const format = Math.min(3, Math.max(0, Math.round(Number(input.format))));
+  const issueId = positiveInt(input.issueId);
+  if (!issueId) return { saved: false as const, error: "Pick a problem." };
+  const present = await db.from("issues").select("id").eq("id", issueId).maybeSingle();
+  if (present.error || !present.data) return { saved: false as const, error: present.error?.message ?? "That problem is no longer on the desk." };
+  const when = new Date(coerceStartsAt(input.startsAt));
+  const format = coerceFormat(input.format);
   const today = new Date();
   const dayOffset = Math.round((Date.UTC(when.getFullYear(), when.getMonth(), when.getDate()) - Date.UTC(today.getFullYear(), today.getMonth(), today.getDate())) / 86400000);
   const place = [input.venue.trim(), input.city.trim()].filter(Boolean).join(", ");
@@ -263,8 +269,8 @@ export async function saveSourcedEvent(input: {
     .single();
   if (error || !data) return { saved: false as const, error: error?.message ?? "Could not save the meeting." };
   const id = Number(data.id);
-  const lat = finiteCoord(input.latitude, -90, 90);
-  const lng = finiteCoord(input.longitude, -180, 180);
+  const lat = finiteOrNull(input.latitude, -90, 90);
+  const lng = finiteOrNull(input.longitude, -180, 180);
   if (lat != null && lng != null) {
     await db.from("locations").upsert({ id: `m${id}`, label: place || title, lat, lng, kind: "meeting" });
   }
@@ -276,10 +282,13 @@ export async function saveSourcedDiscussion(input: { issueId: number; body: stri
   if (!db) return { saved: false as const, error: "Supabase is not configured." };
   const body = input.body.trim();
   if (!body) return { saved: false as const, error: "The post is empty." };
-  const issueId = Number(input.issueId);
-  if (!Number.isInteger(issueId)) return { saved: false as const, error: "Pick a problem." };
-  const type = DISCUSSION_KIND[input.type] != null ? input.type : "Message";
-  const { data, error } = await db.from("posts").insert({ issue_id: issueId, kind: DISCUSSION_KIND[type], author: "Desk", body, example: false }).select("id").single();
+  const issueId = positiveInt(input.issueId);
+  if (!issueId) return { saved: false as const, error: "Pick a problem." };
+  const present = await db.from("issues").select("id").eq("id", issueId).maybeSingle();
+  if (present.error || !present.data) return { saved: false as const, error: present.error?.message ?? "That problem is no longer on the desk." };
+  const type = coerceChatType(input.type);
+  const kind = coercePostKind(type);
+  const { data, error } = await db.from("posts").insert({ issue_id: issueId, kind, author: "Desk", body, example: false }).select("id").single();
   if (error || !data) return { saved: false as const, error: error?.message ?? "Could not save the post." };
   const id = Number(data.id);
   const meta = await db.from("chat_meta").insert({
@@ -309,33 +318,11 @@ export async function listIssues(): Promise<IssueOption[]> {
   }));
 }
 
-export async function saveSourcedProblem(input: {
-  scope?: string;
-  geoLevel?: string;
-  city?: string | null;
-  state?: string | null;
-  country?: string | null;
-  title: string;
-  summary: string;
-  question: string;
-  category: string;
-  stakes: string;
-  rootCauses: string;
-  placeLabel: string;
-  latitude: number | null;
-  longitude: number | null;
-  relatedSlugs: string[];
-}) {
+export async function saveSourcedProblem(input: ProblemDraftInput) {
   const db = shp();
   if (!db) return { saved: false as const, error: "Supabase is not configured." };
-  const geo = {
-    geoLevel: isGeoLevel(input.geoLevel) ? input.geoLevel : input.scope === "Global" ? "global" : input.scope === "National" ? "country" : input.scope === "California" ? "state" : "city",
-    city: input.city?.trim() || null,
-    state: input.state?.trim() || null,
-    country: input.country?.trim() || null,
-  } as const;
-  const scope = legacyScope(geo);
-  let slug = slugify(input.title);
+  const record = problemRecord(input);
+  let slug = slugify(record.title);
   const { data: taken } = await db.from("issues").select("slug").ilike("slug", `${slug}%`);
   const used = new Set((taken ?? []).map((row) => String(row.slug)));
   if (used.has(slug)) {
@@ -343,41 +330,14 @@ export async function saveSourcedProblem(input: {
     while (used.has(`${slug}-${n}`)) n += 1;
     slug = `${slug}-${n}`;
   }
-  const lat = finiteCoord(input.latitude, -90, 90);
-  const lng = finiteCoord(input.longitude, -180, 180);
-  const { data, error } = await db
-    .from("issues")
-    .insert({
-      slug,
-      status: "published",
-      scope,
-      site_scope: scope,
-      category: input.category || "Community",
-      title: input.title,
-      question: input.question || input.title,
-      summary: input.summary,
-      why_now: input.stakes,
-      root_causes: input.rootCauses,
-      place_label: input.placeLabel || null,
-      geo_level: geo.geoLevel,
-      city: geo.city,
-      state: geo.state,
-      country: geo.country,
-      latitude: lat,
-      longitude: lng,
-      related_slugs: input.relatedSlugs.filter(Boolean),
-      illustrative: false,
-    })
-    .select("id, slug")
-    .single();
+  const { data, error } = await db.from("issues").insert({ ...record, slug }).select("id, slug").single();
   if (error || !data) return { saved: false as const, error: error?.message ?? "Could not save the problem." };
   const id = Number(data.id);
-  if (lat != null && lng != null) {
-    await db.from("locations").upsert({ id: `p${id}`, label: input.placeLabel || input.title, lat, lng, kind: "problem" });
+  if (record.latitude != null && record.longitude != null) {
+    await db.from("locations").upsert({ id: `p${id}`, label: record.place_label, lat: record.latitude, lng: record.longitude, kind: "problem" });
   }
-  const slugs = input.relatedSlugs.map((item) => item.trim()).filter(Boolean);
-  if (slugs.length) {
-    const { data: related } = await db.from("issues").select("id, slug").in("slug", slugs);
+  if (record.related_slugs.length) {
+    const { data: related } = await db.from("issues").select("id, slug").in("slug", record.related_slugs);
     for (const row of related ?? []) {
       const other = Number(row.id);
       if (other === id) continue;
@@ -387,52 +347,54 @@ export async function saveSourcedProblem(input: {
   return { saved: true as const, id, slug: String(data.slug) };
 }
 
+/** Ideas live on shp.posts (kind 3) plus shp.plans. There is no shp.ideas table. */
 export async function saveSourcedIdea(input: { issueId: number; body: string; metric: string; risk: string }) {
   const db = shp();
   if (!db) return { saved: false as const, error: "Supabase is not configured." };
-  const { data: post, error } = await db
-    .from("posts")
-    .insert({ issue_id: input.issueId, kind: 3, author: "Desk", body: input.body, example: false })
-    .select("id")
-    .single();
+  const issueId = positiveInt(input.issueId);
+  if (!issueId) return { saved: false as const, error: "Pick a problem." };
+  const body = input.body.trim();
+  if (!body) return { saved: false as const, error: "The idea is empty." };
+  const present = await db.from("issues").select("id").eq("id", issueId).maybeSingle();
+  if (present.error || !present.data) return { saved: false as const, error: present.error?.message ?? "That problem is no longer on the desk." };
+  const { data: post, error } = await db.from("posts").insert({ issue_id: issueId, kind: 3, author: "Desk", body, example: false }).select("id").single();
   if (error || !post) return { saved: false as const, error: error?.message ?? "Could not save the idea." };
   const postId = Number(post.id);
   const { error: planError } = await db.from("plans").insert({
     post_id: postId,
     stage: 0,
-    metric: input.metric || null,
-    risk: input.risk || null,
+    metric: String(input.metric || "").trim() || null,
+    risk: String(input.risk || "").trim() || null,
     sample: false,
-    targets: [input.issueId],
+    targets: [issueId],
     sources: [],
     notes: [],
     unmapped: false,
   });
   if (planError) return { saved: false as const, error: planError.message };
-  return { saved: true as const, id: postId };
+  return { saved: true as const, id: postId, issueId };
 }
 
-export async function saveSourcedLocation(input: { label: string; latitude: number; longitude: number; issueId?: number | null }) {
+export async function saveSourcedLocation(input: { label: string; latitude: unknown; longitude: unknown; issueId?: number | null }) {
   const db = shp();
   if (!db) return { saved: false as const, error: "Supabase is not configured." };
-  const lat = finiteCoord(input.latitude, -90, 90);
-  const lng = finiteCoord(input.longitude, -180, 180);
+  const label = input.label.trim();
+  if (!label) return { saved: false as const, error: "Name the place." };
+  const lat = finiteOrNull(input.latitude, -90, 90);
+  const lng = finiteOrNull(input.longitude, -180, 180);
   if (lat == null || lng == null) return { saved: false as const, error: "That place needs real coordinates." };
-  const id = `loc-${slugify(input.label)}-${Math.random().toString(36).slice(2, 7)}`;
+  const issueId = positiveInt(input.issueId);
+  const id = `loc-${slugify(label)}-${Math.random().toString(36).slice(2, 7)}`;
+  if (!id.trim()) return { saved: false as const, error: "Could not name that place." };
   const { error } = await db.from("locations").insert({
     id,
-    label: input.label,
+    label,
     lat,
     lng,
-    kind: input.issueId ? "problem" : "custom",
+    kind: locationKind(issueId),
   });
   if (error) return { saved: false as const, error: error.message };
   return { saved: true as const, id };
-}
-
-function finiteCoord(value: number | null | undefined, min: number, max: number) {
-  if (value == null || !Number.isFinite(value) || value < min || value > max) return null;
-  return value;
 }
 
 export async function listOutreach(): Promise<OutreachTarget[]> {

@@ -1,6 +1,8 @@
 import { generateText, Output } from "ai";
 import { headers } from "next/headers";
 import { z } from "zod";
+import { geoPrompt } from "@/lib/geo";
+import { clampScore, coerceChatType, coerceStartsAt, finishProblemDraft, finiteOrNull, formatName, resolveGeo, textOrEmpty, type ChatType, type MeetingFormat } from "@/lib/sourcing-payload";
 
 /** Fast structured-output model on the live AI Gateway catalog (https://ai-gateway.vercel.sh/v1/models). */
 export const DEFAULT_GATEWAY_MODEL = "openai/gpt-4.1-mini";
@@ -71,6 +73,9 @@ const problemSchema = z.object({
       latitude: z.number().nullable(),
       longitude: z.number().nullable(),
       relatedSlugs: z.array(z.string()),
+      urgency: z.number().nullable().optional(),
+      severity: z.number().nullable().optional(),
+      impact: z.number().nullable().optional(),
     }),
   ),
 });
@@ -148,25 +153,49 @@ async function structured<T>(schema: z.ZodType<T>, prompt: string, model?: strin
   return output;
 }
 
-export type SourcedProblem = z.infer<typeof problemSchema>["problems"][number];
+export type SourcedProblem = ReturnType<typeof finishProblemDraft>;
 export type SourcedIdea = z.infer<typeof ideaSchema>["ideas"][number];
-export type SourcedLocation = z.infer<typeof locationSchema>["locations"][number];
+export type SourcedLocation = { label: string; latitude: number | null; longitude: number | null; rationale: string };
 export type SourcedMeeting = z.infer<typeof meetingSchema>["meetings"][number];
 export type SourcedDiscussion = z.infer<typeof discussionSchema>["posts"][number];
 
-export async function sourceProblems(input: { scope: string; prompt: string; count: number; knownSlugs: string[]; model?: string }) {
+export async function sourceProblems(input: {
+  scope?: string;
+  prompt: string;
+  count: number;
+  knownSlugs: string[];
+  model?: string;
+  geoLevel?: string | null;
+  city?: string | null;
+  state?: string | null;
+  country?: string | null;
+}) {
   const count = clampCount(input.count);
+  const geo = resolveGeo(input);
+  const where = geoPrompt(geo);
   const output = await structured(
     problemSchema,
     `You source real community problems for Solving Hard Problems (${SITE}), a civic desk.
-Scope: ${input.scope}.
-Focus: ${input.prompt || "the most concrete local problems in this scope"}.
+Geography level: ${geo.geoLevel}.
+Place: ${where}.
+Focus: ${input.prompt || "the most concrete problems in this geography"}.
 Return exactly ${count} candidate problems.
-Each problem needs a plain-language title, a 2-3 sentence summary, a question a neighbor would ask, a short category, what is at stake, root causes, a real place label, latitude and longitude when you know a real place (otherwise null), and relatedSlugs chosen only from this list: ${input.knownSlugs.slice(0, 40).join(", ") || "(none)"}.
-Do not invent statistics. Prefer specific places over slogans. Stay inside the requested scope.`,
+Each problem needs a plain-language title, a 2-3 sentence summary, a question a neighbor would ask, a short category, what is at stake, root causes, a place label that matches this geography, latitude and longitude only for a real city (otherwise null), and relatedSlugs chosen only from this list: ${input.knownSlugs.slice(0, 40).join(", ") || "(none)"}.
+urgency, severity, and impact are integers from 1 to 5. Use 3 when you are unsure. Never use 0, null, or a number outside 1 to 5.
+Do not invent statistics. Stay inside the requested geography. For a global problem, placeLabel is "Global" and both coordinates are null. Do not attach a city, state, or country outside this geography.`,
     input.model,
   );
-  return output.problems.slice(0, count);
+  return output.problems.slice(0, count).map((problem) =>
+    finishProblemDraft(
+      {
+        ...problem,
+        urgency: clampScore(problem.urgency),
+        severity: clampScore(problem.severity),
+        impact: clampScore(problem.impact),
+      },
+      geo,
+    ),
+  );
 }
 
 export async function sourceIdeas(input: { title: string; summary: string; scope: string; focus: string; model?: string }) {
@@ -180,7 +209,11 @@ Extra focus: ${input.focus || "a small pilot a neighborhood group could start"}
 Each idea is something people can do, with a way to measure it and an honest risk or tradeoff. No slogans.`,
     input.model,
   );
-  return output.ideas.slice(0, 4);
+  return output.ideas.slice(0, 4).map((idea) => ({
+    body: textOrEmpty(idea.body),
+    metric: textOrEmpty(idea.metric),
+    risk: textOrEmpty(idea.risk),
+  }));
 }
 
 export async function sourceLocations(input: { topic: string; scope: string; model?: string }) {
@@ -192,7 +225,12 @@ Scope hint: ${input.scope || "wherever the problem is actually concentrated"}
 Explain in one or two sentences why each place matters. Do not invent fictional towns.`,
     input.model,
   );
-  return output.locations.slice(0, 6);
+  return output.locations.slice(0, 6).map((location) => ({
+    label: textOrEmpty(location.label),
+    latitude: finiteOrNull(location.latitude, -90, 90),
+    longitude: finiteOrNull(location.longitude, -180, 180),
+    rationale: textOrEmpty(location.rationale),
+  }));
 }
 
 export async function sourceMeetings(input: { title: string; summary: string; scope: string; hint: string; model?: string }) {
@@ -206,7 +244,18 @@ Hint for neighborhood, format, or date: ${input.hint || "a weekday evening in th
 For each meeting return a specific title, a short agenda, one format from Town hall, Working group, Expert panel, or AI roundtable, a future startsAt in ISO 8601, a real venue name, the city or neighborhood, whether it is online, a joinUrl only when online (otherwise an empty string), and latitude/longitude for the venue when you know a real place (otherwise null). Do not invent a fake address number.`,
     input.model,
   );
-  return output.meetings.slice(0, 4);
+  return output.meetings.slice(0, 4).map((meeting) => ({
+    title: textOrEmpty(meeting.title),
+    agenda: textOrEmpty(meeting.agenda),
+    format: formatName(meeting.format) as MeetingFormat,
+    startsAt: coerceStartsAt(meeting.startsAt),
+    venue: textOrEmpty(meeting.venue),
+    city: textOrEmpty(meeting.city),
+    online: Boolean(meeting.online),
+    joinUrl: textOrEmpty(meeting.joinUrl),
+    latitude: meeting.latitude != null && Number.isFinite(meeting.latitude) ? meeting.latitude : null,
+    longitude: meeting.longitude != null && Number.isFinite(meeting.longitude) ? meeting.longitude : null,
+  }));
 }
 
 export async function sourceDiscussions(input: { title: string; summary: string; scope: string; angle: string; model?: string }) {
@@ -220,7 +269,11 @@ Angle: ${input.angle || "what a neighbor would want to know first"}
 Each post is 2-5 sentences in plain language. type is one of Message, Question, Evidence, Concern, or Action. placeLabel is a neighborhood or city when the note is local, otherwise an empty string. No slogans, no hashtags, no invented statistics.`,
     input.model,
   );
-  return output.posts.slice(0, 4);
+  return output.posts.slice(0, 4).map((post) => ({
+    body: textOrEmpty(post.body),
+    type: coerceChatType(post.type) as ChatType,
+    placeLabel: textOrEmpty(post.placeLabel),
+  }));
 }
 
 export async function writeOutreach(input: { target: string; category: string; contact: string; problem?: string; url: string; model?: string }) {
