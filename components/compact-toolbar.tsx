@@ -31,6 +31,9 @@ export function CompactToolbar({
   viewLabel = "Layout",
   leading,
   extra,
+  near = false,
+  onNear,
+  className,
 }: {
   issues: GeoFields[];
   level: "all" | GeoLevel;
@@ -55,11 +58,14 @@ export function CompactToolbar({
   viewLabel?: string;
   leading?: ReactNode;
   extra?: ReactNode;
+  near?: boolean;
+  onNear?: (near: boolean) => void;
+  className?: string;
 }) {
   return (
-    <div className="compactBar">
+    <div className={className ? `compactBar ${className}` : "compactBar"}>
       {leading}
-      <GeoLevelPills level={level} onLevel={onLevel} />
+      <GeoLevelPills level={level} onLevel={onLevel} near={near} onNear={onNear} />
       {showPlace ? (
         <PlaceSelect issues={issues} value={placeKey} onChange={onPlace} emptyLabel={emptyPlaceLabel} counts={placeCounts} />
       ) : null}

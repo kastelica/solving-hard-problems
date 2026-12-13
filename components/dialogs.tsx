@@ -737,13 +737,33 @@ function ConnectDialog({ issueId }: { issueId: number }) {
 function HelpDialog() {
   const { close } = useCommunity();
   return (
-    <Modal eyebrow="Chat" title="How chat works" onClose={close} footer={<button className="primary" type="button" onClick={close}>Got it</button>}>
-      <Section title="Rooms follow problems">
-        <p>Every problem has a room. Filter by area, then open a room to see its place, map, and thread.</p>
-      </Section>
-      <Section title="Notes become work">
-        <p>Reply opens a thread. A question stays in Room notes until it is resolved. Pin a message to carry it into an agenda or a new idea.</p>
-      </Section>
+    <Modal
+      compact
+      eyebrow="Chat"
+      title="How chat works"
+      onClose={close}
+      footer={
+        <button className="primary" type="button" data-autofocus onClick={close}>
+          Got it
+        </button>
+      }
+    >
+      <ol className="helpSteps">
+        <li>
+          <span>01</span>
+          <div>
+            <h3>Rooms follow problems</h3>
+            <p>Every problem has a room. Filter by area, then open a room to see its place, map, and thread.</p>
+          </div>
+        </li>
+        <li>
+          <span>02</span>
+          <div>
+            <h3>Notes become work</h3>
+            <p>Reply opens a thread. A question stays in Room notes until it is resolved. Pin a message to carry it into an agenda or a new idea.</p>
+          </div>
+        </li>
+      </ol>
     </Modal>
   );
 }

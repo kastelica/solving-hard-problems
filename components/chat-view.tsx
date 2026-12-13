@@ -6,9 +6,8 @@ import { useCommunity } from "@/lib/store";
 import { MESSAGE_TYPES, PROMPTS, clip, roomPosts } from "@/lib/model";
 import { geoBadge, type GeoLevel } from "@/lib/geo";
 import { findPlace, matchesScope, placeCatalog, placeChoiceFromGeo, type PlaceChoice } from "@/lib/places";
-import { Star } from "lucide-react";
-import { PageFrame } from "./filters-panel";
-import { GeoLevelPills } from "./geo-filters";
+import { CircleHelp, Star } from "lucide-react";
+import { CompactToolbar } from "./compact-toolbar";
 import { PlaceSelect } from "./place-select";
 import { GeoLabel } from "./geo-label";
 import { MiniMap } from "./mini-map";
@@ -72,39 +71,40 @@ export function ChatView() {
 
   return (
     <section className="wrap commons" data-view={tab}>
-      <PageFrame
-        title="Chat"
-        activeCount={Number(level !== "all" || near) + Number(Boolean(geoPlace)) + Number(Boolean(query.trim()))}
-        action={
-          <button type="button" className="outline" onClick={() => open({ type: "help" })}>
-            Help
+      <div className="pageHead chatHead">
+        <div className="pageHeadBar">
+          <div>
+            <h1>Chat</h1>
+            <p className="pageLede">One room for each problem. Filter by place, then open the thread.</p>
+          </div>
+          <button type="button" className="helpIcon" aria-label="How chat works" onClick={() => open({ type: "help" })}>
+            <CircleHelp aria-hidden />
           </button>
-        }
-        controls={
-          <>
-            <div className="geoFilterRow">
-              <GeoLevelPills
-                level={level}
-                near={near}
-                onNear={setNear}
-                onLevel={(value) => {
-                  setLevel(value);
-                  setGeoPlace("");
-                }}
-              />
-              <PlaceSelect
-                issues={data.issues}
-                value={placeChoice?.key ?? ""}
-                onChange={(key, choice) => {
-                  setGeoPlace(key);
-                  if (choice) setLevel(choice.level);
-                }}
-              />
-            </div>
-            <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search rooms and messages" aria-label="Search rooms and messages" />
-          </>
-        }
-      >
+        </div>
+      </div>
+      <CompactToolbar
+        className="chatBar"
+        issues={data.issues}
+        level={level}
+        near={near}
+        onNear={(value) => {
+          setNear(value);
+          if (value) setGeoPlace("");
+        }}
+        onLevel={(value) => {
+          setLevel(value);
+          setGeoPlace("");
+        }}
+        placeKey={placeChoice?.key ?? ""}
+        onPlace={(key, choice) => {
+          setGeoPlace(key);
+          setNear(false);
+          if (choice) setLevel(choice.level);
+        }}
+        query={query}
+        onQuery={setQuery}
+        searchLabel="Search rooms"
+      />
         <div className="chatTabs" role="tablist">
           {(["Rooms", "Talk", "Notes"] as const).map((item) => (
             <button key={item} type="button" className={tab === item ? "on" : ""} onClick={() => setTab(item)}>
@@ -204,7 +204,6 @@ export function ChatView() {
             <button type="button" className="textLink" onClick={() => open({ type: "agenda", issueId: issue.id })}>Review agenda</button>
           </aside>
         </div>
-      </PageFrame>
     </section>
   );
 }
