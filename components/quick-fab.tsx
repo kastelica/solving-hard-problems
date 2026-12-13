@@ -29,7 +29,7 @@ export function QuickFab() {
   const titleId = useId();
   const actionsId = useId();
   const linksId = useId();
-  const hidden = path.startsWith("/admin") || path === "/map";
+  const hidden = path.startsWith("/admin") || path === "/map" || path.startsWith("/map/");
   const onChat = path === "/chat" || path.startsWith("/chat/");
 
   useEffect(() => {

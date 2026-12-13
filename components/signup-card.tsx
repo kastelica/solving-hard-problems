@@ -36,7 +36,7 @@ type SignupApi = {
 const Ctx = createContext<SignupApi | null>(null);
 
 function autoBlocked(path: string) {
-  return path.startsWith("/admin") || path === "/login" || path === "/register" || path === "/support" || path === "/map";
+  return path.startsWith("/admin") || path === "/login" || path === "/register" || path === "/support" || path === "/map" || path.startsWith("/map/");
 }
 
 function composerBlocking() {

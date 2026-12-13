@@ -144,7 +144,7 @@ export function ChatView() {
                 <p>{issue.question}</p>
                 <div className="roomPlace">
                   <GeoLabel issue={issue} />
-                  <a className="textLink" href={pin ? `/map?at=${pin.id}&focus=${issue.id}` : `/map?geo=${issue.geoLevel}`}>
+                  <a className="textLink" href={pin ? `/map?at=${pin.id}&focus=${issue.id}&from=chat` : `/map?geo=${issue.geoLevel}&focus=${issue.id}&from=chat`}>
                     View on SHP Map
                   </a>
                 </div>
@@ -197,7 +197,7 @@ export function ChatView() {
             <h4>Location & map</h4>
             <p>{where || issue.scope}</p>
             {pin ? <MiniMap lat={pin.lat} lng={pin.lng} label={placeChoiceFromGeo(issue)?.label || pin.label} /> : <p className="scopeNote">This room has no single point. Linked meetings and chapters still appear on SHP Map.</p>}
-            <a className="textLink" href={pin ? `/map?at=${pin.id}&focus=${issue.id}` : "/map"}>Open in SHP Map</a>
+            <a className="textLink" href={pin ? `/map?at=${pin.id}&focus=${issue.id}&from=chat` : `/map?geo=${issue.geoLevel}&focus=${issue.id}&from=chat`}>Open in SHP Map</a>
             <a className="textLink" href={`/map?drop=1&issue=${issue.id}`}>Drop a pin for this room</a>
             <h4>Pinned for discussion</h4>
             {user.pins.length ? data.posts.filter((post) => user.pins.includes(post.id) && post.issueId === issue.id).map((post) => <p key={post.id}>{clip(post.body, 90)}</p>) : <p>Pin a message to put it on the next agenda.</p>}
