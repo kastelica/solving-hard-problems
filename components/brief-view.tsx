@@ -142,7 +142,8 @@ export function BriefView({ id: rawId, preview }: { id: string; preview?: Issue 
               {" · "}
               <PlaceText issue={issue} />
             </p>
-            {pin ? <Link href={`/map?at=${pin.id}&focus=${id}`}>View on SHP Map</Link> : <p>Urgency {issue.urgency}/5 · Severity {issue.severity}/5 · Impact {issue.impact}/5</p>}
+            <Link href={pin ? `/map?at=${pin.id}&focus=${id}` : `/map?geo=${issue.geoLevel}&focus=${id}`}>View on SHP Map</Link>
+            {!pin ? <p>Urgency {issue.urgency}/5 · Severity {issue.severity}/5 · Impact {issue.impact}/5</p> : null}
             {issue.backgroundUrl ? <p><a href={issue.backgroundUrl} target="_blank" rel="noreferrer">Background ↗</a></p> : null}
           </section>
           <section>
