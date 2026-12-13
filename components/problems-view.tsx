@@ -7,6 +7,7 @@ import { useCommunity } from "@/lib/store";
 import { PROBLEM_SCOPES, TRACKING, ideasFor, miles, sceneFor, upcomingEvents } from "@/lib/model";
 import type { Issue, LayoutMode } from "@/lib/types";
 import { Plus } from "lucide-react";
+import { ProblemImage } from "./problem-photo";
 import { PageFrame } from "./filters-panel";
 
 export function ProblemsView() {
@@ -197,30 +198,48 @@ function ProblemRow({ issue, layout, saved, onSave, column, onMove }: { issue: I
   const ideas = ideasFor(data, issue.id);
   const next = upcomingEvents(data).find((event) => event.issueId === issue.id);
   if (layout === "List" || layout === "Board") {
+    const title = (
+      <div>
+        <Link href={`/problems/${issue.id}`} className={layout === "List" ? "compactTitle" : "workName"}>
+          {issue.title}
+        </Link>
+        <small>
+          {issue.scope}
+          {place ? ` · ${place.label}` : ""}
+        </small>
+      </div>
+    );
+    const tools = (
+      <div className="miniTools">
+        <Link href={`/chat?room=${issue.id}`}>Chat</Link>
+        <Link href={`/problems/${issue.id}?tab=3`}>
+          {ideas.length} ideas
+        </Link>
+        <button type="button" className={saved ? "marked" : ""} onClick={onSave}>
+          {saved ? "Saved" : "Save"}
+        </button>
+      </div>
+    );
+    if (layout === "List") {
+      return (
+        <article className="compactItem">
+          <div className="compactLead">
+            <ProblemImage src={issue.imageUrl} alt={issue.imageAlt || ""} className="compactThumb" />
+            {title}
+          </div>
+          <div className="byStage">{issue.category}</div>
+          {tools}
+        </article>
+      );
+    }
     const body = (
       <>
-        <div>
-          <Link href={`/problems/${issue.id}`} className={layout === "List" ? "compactTitle" : "workName"}>
-            {issue.title}
-          </Link>
-          <small>
-            {issue.scope}
-            {place ? ` · ${place.label}` : ""}
-          </small>
-        </div>
-        {layout === "List" ? <div className="byStage">{issue.category}</div> : <p>{issue.question}</p>}
-        <div className="miniTools">
-          <Link href={`/chat?room=${issue.id}`}>Chat</Link>
-          <Link href={`/problems/${issue.id}?tab=3`}>
-            {ideas.length} ideas
-          </Link>
-          <button type="button" className={saved ? "marked" : ""} onClick={onSave}>
-            {saved ? "Saved" : "Save"}
-          </button>
-        </div>
+        <ProblemImage src={issue.imageUrl} alt={issue.imageAlt || ""} className="boardPhoto" />
+        {title}
+        <p>{issue.question}</p>
+        {tools}
       </>
     );
-    if (layout === "List") return <article className="compactItem">{body}</article>;
     return (
       <article className="workItem" draggable onDragStart={(event) => event.dataTransfer.setData("text/plain", String(issue.id))} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); onMove(column); }}>
         <div className="workMeta">{TRACKING[column]}</div>
@@ -237,7 +256,9 @@ function ProblemRow({ issue, layout, saved, onSave, column, onMove }: { issue: I
   }
   return (
     <article className="problem directoryCard">
-      <Link href={`/problems/${issue.id}`} className="directoryArt" dangerouslySetInnerHTML={{ __html: sceneFor(issue.id) }} />
+      <Link href={`/problems/${issue.id}`} className="directoryArt">
+        <ProblemImage src={issue.imageUrl} alt={issue.imageAlt || ""} className="cardPhoto" fallback={<span dangerouslySetInnerHTML={{ __html: sceneFor(issue.id) }} />} />
+      </Link>
       <div className="subject">
         <h3>
           <Link href={`/problems/${issue.id}`}>{issue.title}</Link>

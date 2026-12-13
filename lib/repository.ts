@@ -17,6 +17,45 @@ function db(client: SupabaseClient) {
 
 type Row = Record<string, unknown>;
 
+function text(value: unknown) {
+  if (value == null) return null;
+  const trimmed = String(value).trim();
+  return trimmed ? trimmed : null;
+}
+
+function issueFromRow(row: Row): Issue {
+  const rank = row.featured_rank == null || row.featured_rank === "" ? null : Number(row.featured_rank);
+  return {
+    id: Number(row.id),
+    slug: text(row.slug),
+    status: text(row.status) ?? undefined,
+    category: String(row.category ?? ""),
+    title: String(row.title ?? ""),
+    subtitle: text(row.subtitle),
+    question: String(row.question ?? ""),
+    summary: text(row.summary),
+    interest: Number(row.interest ?? 0),
+    signals: Number(row.signals ?? 0),
+    scope: String(row.scope ?? ""),
+    siteScope: text(row.site_scope),
+    regionDetail: text(row.region_detail),
+    tags: Array.isArray(row.tags) ? row.tags.map(String) : [],
+    urgency: Number(row.urgency ?? 3),
+    severity: Number(row.severity ?? 3),
+    impact: Number(row.impact ?? 3),
+    placeLabel: text(row.place_label),
+    latitude: row.latitude == null ? null : Number(row.latitude),
+    longitude: row.longitude == null ? null : Number(row.longitude),
+    backgroundUrl: text(row.background_url),
+    illustrative: Boolean(row.illustrative),
+    imageUrl: text(row.image_url),
+    imageAlt: text(row.image_alt),
+    imageCredit: text(row.image_credit),
+    featured: row.featured === true,
+    featuredRank: rank != null && Number.isFinite(rank) ? rank : null,
+  };
+}
+
 function communityFromRows(rows: {
   issues: Row[];
   posts: Row[];
@@ -67,20 +106,7 @@ function communityFromRows(rows: {
     };
   }
   return {
-    issues: rows.issues.map((row) => ({
-      id: Number(row.id),
-      category: String(row.category),
-      title: String(row.title),
-      question: String(row.question),
-      interest: Number(row.interest),
-      signals: Number(row.signals),
-      scope: row.scope as Issue["scope"],
-      urgency: Number(row.urgency),
-      severity: Number(row.severity),
-      impact: Number(row.impact),
-      backgroundUrl: (row.background_url as string | null) ?? null,
-      illustrative: Boolean(row.illustrative),
-    })),
+    issues: rows.issues.map((row) => issueFromRow(row)),
     posts: rows.posts.map((row) => ({
       id: Number(row.id),
       issueId: Number(row.issue_id),

@@ -57,7 +57,7 @@ export function OutreachDesk({ initial, issues }: { initial: OutreachTarget[]; i
   async function write(row: OutreachTarget) {
     setBusy(true);
     setError("");
-    const response = await fetch("/api/admin/source", {
+    const response = await fetch("/api/admin/ai", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ kind: "outreach", target: row.name, category: row.category, contact: row.contact, issueId: row.issueId }),

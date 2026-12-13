@@ -41,6 +41,20 @@
 .reviewCard h3{margin:0 0 6px;font-size:22px}
 .copyBlock{white-space:pre-wrap;font:15px/1.45 var(--font-sans),Arial,sans-serif;background:#fff;border:1px solid var(--line);padding:10px;margin:8px 0}
 .promoteBar{display:flex;justify-content:flex-end}
+.curationTools{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin:14px 0}
+.curationTools input,.curationTools select{background:#fff;border:1px solid #c9d3c7;border-radius:8px;padding:9px 10px;font-weight:450}
+.curationTools label{font-size:13px;font-weight:750}
+.filterToggle{border:1px solid var(--ink);border-radius:99px;min-height:36px;padding:0 12px;font-size:13px}
+.filterToggle[aria-pressed=true]{background:var(--ink);color:#fff}
+.curationList{display:grid;gap:12px}
+.curationRow{display:grid;grid-template-columns:180px minmax(0,1fr);gap:14px;background:#fffef8;border:1px solid var(--line);padding:12px}
+.curationFlags{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:8px 0}
+.featureToggle{border:1px solid var(--ink);border-radius:99px;min-height:34px;padding:0 12px;font-size:12px;letter-spacing:.06em;text-transform:uppercase}
+.featureToggle[aria-pressed=true]{background:var(--accent);color:#fff;border-color:var(--accent)}
+.rankField{display:flex;align-items:center;gap:8px;font-size:13px}
+.rankField input{width:72px}
+.curationNote{margin:6px 0 0;font-size:13px;color:var(--accent)}
+.draftGrid{display:grid;gap:8px}
 .welcome .heroMeta{font:550 14px/1.45 var(--font-sans),Arial,sans-serif;letter-spacing:0;color:#466264;margin:12px 0 0}
 .attention{padding:4px 0 8px}
 .attention .spotlight{max-width:40rem;border-top:0;padding-top:4px}
@@ -57,7 +71,7 @@
 .graphStack .graphCard.center{order:-1}
 
 @media (width<=800px){
-  .adminShell,.activityGrid,.statGrid,.statusGrid{grid-template-columns:1fr}
+  .adminShell,.activityGrid,.statGrid,.statusGrid,.curationRow{grid-template-columns:1fr}
   .adminNav{position:static}
   .accountName{display:none}
 }

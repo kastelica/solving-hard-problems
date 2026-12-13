@@ -63,7 +63,7 @@ export function normalizeCommunity(input: Raw): Community {
     plan.risk = plan.risk ?? null;
   }
   return {
-    issues: input.issues,
+    issues: input.issues.map(presentIssue),
     posts: input.posts,
     plans,
     edges: input.edges,
@@ -74,7 +74,35 @@ export function normalizeCommunity(input: Raw): Community {
 }
 
 export function sampleCommunity(): Community {
-  return normalizeCommunity(structuredClone(rawCommunity) as Raw);
+  return normalizeCommunity(structuredClone(rawCommunity) as unknown as Raw);
+}
+
+export function presentIssue(issue: Issue): Issue {
+  const rank = issue.featuredRank == null ? null : Number(issue.featuredRank);
+  return {
+    ...issue,
+    imageUrl: issue.imageUrl ?? null,
+    imageAlt: issue.imageAlt ?? null,
+    imageCredit: issue.imageCredit ?? null,
+    featured: issue.featured === true,
+    featuredRank: rank != null && Number.isFinite(rank) ? rank : null,
+  };
+}
+
+export function presentCommunity(data: Community): Community {
+  return { ...data, issues: data.issues.map(presentIssue) };
+}
+
+export function featuredIssues(issues: Issue[]) {
+  return issues
+    .filter((issue) => issue.featured)
+    .sort((a, b) => {
+      const rank = (item: Issue) => (item.featuredRank == null ? Number.MAX_SAFE_INTEGER : item.featuredRank);
+      if (rank(a) !== rank(b)) return rank(a) - rank(b);
+      if (b.urgency !== a.urgency) return b.urgency - a.urgency;
+      return a.id - b.id;
+    })
+    .slice(0, 6);
 }
 
 export function emptyCommunity(): Community {

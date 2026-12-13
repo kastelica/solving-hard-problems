@@ -34,7 +34,7 @@ export function SocialDesk({
   async function generate() {
     setBusy(true);
     setError("");
-    const response = await fetch("/api/admin/source", {
+    const response = await fetch("/api/admin/ai", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ kind: "social", platform: PLATFORMS.find((item) => item.id === platform)?.label, issueId: issueId || undefined }),

@@ -2,25 +2,54 @@
 
 import { useState } from "react";
 import type { IssueOption } from "@/lib/desk";
-import type { SourcedIdea, SourcedLocation, SourcedProblem } from "@/lib/ai/source";
+import type { SourcedDiscussion, SourcedIdea, SourcedLocation, SourcedMeeting, SourcedProblem } from "@/lib/ai/source";
 
 const SCOPES = ["San Diego", "California", "National"];
+const FORMATS = ["Town hall", "Working group", "Expert panel", "AI roundtable"] as const;
+const POST_TYPES = ["Message", "Question", "Evidence", "Concern", "Action"] as const;
 
-export function SourcingStudio({ issues, gatewayReady, model, setup }: { issues: IssueOption[]; gatewayReady: boolean; model: string; setup: string }) {
-  const [tab, setTab] = useState<"problems" | "ideas" | "locations">("problems");
+export function SourcingStudio({
+  issues,
+  gatewayReady,
+  model,
+  models,
+  setup,
+  connected = gatewayReady,
+}: {
+  issues: IssueOption[];
+  gatewayReady: boolean;
+  model: string;
+  models: { id: string; label: string }[];
+  setup: string;
+  connected?: boolean;
+}) {
+  const [tab, setTab] = useState<"problems" | "ideas" | "locations" | "meetings" | "posts">("problems");
+  const [chosen, setChosen] = useState(model);
   return (
     <section>
       <p className="eyebrow">Vercel AI</p>
       <h1>AI Sourcing</h1>
-      <p className="lede">Draft candidates, read them, then save the ones that belong on the desk. Nothing is written until you save.</p>
-      {gatewayReady ? <p className="statusOk">Gateway connected · {model}</p> : <p className="authNote">{setup}</p>}
+      <p className="lede">Draft candidates, edit them, then save the ones that belong on the desk. Nothing is written until you save.</p>
+      {connected ? <p className="statusOk">{setup || `Gateway ready · ${chosen}`}</p> : <p className="authNote">{setup}</p>}
+      <label className="field">
+        Model
+        <select aria-label="Gateway model" value={chosen} onChange={(event) => setChosen(event.target.value)}>
+          {models.map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.label}
+            </option>
+          ))}
+        </select>
+      </label>
       <div className="segmented" role="tablist" aria-label="Sourcing">
         <div>
           {(
             [
-              ["problems", "Source problems"],
-              ["ideas", "Source ideas"],
-              ["locations", "Source locations"],
+              ["problems", "Problems"],
+              ["ideas", "Ideas"],
+              ["locations", "Locations"],
+              ["meetings", "Meetings"],
+              ["posts", "Posts"],
             ] as const
           ).map(([id, label]) => (
             <button key={id} type="button" aria-pressed={tab === id} onClick={() => setTab(id)}>
@@ -29,14 +58,16 @@ export function SourcingStudio({ issues, gatewayReady, model, setup }: { issues:
           ))}
         </div>
       </div>
-      {tab === "problems" ? <ProblemSource issues={issues} disabled={!gatewayReady} /> : null}
-      {tab === "ideas" ? <IdeaSource issues={issues} disabled={!gatewayReady} /> : null}
-      {tab === "locations" ? <LocationSource issues={issues} disabled={!gatewayReady} /> : null}
+      {tab === "problems" ? <ProblemSource issues={issues} disabled={!gatewayReady} model={chosen} /> : null}
+      {tab === "ideas" ? <IdeaSource issues={issues} disabled={!gatewayReady} model={chosen} /> : null}
+      {tab === "locations" ? <LocationSource issues={issues} disabled={!gatewayReady} model={chosen} /> : null}
+      {tab === "meetings" ? <MeetingSource issues={issues} disabled={!gatewayReady} model={chosen} /> : null}
+      {tab === "posts" ? <PostSource issues={issues} disabled={!gatewayReady} model={chosen} /> : null}
     </section>
   );
 }
 
-function ProblemSource({ disabled }: { issues: IssueOption[]; disabled: boolean }) {
+function ProblemSource({ disabled, model }: { issues: IssueOption[]; disabled: boolean; model: string }) {
   const [scope, setScope] = useState("San Diego");
   const [prompt, setPrompt] = useState("");
   const [count, setCount] = useState(3);
@@ -48,7 +79,11 @@ function ProblemSource({ disabled }: { issues: IssueOption[]; disabled: boolean 
   async function generate() {
     setBusy(true);
     setError("");
-    const response = await fetch("/api/admin/source", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ kind: "problems", scope, prompt, count }) });
+    const response = await fetch("/api/admin/ai", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ kind: "problems", scope, prompt, count, model }),
+    });
     const payload = await response.json();
     setBusy(false);
     if (!response.ok) return setError(payload.error || "Could not source problems.");
@@ -57,7 +92,11 @@ function ProblemSource({ disabled }: { issues: IssueOption[]; disabled: boolean 
   }
 
   async function save(index: number) {
-    const response = await fetch("/api/admin/save", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ kind: "problem", scope, problem: rows[index] }) });
+    const response = await fetch("/api/admin/save", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ kind: "problem", scope, problem: rows[index] }),
+    });
     const payload = await response.json();
     if (!response.ok || !payload.saved) return setError(payload.error || "Could not save.");
     setSaved((current) => ({ ...current, [index]: payload.slug }));
@@ -79,7 +118,7 @@ function ProblemSource({ disabled }: { issues: IssueOption[]; disabled: boolean 
       </label>
       <label className="field">
         How many
-        <input type="number" min={1} max={6} value={count} onChange={(event) => setCount(Number(event.target.value))} />
+        <input type="number" min={1} max={10} value={count} onChange={(event) => setCount(Number(event.target.value))} />
       </label>
       <button className="primary" type="button" disabled={disabled || busy} onClick={generate}>
         {busy ? "Sourcing…" : "Source problems"}
@@ -87,15 +126,17 @@ function ProblemSource({ disabled }: { issues: IssueOption[]; disabled: boolean 
       {error ? <p className="authNote">{error}</p> : null}
       <div className="reviewList">
         {rows.map((row, index) => (
-          <article key={`${row.title}-${index}`} className="reviewCard">
-            <h3>{row.title}</h3>
-            <p>{row.summary}</p>
-            <p>
-              <b>{row.category}</b> · {row.placeLabel || "No place yet"}
-            </p>
-            <p>{row.stakes}</p>
-            <p>{row.rootCauses}</p>
-            {saved[index] ? <p className="statusOk">Saved as {saved[index]}</p> : <button className="outline" type="button" onClick={() => save(index)}>Save to Supabase</button>}
+          <article key={index} className="reviewCard">
+            <Field label="Title" value={row.title} onChange={(title) => patch(setRows, index, { title })} />
+            <Field label="Summary" value={row.summary} rows={3} onChange={(summary) => patch(setRows, index, { summary })} />
+            <Field label="Question" value={row.question} onChange={(question) => patch(setRows, index, { question })} />
+            <div className="two">
+              <Field label="Category" value={row.category} onChange={(category) => patch(setRows, index, { category })} />
+              <Field label="Place" value={row.placeLabel} onChange={(placeLabel) => patch(setRows, index, { placeLabel })} />
+            </div>
+            <Field label="What is at stake" value={row.stakes} rows={2} onChange={(stakes) => patch(setRows, index, { stakes })} />
+            <Field label="Root causes" value={row.rootCauses} rows={2} onChange={(rootCauses) => patch(setRows, index, { rootCauses })} />
+            {saved[index] ? <p className="statusOk">Saved as {saved[index]}</p> : <button className="outline" type="button" onClick={() => save(index)}>Save to shp.issues</button>}
           </article>
         ))}
       </div>
@@ -103,7 +144,7 @@ function ProblemSource({ disabled }: { issues: IssueOption[]; disabled: boolean 
   );
 }
 
-function IdeaSource({ issues, disabled }: { issues: IssueOption[]; disabled: boolean }) {
+function IdeaSource({ issues, disabled, model }: { issues: IssueOption[]; disabled: boolean; model: string }) {
   const [issueId, setIssueId] = useState(issues[0]?.id ?? 0);
   const [focus, setFocus] = useState("");
   const [rows, setRows] = useState<SourcedIdea[]>([]);
@@ -114,7 +155,11 @@ function IdeaSource({ issues, disabled }: { issues: IssueOption[]; disabled: boo
   async function generate() {
     setBusy(true);
     setError("");
-    const response = await fetch("/api/admin/source", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ kind: "ideas", issueId, focus }) });
+    const response = await fetch("/api/admin/ai", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ kind: "ideas", issueId, focus, model }),
+    });
     const payload = await response.json();
     setBusy(false);
     if (!response.ok) return setError(payload.error || "Could not source ideas.");
@@ -123,7 +168,11 @@ function IdeaSource({ issues, disabled }: { issues: IssueOption[]; disabled: boo
   }
 
   async function save(index: number) {
-    const response = await fetch("/api/admin/save", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ kind: "idea", issueId, idea: rows[index] }) });
+    const response = await fetch("/api/admin/save", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ kind: "idea", issueId, idea: rows[index] }),
+    });
     const payload = await response.json();
     if (!response.ok || !payload.saved) return setError(payload.error || "Could not save.");
     setSaved((current) => ({ ...current, [index]: true }));
@@ -131,16 +180,7 @@ function IdeaSource({ issues, disabled }: { issues: IssueOption[]; disabled: boo
 
   return (
     <div className="studio">
-      <label className="field">
-        Problem
-        <select value={issueId} onChange={(event) => setIssueId(Number(event.target.value))}>
-          {issues.map((issue) => (
-            <option key={issue.id} value={issue.id}>
-              {issue.title}
-            </option>
-          ))}
-        </select>
-      </label>
+      <ProblemPicker issues={issues} value={issueId} onChange={setIssueId} />
       <label className="field">
         Focus
         <input value={focus} onChange={(event) => setFocus(event.target.value)} placeholder="optional, such as a pilot a church or school could host" />
@@ -152,14 +192,10 @@ function IdeaSource({ issues, disabled }: { issues: IssueOption[]; disabled: boo
       <div className="reviewList">
         {rows.map((row, index) => (
           <article key={index} className="reviewCard">
-            <p>{row.body}</p>
-            <p>
-              <b>Measure.</b> {row.metric}
-            </p>
-            <p>
-              <b>Tradeoff.</b> {row.risk}
-            </p>
-            {saved[index] ? <p className="statusOk">Saved to plans</p> : <button className="outline" type="button" onClick={() => save(index)}>Save to shp.plans</button>}
+            <Field label="Idea" value={row.body} rows={3} onChange={(body) => patch(setRows, index, { body })} />
+            <Field label="What to measure" value={row.metric} onChange={(metric) => patch(setRows, index, { metric })} />
+            <Field label="Tradeoff" value={row.risk} onChange={(risk) => patch(setRows, index, { risk })} />
+            {saved[index] ? <p className="statusOk">Saved to shp.plans</p> : <button className="outline" type="button" onClick={() => save(index)}>Save to shp.plans</button>}
           </article>
         ))}
       </div>
@@ -167,7 +203,7 @@ function IdeaSource({ issues, disabled }: { issues: IssueOption[]; disabled: boo
   );
 }
 
-function LocationSource({ issues, disabled }: { issues: IssueOption[]; disabled: boolean }) {
+function LocationSource({ issues, disabled, model }: { issues: IssueOption[]; disabled: boolean; model: string }) {
   const [issueId, setIssueId] = useState<number | "">("");
   const [topic, setTopic] = useState("");
   const [rows, setRows] = useState<SourcedLocation[]>([]);
@@ -178,10 +214,10 @@ function LocationSource({ issues, disabled }: { issues: IssueOption[]; disabled:
   async function generate() {
     setBusy(true);
     setError("");
-    const response = await fetch("/api/admin/source", {
+    const response = await fetch("/api/admin/ai", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ kind: "locations", issueId: issueId || undefined, topic }),
+      body: JSON.stringify({ kind: "locations", issueId: issueId || undefined, topic, model }),
     });
     const payload = await response.json();
     setBusy(false);
@@ -224,16 +260,210 @@ function LocationSource({ issues, disabled }: { issues: IssueOption[]; disabled:
       {error ? <p className="authNote">{error}</p> : null}
       <div className="reviewList">
         {rows.map((row, index) => (
-          <article key={`${row.label}-${index}`} className="reviewCard">
-            <h3>{row.label}</h3>
+          <article key={index} className="reviewCard">
+            <Field label="Place" value={row.label} onChange={(label) => patch(setRows, index, { label })} />
             <p>
-              {row.latitude.toFixed(3)}, {row.longitude.toFixed(3)}
+              {Number(row.latitude).toFixed(3)}, {Number(row.longitude).toFixed(3)}
             </p>
-            <p>{row.rationale}</p>
-            {saved[index] ? <p className="statusOk">Saved to locations</p> : <button className="outline" type="button" onClick={() => save(index)}>Save to shp.locations</button>}
+            <Field label="Why it matters" value={row.rationale} rows={2} onChange={(rationale) => patch(setRows, index, { rationale })} />
+            {saved[index] ? <p className="statusOk">Saved to shp.locations</p> : <button className="outline" type="button" onClick={() => save(index)}>Save to shp.locations</button>}
           </article>
         ))}
       </div>
     </div>
   );
+}
+
+function MeetingSource({ issues, disabled, model }: { issues: IssueOption[]; disabled: boolean; model: string }) {
+  const [issueId, setIssueId] = useState(issues[0]?.id ?? 0);
+  const [hint, setHint] = useState("");
+  const [rows, setRows] = useState<SourcedMeeting[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [saved, setSaved] = useState<Record<number, number>>({});
+
+  async function generate() {
+    setBusy(true);
+    setError("");
+    const response = await fetch("/api/admin/ai", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ kind: "meetings", issueId, hint, model }),
+    });
+    const payload = await response.json();
+    setBusy(false);
+    if (!response.ok) return setError(payload.error || "Could not draft meetings.");
+    setRows(payload.meetings ?? []);
+    setSaved({});
+  }
+
+  async function save(index: number) {
+    const row = rows[index];
+    const format = Math.max(0, FORMATS.indexOf(row.format));
+    const response = await fetch("/api/admin/save", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ kind: "meeting", issueId, meeting: { ...row, format } }),
+    });
+    const payload = await response.json();
+    if (!response.ok || !payload.saved) return setError(payload.error || "Could not save.");
+    setSaved((current) => ({ ...current, [index]: payload.id }));
+  }
+
+  return (
+    <div className="studio">
+      <p className="hint">Draft a working-group meeting for a problem already on the desk. Edit the draft, then save it to shp.events.</p>
+      <ProblemPicker issues={issues} value={issueId} onChange={setIssueId} />
+      <label className="field">
+        Neighborhood, format, or date hint
+        <input value={hint} onChange={(event) => setHint(event.target.value)} placeholder="optional, such as a Thursday evening in Barrio Logan" />
+      </label>
+      <button className="primary" type="button" disabled={disabled || busy || !issueId} onClick={generate}>
+        {busy ? "Drafting…" : "Draft meetings"}
+      </button>
+      {error ? <p className="authNote">{error}</p> : null}
+      <div className="reviewList">
+        {rows.map((row, index) => (
+          <article key={index} className="reviewCard">
+            <Field label="Title" value={row.title} onChange={(title) => patch(setRows, index, { title })} />
+            <Field label="Agenda" value={row.agenda} rows={4} onChange={(agenda) => patch(setRows, index, { agenda })} />
+            <div className="two">
+              <label className="field">
+                Format
+                <select value={row.format} onChange={(event) => patch(setRows, index, { format: event.target.value as SourcedMeeting["format"] })}>
+                  {FORMATS.map((item) => (
+                    <option key={item}>{item}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="field">
+                Date and time
+                <input type="datetime-local" value={toLocalInput(row.startsAt)} onChange={(event) => patch(setRows, index, { startsAt: fromLocalInput(event.target.value) })} />
+              </label>
+            </div>
+            <div className="two">
+              <Field label="Venue" value={row.venue} onChange={(venue) => patch(setRows, index, { venue })} />
+              <Field label="City or neighborhood" value={row.city} onChange={(city) => patch(setRows, index, { city })} />
+            </div>
+            <label className="field">
+              <span>Where</span>
+              <select value={row.online ? "online" : "in-person"} onChange={(event) => patch(setRows, index, { online: event.target.value === "online" })}>
+                <option value="in-person">In person</option>
+                <option value="online">Online</option>
+              </select>
+            </label>
+            {row.online ? <Field label="Join link" value={row.joinUrl} onChange={(joinUrl) => patch(setRows, index, { joinUrl })} /> : null}
+            {saved[index] ? <p className="statusOk">Saved to shp.events</p> : <button className="outline" type="button" onClick={() => save(index)}>Save to shp.events</button>}
+          </article>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function PostSource({ issues, disabled, model }: { issues: IssueOption[]; disabled: boolean; model: string }) {
+  const [issueId, setIssueId] = useState(issues[0]?.id ?? 0);
+  const [angle, setAngle] = useState("");
+  const [rows, setRows] = useState<SourcedDiscussion[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [saved, setSaved] = useState<Record<number, boolean>>({});
+
+  async function generate() {
+    setBusy(true);
+    setError("");
+    const response = await fetch("/api/admin/ai", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ kind: "posts", issueId, angle, model }),
+    });
+    const payload = await response.json();
+    setBusy(false);
+    if (!response.ok) return setError(payload.error || "Could not draft posts.");
+    setRows(payload.posts ?? []);
+    setSaved({});
+  }
+
+  async function save(index: number) {
+    const response = await fetch("/api/admin/save", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ kind: "post", issueId, post: rows[index] }),
+    });
+    const payload = await response.json();
+    if (!response.ok || !payload.saved) return setError(payload.error || "Could not save.");
+    setSaved((current) => ({ ...current, [index]: true }));
+  }
+
+  return (
+    <div className="studio">
+      <p className="hint">Draft a starter note for a problem’s discussion room. Edit it, then save it to shp.posts.</p>
+      <ProblemPicker issues={issues} value={issueId} onChange={setIssueId} />
+      <label className="field">
+        Angle
+        <input value={angle} onChange={(event) => setAngle(event.target.value)} placeholder="optional, such as what changed this month" />
+      </label>
+      <button className="primary" type="button" disabled={disabled || busy || !issueId} onClick={generate}>
+        {busy ? "Drafting…" : "Draft posts"}
+      </button>
+      {error ? <p className="authNote">{error}</p> : null}
+      <div className="reviewList">
+        {rows.map((row, index) => (
+          <article key={index} className="reviewCard">
+            <label className="field">
+              Kind
+              <select value={row.type} onChange={(event) => patch(setRows, index, { type: event.target.value as SourcedDiscussion["type"] })}>
+                {POST_TYPES.map((item) => (
+                  <option key={item}>{item}</option>
+                ))}
+              </select>
+            </label>
+            <Field label="Post" value={row.body} rows={5} onChange={(body) => patch(setRows, index, { body })} />
+            <Field label="Place" value={row.placeLabel} onChange={(placeLabel) => patch(setRows, index, { placeLabel })} />
+            {saved[index] ? <p className="statusOk">Saved to shp.posts</p> : <button className="outline" type="button" onClick={() => save(index)}>Save to shp.posts</button>}
+          </article>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function ProblemPicker({ issues, value, onChange }: { issues: IssueOption[]; value: number; onChange: (id: number) => void }) {
+  return (
+    <label className="field">
+      Problem
+      <select value={value} onChange={(event) => onChange(Number(event.target.value))}>
+        {issues.map((issue) => (
+          <option key={issue.id} value={issue.id}>
+            {issue.title}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+function Field({ label, value, onChange, rows }: { label: string; value: string; onChange: (value: string) => void; rows?: number }) {
+  return (
+    <label className="field">
+      {label}
+      {rows ? <textarea rows={rows} value={value} onChange={(event) => onChange(event.target.value)} /> : <input value={value} onChange={(event) => onChange(event.target.value)} />}
+    </label>
+  );
+}
+
+function patch<T>(setRows: React.Dispatch<React.SetStateAction<T[]>>, index: number, change: Partial<T>) {
+  setRows((rows) => rows.map((row, i) => (i === index ? { ...row, ...change } : row)));
+}
+
+function toLocalInput(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  const pad = (part: number) => String(part).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+function fromLocalInput(value: string) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? value : date.toISOString();
 }

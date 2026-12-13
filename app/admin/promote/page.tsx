@@ -1,5 +1,5 @@
 import { listIssues, listOutreach, listPromo, integrationStatus } from "@/lib/desk";
-import { gatewayConfigured } from "@/lib/ai/source";
+import { gatewayGenerateEnabled } from "@/lib/ai/source";
 import { OutreachDesk } from "./outreach-desk";
 import { SocialDesk } from "./social-desk";
 
@@ -21,7 +21,7 @@ export default async function PromotePage({ searchParams }: { searchParams: Prom
           Social & Integrations
         </a>
       </div>
-      {social ? <SocialDesk issues={issues} posts={posts} integrations={integrationStatus()} gatewayReady={gatewayConfigured()} /> : <OutreachDesk initial={targets} issues={issues} />}
+      {social ? <SocialDesk issues={issues} posts={posts} integrations={integrationStatus()} gatewayReady={await gatewayGenerateEnabled()} /> : <OutreachDesk initial={targets} issues={issues} />}
     </section>
   );
 }

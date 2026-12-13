@@ -8,8 +8,34 @@ export async function requireAdminApi() {
   return { viewer, denied: null };
 }
 
+function statusFrom(error: unknown, message: string) {
+  if (error && typeof error === "object") {
+    const record = error as { statusCode?: number; status?: number; cause?: { statusCode?: number; status?: number } };
+    const code = record.statusCode || record.status || record.cause?.statusCode || record.cause?.status;
+    if (typeof code === "number" && code >= 400 && code < 600) return code;
+  }
+  if (/timeout|timed out|deadline/i.test(message)) return 504;
+  if (/credit|quota|billing|insufficient/i.test(message)) return 402;
+  if (/unauthorized|authentication|forbidden|api key|oidc/i.test(message)) return 401;
+  if (/AI Gateway is not connected/i.test(message)) return 503;
+  if (/parse|schema|json|empty result/i.test(message)) return 422;
+  return 502;
+}
+
+export function safeAiMessage(error: unknown) {
+  const raw = error instanceof Error ? error.message : typeof error === "string" ? error : "The model request failed.";
+  return raw
+    .replace(/sk-[A-Za-z0-9_\-]+/g, "…")
+    .replace(/Bearer\s+\S+/gi, "Bearer …")
+    .replace(/\b[A-Za-z0-9_\-]{40,}\b/g, "…")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 500) || "The model request failed.";
+}
+
 export function aiError(error: unknown) {
-  const message = error instanceof Error ? error.message : "The model request failed.";
-  const unconfigured = /AI Gateway is not connected|AI_GATEWAY_API_KEY|No authentication/i.test(message);
-  return NextResponse.json({ error: unconfigured ? message : "The model request failed. Check the gateway credentials and try again." }, { status: unconfigured ? 503 : 502 });
+  console.error("[admin/ai]", error);
+  const message = safeAiMessage(error);
+  const status = statusFrom(error, message);
+  return NextResponse.json({ error: message, status }, { status });
 }

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { FormEvent, useState } from "react";
 import { ArrowLeft } from "lucide-react";
+import { BriefPhoto } from "@/components/problem-photo";
 import { useCommunity } from "@/lib/store";
 import { eventWhen, formatWhen, ideasFor, issueLinks, openQuestions, roomPosts, sceneFor } from "@/lib/model";
 
@@ -46,6 +47,7 @@ export function BriefView({ id }: { id: number }) {
         <Link href="/problems" className="textLink"><ArrowLeft aria-hidden /> Problems</Link>
         <span className="scopeBadge">{issue.scope}</span>
       </div>
+      <BriefPhoto src={issue.imageUrl} alt={issue.imageAlt || issue.title} credit={issue.imageCredit} />
       <div className="briefTop">
         <div>
           <h1>{issue.title}</h1>

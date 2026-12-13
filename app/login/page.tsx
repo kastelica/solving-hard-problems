@@ -4,6 +4,7 @@ const ERRORS: Record<string, string> = {
   config: "Sign-in needs NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY (or the anon key).",
   invalid: "That email and password didn't match.",
   confirm: "Check your email to confirm the account, then sign in.",
+  callback: "That confirmation link expired or was already used. Sign in, or join again.",
   exists: "An account with that email already exists. Sign in instead.",
 };
 
