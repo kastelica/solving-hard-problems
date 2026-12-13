@@ -1,6 +1,6 @@
 import { isHttpsPhoto } from "@/lib/photos";
 
-export const IMAGE_PROVIDERS = ["wikimedia", "unsplash", "pexels", "url"] as const;
+export const IMAGE_PROVIDERS = ["wikimedia", "openverse", "unsplash", "pexels", "url"] as const;
 export type ImageProvider = (typeof IMAGE_PROVIDERS)[number];
 
 export type StoredImage = {
@@ -23,6 +23,7 @@ export const emptyStoredImage = (): StoredImage => ({
 
 const PROVIDER_LABEL: Record<string, string> = {
   wikimedia: "Wikimedia Commons",
+  openverse: "Openverse",
   unsplash: "Unsplash",
   pexels: "Pexels",
 };

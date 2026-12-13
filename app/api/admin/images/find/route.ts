@@ -23,6 +23,8 @@ function context(body: Record<string, unknown>) {
     keywords: text(body.keywords).slice(0, 120),
     model: typeof body.model === "string" ? body.model : undefined,
     attempt: Number(body.attempt) || 1,
+    previousQueries: Array.isArray(body.previousQueries) ? body.previousQueries.map(text).map((query) => query.slice(0, 120)).filter(Boolean).slice(0, 12) : [],
+    query: text(body.query).slice(0, 120),
   };
 }
 

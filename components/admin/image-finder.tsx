@@ -32,7 +32,8 @@ export function ImageFinder({ kind, title, question, summary, category, geoLevel
   const [pasteBusy, setPasteBusy] = useState(false);
   const credit = formatPhotoCredit(value);
 
-  async function find(nextAttempt = attempt) {
+  async function find(options?: { attempt?: number; previous?: string[]; query?: string }) {
+    const nextAttempt = options?.attempt ?? attempt;
     setBusy(true);
     setError("");
     setOpen(true);
@@ -53,6 +54,8 @@ export function ImageFinder({ kind, title, question, summary, category, geoLevel
         keywords,
         model,
         attempt: nextAttempt,
+        previousQueries: options?.previous ?? [],
+        query: options?.query || "",
       }),
     });
     const payload = await response.json();
@@ -61,9 +64,9 @@ export function ImageFinder({ kind, title, question, summary, category, geoLevel
       setError(payload.error || "Could not find images.");
       return;
     }
-    setQueries(Array.isArray(payload.queries) ? payload.queries : []);
+    if (!options?.query) setQueries(Array.isArray(payload.queries) ? payload.queries : []);
     setCandidates(Array.isArray(payload.candidates) ? payload.candidates : []);
-    if (!payload.candidates?.length) setError("No landscape photos matched. Add a place or a more concrete keyword and try again.");
+    if (!payload.candidates?.length) setError("No landscape photos matched. Try a more concrete keyword.");
   }
 
   function choose(candidate: ImageCandidate) {
@@ -104,10 +107,21 @@ export function ImageFinder({ kind, title, question, summary, category, geoLevel
   return (
     <div className="imageFinder">
       <div className="finderBar">
-        <button className="outline" type="button" disabled={busy} onClick={() => find(attempt)}>
+        <button className="outline" type="button" disabled={busy} onClick={() => find({ attempt })}>
           {busy ? "Finding…" : "Find image"}
         </button>
-        <input value={keywords} placeholder="Extra keywords, optional" aria-label="Extra image keywords" onChange={(event) => setKeywords(event.target.value)} />
+        <input
+          value={keywords}
+          placeholder="Search keywords"
+          aria-label="Image search keywords"
+          onChange={(event) => setKeywords(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key !== "Enter") return;
+            event.preventDefault();
+            setAttempt(1);
+            void find({ attempt: 1 });
+          }}
+        />
       </div>
       {value.imageUrl ? (
         <figure className="finderChosen">
@@ -125,12 +139,25 @@ export function ImageFinder({ kind, title, question, summary, category, geoLevel
               onClick={() => {
                 const next = attempt + 1;
                 setAttempt(next);
-                void find(next);
+                void find({ attempt: next, previous: queries });
               }}
             >
               Try again
             </button>
-            {queries.length ? <p className="hint">Searched {queries.join(" · ")}</p> : null}
+            {queries.length ? (
+              <div className="queryChips" aria-label="Searched queries">
+                {queries.map((query) => (
+                  <span key={query} className="queryChip">
+                    <button type="button" disabled={busy} onClick={() => find({ query })}>
+                      {query}
+                    </button>
+                    <button type="button" className="chipX" aria-label={`Remove ${query}`} onClick={() => setQueries((current) => current.filter((item) => item !== query))}>
+                      ×
+                    </button>
+                  </span>
+                ))}
+              </div>
+            ) : null}
           </div>
           {candidates.length ? (
             <div className="candidateGrid">
