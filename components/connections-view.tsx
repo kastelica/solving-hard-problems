@@ -1,21 +1,26 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useCallback, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { useCommunity } from "@/lib/store";
 import { issueLinks } from "@/lib/model";
-import { geoBadge, matchesGeo, type GeoLevel } from "@/lib/geo";
-import { GeoLevelPills, GeoPlaceSelect } from "./geo-filters";
-import { PageFrame } from "./filters-panel";
+import { geoBadge } from "@/lib/geo";
+import { problemHref } from "@/lib/places";
+import type { Issue } from "@/lib/types";
+import { GeoLabel } from "./geo-label";
 
 type Box = { x: number; y: number; w: number; h: number; side: "left" | "right" };
 
-export function ConnectionsView() {
-  const params = useSearchParams();
+export function ConnectionsBoard({
+  issues,
+  focusId,
+  onFocus,
+}: {
+  issues: Issue[];
+  focusId: number | null;
+  onFocus: (id: number) => void;
+}) {
   const { data, open } = useCommunity();
-  const [level, setLevel] = useState<"all" | GeoLevel>("all");
-  const [place, setPlace] = useState("");
-  const [focus, setFocus] = useState(() => Number(params.get("focus") || 0));
   const observer = useRef<ResizeObserver | null>(null);
   const [width, setWidth] = useState(0);
   const setStage = useCallback((node: HTMLDivElement | null) => {
@@ -27,126 +32,91 @@ export function ConnectionsView() {
     next.observe(node);
     observer.current = next;
   }, []);
-
-  const issues = useMemo(() => data.issues.filter((issue) => matchesGeo(issue, level, place)), [data.issues, level, place]);
-  const current = issues.find((issue) => issue.id === focus) ?? issues[0];
+  const current = data.issues.find((issue) => issue.id === focusId) ?? issues[0];
   const links = useMemo(() => {
     if (!current) return [];
     const seen = new Set(issues.map((issue) => issue.id));
     return issueLinks(data.edges, current.id).filter((link) => seen.has(link.other) || data.issues.some((issue) => issue.id === link.other));
   }, [current, data.edges, data.issues, issues]);
-
-  useEffect(() => {
-    if (!issues.length) return;
-    if (!issues.some((issue) => issue.id === focus)) setFocus(issues[0].id);
-  }, [issues, focus]);
-
   const layout = useMemo(() => arrange(width, links.length), [width, links.length]);
 
-  if (!current) return <p className="wrap">Loading connections…</p>;
+  if (!current) {
+    return <p className="mutedEmpty">No problems match these filters.</p>;
+  }
 
   return (
-    <section className="wrap atlas">
-      <PageFrame
-        title="Connections"
-        activeCount={Number(level !== "all") + Number(Boolean(place))}
-        action={
-          <button type="button" className="primary" onClick={() => open({ type: "ideaForm", problemId: current.id })}>
-            + Share an idea
-          </button>
-        }
-        controls={
-          <div className="controls geoControls">
-            <GeoLevelPills
-              level={level}
-              onLevel={(value) => {
-                setLevel(value);
-                setPlace("");
-              }}
-            />
-            <GeoPlaceSelect issues={data.issues} level={level} place={place} onPlace={setPlace} />
-            <label>
-              Focus
-              <select value={current.id} onChange={(event) => setFocus(Number(event.target.value))}>
-                {issues.map((issue) => (
-                  <option key={issue.id} value={issue.id}>
-                    {issue.title}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-        }
-      >
-        <div className="mapgrid">
-          <div className="mapbox">
-            <div className="viewport">
-              <div ref={setStage}>
-              {layout.mode === "stack" ? (
-                <div className="graphStack">
-                  <button type="button" className="graphCard center">
-                    {current.title}
-                  </button>
-                  {links.map((link) => {
-                    const other = data.issues.find((issue) => issue.id === link.other);
-                    return (
-                      <button key={link.other} type="button" className="graphCard" onClick={() => setFocus(link.other)}>
-                        <small>{other ? geoBadge(other) : ""}</small>
-                        {other?.title ?? "Missing problem"}
-                      </button>
-                    );
-                  })}
-                </div>
-              ) : (
-                <div className="graphStage" style={{ height: layout.height }}>
-                  <svg className="graphSvg" viewBox={`0 0 ${layout.width} ${layout.height}`} width={layout.width} height={layout.height} aria-hidden>
-                    {layout.items.map((box, index) => (
-                      <path key={links[index]?.other ?? index} d={curve(layout.center, box)} />
-                    ))}
-                  </svg>
-                  <button type="button" className="graphCard center" style={{ left: layout.center.x, top: layout.center.y, width: layout.center.w }}>
-                    {current.title}
-                  </button>
-                  {layout.items.map((box, index) => {
-                    const link = links[index];
-                    const other = data.issues.find((issue) => issue.id === link.other);
-                    return (
-                      <button key={link.other} type="button" className="graphCard" style={{ left: box.x, top: box.y, width: box.w }} onClick={() => setFocus(link.other)}>
-                        <small>{other ? geoBadge(other) : ""}</small>
-                        {other?.title ?? "Missing problem"}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
+    <div className="mapgrid">
+      <div className="mapbox">
+        <div className="viewport">
+          <div ref={setStage}>
+            {layout.mode === "stack" ? (
+              <div className="graphStack">
+                <button type="button" className="graphCard center">
+                  {current.title}
+                </button>
+                {links.map((link) => {
+                  const other = data.issues.find((issue) => issue.id === link.other);
+                  return (
+                    <button key={link.other} type="button" className="graphCard" onClick={() => onFocus(link.other)}>
+                      <small>{other ? geoBadge(other) : ""}</small>
+                      {other?.title ?? "Missing problem"}
+                    </button>
+                  );
+                })}
               </div>
-            </div>
-            <p>Select a problem to refocus. Links show possible relationships, not proven causes.</p>
-          </div>
-          <aside id="inspector">
-            <span className="scopeBadge">{geoBadge(current)}</span>
-            <h3>{current.title}</h3>
-            <p>{current.summary || current.question}</p>
-            <a className="primary" href={`/problems/${current.id}`}>
-              Open problem
-            </a>
-            <h4>Possible connections</h4>
-            {links.length ? (
-              links.map((link) => (
-                <p key={link.other}>
-                  <button type="button" className="textLink" onClick={() => setFocus(link.other)}>
-                    {data.issues.find((issue) => issue.id === link.other)?.title}
-                  </button>
-                  {link.reason ? ` — ${link.reason}` : ""}
-                </p>
-              ))
             ) : (
-              <p>No connections yet.</p>
+              <div className="graphStage" style={{ height: layout.height }}>
+                <svg className="graphSvg" viewBox={`0 0 ${layout.width} ${layout.height}`} width={layout.width} height={layout.height} aria-hidden>
+                  {layout.items.map((box, index) => (
+                    <path key={links[index]?.other ?? index} d={curve(layout.center, box)} />
+                  ))}
+                </svg>
+                <button type="button" className="graphCard center" style={{ left: layout.center.x, top: layout.center.y, width: layout.center.w }}>
+                  {current.title}
+                </button>
+                {layout.items.map((box, index) => {
+                  const link = links[index];
+                  const other = data.issues.find((issue) => issue.id === link.other);
+                  return (
+                    <button key={link.other} type="button" className="graphCard" style={{ left: box.x, top: box.y, width: box.w }} onClick={() => onFocus(link.other)}>
+                      <small>{other ? geoBadge(other) : ""}</small>
+                      {other?.title ?? "Missing problem"}
+                    </button>
+                  );
+                })}
+              </div>
             )}
-          </aside>
+          </div>
         </div>
-      </PageFrame>
-    </section>
+        <p>Select a problem to refocus. Links show possible relationships, not proven causes.</p>
+      </div>
+      <aside id="inspector">
+        <GeoLabel issue={current} />
+        <h3>{current.title}</h3>
+        <p>{current.summary || current.question}</p>
+        <div className="row">
+          <Link className="primary" href={problemHref(current)}>
+            Open brief
+          </Link>
+          <button type="button" className="outline" onClick={() => open({ type: "ideaForm", problemId: current.id })}>
+            Share an idea
+          </button>
+        </div>
+        <h4>Possible connections</h4>
+        {links.length ? (
+          links.map((link) => (
+            <p key={link.other}>
+              <button type="button" className="textLink" onClick={() => onFocus(link.other)}>
+                {data.issues.find((issue) => issue.id === link.other)?.title}
+              </button>
+              {link.reason ? ` — ${link.reason}` : ""}
+            </p>
+          ))
+        ) : (
+          <p>No connections yet.</p>
+        )}
+      </aside>
+    </div>
   );
 }
 

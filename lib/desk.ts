@@ -1,4 +1,4 @@
-import { applyGeoLevel, isGeoLevel, legacyScope, placeLabelFromGeo, type GeoLevel } from "./geo";
+import { geoCaption, isGeoLevel, legacyScope, type GeoLevel } from "./geo";
 import { isHttpsPhoto } from "./photos";
 import { supabaseAdmin } from "./repository";
 import { coerceChatType, coerceFormat, coercePostKind, coerceStartsAt, finiteOrNull, locationKind, positiveInt, problemRecord, type ProblemDraftInput } from "./sourcing-payload";
@@ -30,7 +30,7 @@ export type PromoPost = {
 };
 
 const ISSUE_CURATION_COLUMNS =
-  "id, title, scope, site_scope, place_label, question, featured, featured_rank, image_url, image_alt, image_credit, geo_level, city, state, country";
+  "id, title, scope, site_scope, place_label, region_detail, question, featured, featured_rank, image_url, image_alt, image_credit, geo_level, city, state, country";
 
 function shp() {
   const client = supabaseAdmin();
@@ -209,7 +209,16 @@ function curationFromRow(row: Record<string, unknown>): IssueCuration {
     title: String(row.title),
     scope: String(row.scope ?? ""),
     siteScope: (row.site_scope as string | null) ?? null,
-    placeLabel: (row.place_label as string | null) ?? null,
+    placeLabel: geoCaption({
+      scope: String(row.scope ?? ""),
+      siteScope: (row.site_scope as string | null) ?? null,
+      placeLabel: (row.place_label as string | null) ?? null,
+      regionDetail: (row.region_detail as string | null) ?? null,
+      geoLevel: isGeoLevel(row.geo_level) ? row.geo_level : null,
+      city: (row.city as string | null) ?? null,
+      state: (row.state as string | null) ?? null,
+      country: (row.country as string | null) ?? null,
+    }),
     geoLevel: isGeoLevel(row.geo_level) ? row.geo_level : "city",
     city: (row.city as string | null) ?? null,
     state: (row.state as string | null) ?? null,

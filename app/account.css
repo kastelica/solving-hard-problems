@@ -59,6 +59,10 @@
 .rankField{display:flex;align-items:center;gap:8px;font-size:13px}
 .rankField input{width:72px}
 .curationNote{margin:6px 0 0;font-size:13px;color:var(--accent)}
+.subScroll{overflow:auto;margin-top:8px}
+.subTable{width:100%;border-collapse:collapse;font-size:14px}
+.subTable th,.subTable td{text-align:left;padding:8px 12px 8px 0;border-bottom:1px solid var(--line);vertical-align:top}
+.subTable th{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#466264;font-weight:750}
 .draftGrid{display:grid;gap:8px}
 .welcome .heroMeta{font:550 14px/1.45 var(--font-sans),Arial,sans-serif;letter-spacing:0;color:#466264;margin:12px 0 0}
 .attention{padding:4px 0 8px}

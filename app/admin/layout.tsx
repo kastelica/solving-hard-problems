@@ -27,6 +27,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       <aside className="adminNav" aria-label="Admin">
         <p className="eyebrow">Admin</p>
         <Link href="/admin">Overview</Link>
+        <Link href="/admin/subscribers">Subscribers</Link>
         <Link href="/admin/problems">Problems</Link>
         <Link href="/admin/sourcing">AI Sourcing</Link>
         <p className="adminGroup">Promote</p>

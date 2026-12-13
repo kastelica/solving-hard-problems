@@ -1,15 +1,18 @@
 "use client";
 
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useCommunity } from "@/lib/store";
 import { MESSAGE_TYPES, PROMPTS, clip, roomPosts } from "@/lib/model";
-import { geoBadge, matchesGeo, type GeoLevel } from "@/lib/geo";
+import { geoBadge, type GeoLevel } from "@/lib/geo";
+import { findPlace, matchesScope, placeCatalog, placeChoiceFromGeo, type PlaceChoice } from "@/lib/places";
 import { Star } from "lucide-react";
 import { PageFrame } from "./filters-panel";
-import { GeoLevelPills, GeoPlaceSelect } from "./geo-filters";
+import { GeoLevelPills } from "./geo-filters";
+import { PlaceSelect } from "./place-select";
+import { GeoLabel } from "./geo-label";
 import { MiniMap } from "./mini-map";
-import type { MessageType } from "@/lib/types";
+import type { ChatMeta, MessageType, Pin } from "@/lib/types";
 
 export function ChatView() {
   const params = useSearchParams();
@@ -23,17 +26,26 @@ export function ChatView() {
   const [text, setText] = useState("");
   const [type, setType] = useState<MessageType>("Message");
   const [place, setPlace] = useState("");
+  const taggedRoom = useRef<number | null>(null);
+  const catalog = useMemo(() => placeCatalog(data.issues), [data.issues]);
+  const placeChoice = useMemo(() => findPlace(catalog, geoPlace, level), [catalog, geoPlace, level]);
   const issue = data.issues.find((item) => item.id === room) ?? data.issues[0];
   const pin = issue ? data.locations[`p${issue.id}`] : undefined;
   const messages = issue ? roomPosts(data, issue.id) : [];
   const rooms = useMemo(() => {
     const q = query.trim().toLowerCase();
     return data.issues.filter((item) => {
-      if (!matchesGeo(item, level, geoPlace, near)) return false;
+      if (near && item.geoLevel !== "city") return false;
+      if (!matchesScope(item, level, placeChoice)) return false;
       if (!q) return true;
       return [item.title, item.question, item.city, item.state, item.country, data.locations[`p${item.id}`]?.label ?? ""].join(" ").toLowerCase().includes(q);
     });
-  }, [data, level, geoPlace, near, query]);
+  }, [data, level, placeChoice, near, query]);
+  useEffect(() => {
+    if (!issue || taggedRoom.current === issue.id) return;
+    taggedRoom.current = issue.id;
+    setPlace(placeChoiceFromGeo(issue)?.key ?? "");
+  }, [issue]);
   useEffect(() => {
     if (rooms.some((item) => item.id === room)) return;
     if (rooms[0]) setRoom(rooms[0].id);
@@ -42,13 +54,13 @@ export function ChatView() {
   function send(event: FormEvent) {
     event.preventDefault();
     if (!issue || !text.trim()) return;
-    const chosen = place ? data.locations[place] : undefined;
+    const chosen = catalog.find((item) => item.key === place) ?? null;
     addPost({
       issueId: issue.id,
       body: text.trim(),
       type,
       kind: type === "Question" ? 0 : type === "Evidence" ? 1 : type === "Concern" ? 2 : type === "Action" ? 4 : 0,
-      placeId: chosen?.id ?? null,
+      placeId: chosen?.key ?? null,
       placeLabel: chosen?.label ?? null,
     });
     setText("");
@@ -56,7 +68,7 @@ export function ChatView() {
   }
 
   if (!issue) return null;
-  const where = [geoBadge(issue), pin?.label || issue.placeLabel].filter(Boolean).join(" · ");
+  const where = placeChoiceFromGeo(issue)?.label || geoBadge(issue);
 
   return (
     <section className="wrap commons" data-view={tab}>
@@ -80,7 +92,14 @@ export function ChatView() {
                   setGeoPlace("");
                 }}
               />
-              <GeoPlaceSelect issues={data.issues} level={near ? "city" : level} place={geoPlace} onPlace={setGeoPlace} />
+              <PlaceSelect
+                issues={data.issues}
+                value={placeChoice?.key ?? ""}
+                onChange={(key, choice) => {
+                  setGeoPlace(key);
+                  if (choice) setLevel(choice.level);
+                }}
+              />
             </div>
             <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search rooms and messages" aria-label="Search rooms and messages" />
           </>
@@ -97,7 +116,6 @@ export function ChatView() {
           <aside className="directory">
             <div id="channels">
               {rooms.map((item) => {
-                const spot = data.locations[`p${item.id}`];
                 return (
                   <button
                     key={item.id}
@@ -110,7 +128,7 @@ export function ChatView() {
                     }}
                   >
                     <strong>{item.title}</strong>
-                    <small className="roomWhere">{[geoBadge(item), spot?.label].filter(Boolean).join(" · ")}</small>
+                    <small className="roomWhere">{placeChoiceFromGeo(item)?.label || geoBadge(item)}</small>
                     <small>{clip(item.question, 72)}</small>
                   </button>
                 );
@@ -125,10 +143,9 @@ export function ChatView() {
                 </button>
                 <p>{issue.question}</p>
                 <div className="roomPlace">
-                  <span className="scopeBadge">{geoBadge(issue)}</span>
-                  {pin || issue.placeLabel ? <span className="placeTag">{pin?.label || issue.placeLabel}</span> : <span>No single pin</span>}
-                  <a className="textLink" href={pin ? `/map?at=${pin.id}` : `/map?geo=${issue.geoLevel}`}>
-                    View on map
+                  <GeoLabel issue={issue} />
+                  <a className="textLink" href={pin ? `/map?at=${pin.id}&focus=${issue.id}` : `/map?geo=${issue.geoLevel}`}>
+                    View on SHP Map
                   </a>
                 </div>
               </div>
@@ -147,7 +164,7 @@ export function ChatView() {
                         <strong>{post.author || user.name}</strong>
                         {meta && meta.type !== "Message" ? <em>{meta.type}{meta.resolved ? " · Resolved" : ""}</em> : null}
                       </div>
-                      {meta?.placeLabel ? <div className="msgPlace">{meta.placeLabel}</div> : null}
+                      {messagePlace(meta, catalog, data.locations) ? <div className="msgPlace">{messagePlace(meta, catalog, data.locations)}</div> : null}
                       <p>{post.body}</p>
                       <div className="verbs">
                         <button type="button" onClick={() => togglePin(post.id)}>{user.pins.includes(post.id) ? "Unpin" : "Pin"}</button>
@@ -170,14 +187,7 @@ export function ChatView() {
                     <option key={item}>{item}</option>
                   ))}
                 </select>
-                <select aria-label="Tag a place" value={place} onChange={(event) => setPlace(event.target.value)}>
-                  <option value="">No location tag</option>
-                  {Object.values(data.locations).map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.label}
-                    </option>
-                  ))}
-                </select>
+                <PlaceSelect issues={data.issues} value={place} onChange={(key) => setPlace(key)} emptyLabel="No location tag" label="Tag a place" />
                 <button className="primary" type="submit">Send</button>
               </div>
             </form>
@@ -186,8 +196,8 @@ export function ChatView() {
             <h2>Room notes</h2>
             <h4>Location & map</h4>
             <p>{where || issue.scope}</p>
-            {pin ? <MiniMap lat={pin.lat} lng={pin.lng} label={pin.label} /> : <p className="scopeNote">This room has no single point. Linked meetings and chapters still appear on the community map.</p>}
-            <a className="textLink" href={pin ? `/map?at=${pin.id}` : "/map"}>Open in Local Map</a>
+            {pin ? <MiniMap lat={pin.lat} lng={pin.lng} label={placeChoiceFromGeo(issue)?.label || pin.label} /> : <p className="scopeNote">This room has no single point. Linked meetings and chapters still appear on SHP Map.</p>}
+            <a className="textLink" href={pin ? `/map?at=${pin.id}&focus=${issue.id}` : "/map"}>Open in SHP Map</a>
             <a className="textLink" href={`/map?drop=1&issue=${issue.id}`}>Drop a pin for this room</a>
             <h4>Pinned for discussion</h4>
             {user.pins.length ? data.posts.filter((post) => user.pins.includes(post.id) && post.issueId === issue.id).map((post) => <p key={post.id}>{clip(post.body, 90)}</p>) : <p>Pin a message to put it on the next agenda.</p>}
@@ -197,4 +207,11 @@ export function ChatView() {
       </PageFrame>
     </section>
   );
+}
+
+function messagePlace(meta: ChatMeta | undefined, catalog: PlaceChoice[], locations: Record<string, Pin>) {
+  if (!meta) return null;
+  if (meta.placeLabel) return meta.placeLabel;
+  if (!meta.placeId) return null;
+  return catalog.find((place) => place.key === meta.placeId)?.label ?? locations[meta.placeId]?.label ?? null;
 }

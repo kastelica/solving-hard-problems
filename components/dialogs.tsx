@@ -107,7 +107,7 @@ function IdeaDetails({ id }: { id: number }) {
             const issue = data.issues.find((item) => item.id === issueId);
             return pin ? (
               <a key={issueId} href={`/map?at=${pin.id}`}>
-                Map · {pin.label}
+                SHP Map · {pin.label}
               </a>
             ) : (
               <span key={issueId}>{issue ? geoBadge(issue) : "Problem"} · No pin yet</span>

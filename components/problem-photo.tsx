@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { MapPin, X } from "lucide-react";
-import { geoBadge } from "@/lib/geo";
 import { isHttpsPhoto } from "@/lib/photos";
 import type { Issue } from "@/lib/types";
 
@@ -83,7 +82,7 @@ export function ProblemThumb({ issue, variant }: { issue: Issue; variant: "card"
       ) : (
         <span className="photoPlaceholder">
           <MapPin aria-hidden />
-          <small>{geoBadge(issue)}</small>
+          <small>{issue.category}</small>
         </span>
       )}
     </span>

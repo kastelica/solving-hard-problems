@@ -249,3 +249,56 @@ export function readGeoQuery(geo: string | null, place: string | null, legacy: s
   if (legacy === "Global" || legacy === "Topic only") return { level: "global" as const, place: "", saved: false };
   return { level: "all" as const, place: place ?? "", saved: false };
 }
+
+const STATE_ABBR: Record<string, string> = Object.fromEntries(Object.entries(US_STATES).map(([abbr, name]) => [name.toLowerCase(), abbr]));
+
+export function stateAbbr(name: string | null | undefined) {
+  const trimmed = name?.trim() ?? "";
+  if (!trimmed) return null;
+  if (/^[A-Za-z]{2}$/.test(trimmed) && US_STATES[trimmed.toUpperCase()]) return trimmed.toUpperCase();
+  return STATE_ABBR[trimmed.toLowerCase()] ?? null;
+}
+
+export function formatCityPlace(city: string, state: string | null | undefined) {
+  const abbr = stateAbbr(state);
+  return abbr ? `${city}, ${abbr}` : city;
+}
+
+function foldPlace(value: string) {
+  return value.toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9]+/g, " ").trim();
+}
+
+const GENERIC_PLACES = new Set([
+  "nationwide",
+  "statewide",
+  "citywide",
+  "countrywide",
+  "global",
+  "national",
+  "local",
+  "usa",
+  "u s",
+  "u s a",
+  "us",
+  "united states",
+  "united states of america",
+]);
+
+/** A secondary place line, or null when it only repeats the badge. */
+export function geoCaption(input: GeoInput): string | null {
+  const geo = normalizeGeo(input);
+  const names = [geo.city, geo.state, geo.country].filter((value): value is string => Boolean(value)).map(foldPlace);
+  const repeats = (value: string) => {
+    const text = foldPlace(value);
+    if (!text || GENERIC_PLACES.has(text) || names.includes(text)) return true;
+    let rest = ` ${text} `;
+    for (const name of names) rest = rest.split(` ${name} `).join(" ");
+    rest = rest.replace(/\b(ca|us|usa|city|state|country)\b/g, " ").replace(/[^a-z0-9]+/g, " ").trim();
+    return rest.length === 0;
+  };
+  const region = input.regionDetail?.trim() ?? "";
+  const place = input.placeLabel?.trim() ?? "";
+  if (region && !repeats(region)) return region;
+  if (place && !repeats(place)) return place;
+  return null;
+}

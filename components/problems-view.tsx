@@ -5,27 +5,28 @@ import { useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { useCommunity } from "@/lib/store";
 import { TRACKING, compareIssues, ideasFor, upcomingEvents } from "@/lib/model";
-import { geoBadge, matchesGeo, readGeoQuery, type GeoLevel } from "@/lib/geo";
+import { geoBadge, readGeoQuery, type GeoLevel } from "@/lib/geo";
+import { findPlace, matchesScope, placeCatalog, type PlaceChoice } from "@/lib/places";
 import type { Issue, LayoutMode } from "@/lib/types";
 import { Plus } from "lucide-react";
 import { ProblemThumb } from "./problem-photo";
-import { GeoLevelPills, GeoPlaceSelect } from "./geo-filters";
-import { PageFrame } from "./filters-panel";
+import { CompactToolbar } from "./compact-toolbar";
 
 export function ProblemsView() {
   const params = useSearchParams();
   const { data, user, open, setLayout, setGroup, toggleSaved, moveProblem } = useCommunity();
   const initial = readGeoQuery(params.get("geo"), params.get("place"), params.get("scope"));
   const [level, setLevel] = useState<"all" | GeoLevel>(initial.level);
-  const [place, setPlace] = useState(initial.place);
+  const [placeKey, setPlaceKey] = useState(initial.place);
   const [savedOnly, setSavedOnly] = useState(initial.saved);
   const [query, setQuery] = useState(params.get("q") ?? "");
   const [category, setCategory] = useState("");
   const [sort, setSort] = useState("");
   const layout = user.layouts.problems;
+  const place = useMemo(() => findPlace(placeCatalog(data.issues), placeKey, level), [data.issues, placeKey, level]);
   const categories = [...new Set(data.issues.map((issue) => issue.category))].sort();
   const rows = useMemo(() => {
-    let list = data.issues.filter((issue) => matchesGeo(issue, level, place));
+    let list = data.issues.filter((issue) => matchesScope(issue, level, place));
     if (savedOnly) list = list.filter((issue) => user.saved.includes(issue.id));
     if (category) list = list.filter((issue) => issue.category === category);
     const q = query.trim().toLowerCase();
@@ -38,107 +39,75 @@ export function ProblemsView() {
     return list;
   }, [data, level, place, query, category, sort, user.saved, savedOnly]);
 
-  const activeCount = Number(level !== "all") + Number(Boolean(place)) + Number(savedOnly) + Number(Boolean(query.trim())) + Number(Boolean(category)) + Number(Boolean(sort));
+  function chooseLevel(next: "all" | GeoLevel) {
+    setLevel(next);
+    if (!place || next === "all" || place.level !== next) setPlaceKey("");
+  }
+
+  function choosePlace(key: string, choice: PlaceChoice | null) {
+    setPlaceKey(key);
+    if (choice) setLevel(choice.level);
+  }
+
   return (
     <section className="wrap catalogue">
-      <PageFrame
-        title="Problems"
-        activeCount={activeCount}
-        action={
+      <div className="pageHead">
+        <div className="pageHeadBar">
+          <h1>Problems</h1>
           <div className="row">
-            <Link className="outline" href="/connections">
-              Problem map
+            <Link className="outline" href="/map?view=connections">
+              Connections
             </Link>
             <button className="primary" type="button" onClick={() => open({ type: "problem" })}>
               <Plus aria-hidden /> Add
             </button>
           </div>
-        }
-        controls={
-          <>
-            <div className="catalogueTools">
-        <div className="geoFilterRow">
-          <GeoLevelPills
-            level={level}
-            onLevel={(value) => {
-              setLevel(value);
-              setPlace("");
-            }}
-          />
-          <button type="button" className="geoSaved" aria-pressed={savedOnly} onClick={() => setSavedOnly((value) => !value)}>
-            Saved
-          </button>
-        </div>
-        <div className="refine">
-          <input value={query} placeholder="Find a problem" aria-label="Find a problem" onChange={(event) => setQuery(event.target.value)} />
-          <GeoPlaceSelect issues={data.issues} level={level} place={place} onPlace={setPlace} />
-          <select aria-label="Category" value={category} onChange={(event) => setCategory(event.target.value)}>
-            <option value="">All categories</option>
-            {categories.map((item) => (
-              <option key={item}>{item}</option>
-            ))}
-          </select>
-          <select aria-label="Sort problems" value={sort} onChange={(event) => setSort(event.target.value)}>
-            <option value="">Featured first</option>
-            <option value="place">Place</option>
-            <option value="urgency">Urgency</option>
-            <option value="severity">Severity</option>
-            <option value="impact">Impact</option>
-          </select>
         </div>
       </div>
-            <ViewBar count={rows.length} noun="problem" layout={layout} onLayout={(value) => setLayout("problems", value)} group={user.layouts.problemsGroup} onGroup={(value) => setGroup("problems", value)} />
+      <CompactToolbar
+        issues={data.issues}
+        level={level}
+        onLevel={chooseLevel}
+        placeKey={place?.key ?? ""}
+        onPlace={choosePlace}
+        types={[{ value: "", label: "All categories" }, ...categories.map((item) => ({ value: item, label: item }))]}
+        typeValue={category}
+        onType={setCategory}
+        typeLabel="Category"
+        query={query}
+        onQuery={setQuery}
+        searchLabel="Find a problem"
+        countLabel={`${rows.length} ${rows.length === 1 ? "problem" : "problems"}`}
+        views={[
+          { id: "Cards", label: "Cards" },
+          { id: "List", label: "List" },
+          { id: "Board", label: "Board" },
+        ]}
+        view={layout}
+        onView={(value) => setLayout("problems", value as LayoutMode)}
+        extra={
+          <>
+            <button type="button" className={savedOnly ? "segmentOn" : ""} aria-pressed={savedOnly} onClick={() => setSavedOnly((value) => !value)}>
+              Saved
+            </button>
+            <select aria-label="Sort problems" value={sort} onChange={(event) => setSort(event.target.value)}>
+              <option value="">Featured first</option>
+              <option value="place">Place</option>
+              <option value="urgency">Urgency</option>
+              <option value="severity">Severity</option>
+              <option value="impact">Impact</option>
+            </select>
+            {layout === "Board" ? (
+              <select aria-label="Group by" value={user.layouts.problemsGroup} onChange={(event) => setGroup("problems", event.target.value as "stage" | "topic")}>
+                <option value="stage">Group by stage</option>
+                <option value="topic">Group by topic</option>
+              </select>
+            ) : null}
           </>
         }
-      >
-        <Catalogue layout={layout} group={user.layouts.problemsGroup} rows={rows} render={(issue) => <ProblemRow key={issue.id} issue={issue} layout={layout} onSave={() => toggleSaved(issue.id)} saved={user.saved.includes(issue.id)} column={user.tracking[issue.id] ?? 0} onMove={(column) => moveProblem(issue.id, column)} />} />
-      </PageFrame>
+      />
+      <Catalogue layout={layout} group={user.layouts.problemsGroup} rows={rows} render={(issue) => <ProblemRow key={issue.id} issue={issue} layout={layout} onSave={() => toggleSaved(issue.id)} saved={user.saved.includes(issue.id)} column={user.tracking[issue.id] ?? 0} onMove={(column) => moveProblem(issue.id, column)} />} />
     </section>
-  );
-}
-
-export function ViewBar({
-  count,
-  noun,
-  layout,
-  onLayout,
-  group,
-  onGroup,
-}: {
-  count: number;
-  noun: string;
-  layout: LayoutMode;
-  onLayout: (layout: LayoutMode) => void;
-  group: "stage" | "topic";
-  onGroup: (group: "stage" | "topic") => void;
-}) {
-  return (
-    <>
-      <div className="viewBar">
-        <strong>
-          {count} {noun}
-          {count === 1 ? "" : "s"}
-        </strong>
-        <div role="group" aria-label="View layout">
-          {(["Cards", "List", "Board"] as LayoutMode[]).map((item) => (
-            <button key={item} type="button" aria-pressed={layout === item} onClick={() => onLayout(item)}>
-              {item}
-            </button>
-          ))}
-        </div>
-      </div>
-      {layout === "Board" ? (
-        <div className="boardOptions">
-          <label>
-            Group by{" "}
-            <select aria-label="Group by" value={group} onChange={(event) => onGroup(event.target.value as "stage" | "topic")}>
-              <option value="stage">Stage</option>
-              <option value="topic">Topic</option>
-            </select>
-          </label>
-        </div>
-      ) : null}
-    </>
   );
 }
 
@@ -178,7 +147,6 @@ function ProblemRow({ issue, layout, saved, onSave, column, onMove }: { issue: I
         </Link>
         <small>
           {geoBadge(issue)}
-          {place ? ` · ${place.label}` : ""}
         </small>
       </div>
     );
@@ -241,7 +209,7 @@ function ProblemRow({ issue, layout, saved, onSave, column, onMove }: { issue: I
         <div className="actions">
           <Link href={`/chat?room=${issue.id}`}>Chat · {data.posts.filter((post) => post.issueId === issue.id && post.kind !== 3).length}</Link>
           <Link href={`/problems/${issue.id}?tab=3`}>{ideas.length ? `${ideas.length} ${ideas.length === 1 ? "idea" : "ideas"}` : "Share idea"}</Link>
-          {place ? <Link href={`/map?at=${place.id}`}>{place.label} ↗</Link> : null}
+          {place ? <Link href={`/map?at=${place.id}&focus=${issue.id}`}>View on SHP Map</Link> : null}
         </div>
       </div>
       <div className="nextStep">{next ? `Meeting · ${next.title}` : `Urgency ${issue.urgency}/5`}</div>
