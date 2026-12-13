@@ -38,7 +38,7 @@ img, svg, canvas, video { max-width: 100%; }
   .mobileDrawerAccount { order: 2; margin-top: 12px; padding-top: 4px; border-top: 1px solid var(--ink); width: 100%; }
   body.navOpen { overflow: hidden; }
 
-  .wrap { width: min(100% - 24px, 1260px); }
+  .wrap { width: min(100% - 40px, 1260px); }
   .pageHeadBar h1 { font-size: 30px; }
   .pageHeadBar .primary, .filtersToggle, .viewBar button, .roomScopes button, .scopes button, .modes button, .chatTabs button, .outline, .primary { min-height: 44px; }
   .filtersToggle { display: flex; width: 100%; justify-content: space-between; align-items: center; border: 1px solid var(--ink); background: #fffef8; margin: 10px 0; padding: 0 12px; }
@@ -47,7 +47,7 @@ img, svg, canvas, video { max-width: 100%; }
   .filterCount { background: var(--accent); color: #fff; border-radius: 99px; min-width: 22px; height: 22px; display: grid; place-items: center; font-size: 12px; }
   .filterHint { color: #526064; font-size: 12px; }
 
-  .front { display: flex; flex-direction: column; overflow: hidden; }
+  .front { display: flex; flex-direction: column; overflow: visible; }
   .coast { position: relative; width: 100%; height: auto; aspect-ratio: 3/1; right: auto; margin: 0; }
   .heroWelcome, .pulse, .spotlight { max-width: none; }
   .pulse { grid-template-columns: 1fr 1fr; }
@@ -55,6 +55,7 @@ img, svg, canvas, video { max-width: 100%; }
   .heroSearch .primary { width: 100%; }
   .welcome h1 { max-width: none; font-size: 34px; }
   .wrap.grid, .grid, .giving, .scheduleGrid, .briefTop, .briefBody, .mapgrid, .geoLayout, .two, .measureGrid, .meters { display: block !important; width: 100%; }
+  main .wrap:not(.mapPage) { width: min(100% - 40px, 1260px) !important; margin-inline: auto; }
   .grid > *, .feature, .feature .lead, .feature .story, .feature .connections, .dispatch { min-width: 0; max-width: 100%; }
   .feature .lead { display: grid !important; grid-template-columns: 88px minmax(0, 1fr) !important; }
   .feature .story h3, .feature .story p, .dispatch strong, .dispatch span { margin-right: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
@@ -90,7 +91,26 @@ img, svg, canvas, video { max-width: 100%; }
   .exploreTabs { display: flex; width: 100%; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; background: #fffef8; gap: 0; }
   .exploreTabs button { flex: 1; min-height: 44px; padding: 0 6px; border-radius: 0; font-size: 13px; color: var(--ink); box-shadow: none; }
   .exploreTabs button[aria-selected="true"] { background: var(--ink); color: #fffef8; box-shadow: none; }
-  .exploreGeo { display: flex; flex-wrap: wrap; gap: 6px; }
+  .homeGeo,
+  .exploreGeo {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 8px;
+    width: auto;
+    max-width: none;
+    margin-inline: -20px;
+    padding-inline: 20px;
+    scroll-padding-inline: 20px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+  }
+  .homeGeo::-webkit-scrollbar,
+  .exploreGeo::-webkit-scrollbar { display: none; }
+  .homeGeo > a,
+  .exploreGeoItem { flex: none; scroll-snap-align: start; }
   .exploreGeoItem > span { display: none; }
   .exploreGeo button { min-height: 40px; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; background: #fffef8; color: var(--ink); box-shadow: none; font-size: 13px; }
   .exploreGeo button[aria-pressed="true"] { background: var(--ink); color: #fffef8; box-shadow: none; }
@@ -111,7 +131,7 @@ img, svg, canvas, video { max-width: 100%; }
   .chatChoices button { flex: 1; min-height: 44px; padding: 0 8px; box-shadow: none; color: var(--ink); }
   .chatChoices .chosenPeek { background: var(--ink); color: #fffef8; box-shadow: none; }
   .peek { padding: 12px 0; border-bottom: 1px solid var(--line); }
-  footer { padding: 28px 16px calc(28px + 72px + env(safe-area-inset-bottom)); }
+  footer { padding: 28px 20px calc(28px + 72px + env(safe-area-inset-bottom)); }
 
   .mapDeskBar { display: none; }
   .mapMobileBar { display: flex; align-items: center; gap: 8px; padding: 0 12px 8px; }
