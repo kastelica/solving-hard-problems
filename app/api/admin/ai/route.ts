@@ -16,7 +16,11 @@ export async function POST(request: Request) {
     const issues = await listIssues();
     if (body.kind === "problems") {
       const problems = await sourceProblems({
-        scope: String(body.scope || "San Diego"),
+        scope: body.scope == null ? undefined : String(body.scope),
+        geoLevel: body.geoLevel == null ? undefined : String(body.geoLevel),
+        city: body.city == null ? null : String(body.city),
+        state: body.state == null ? null : String(body.state),
+        country: body.country == null ? null : String(body.country),
         prompt: String(body.prompt || ""),
         count: Number(body.count || 3),
         knownSlugs: issues.map((issue) => issue.slug).filter((slug): slug is string => Boolean(slug)),

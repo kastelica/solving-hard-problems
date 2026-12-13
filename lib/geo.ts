@@ -153,16 +153,42 @@ export function inferGeo(input: GeoInput): GeoFields {
   return { geoLevel: "city", city: null, state: null, country: null };
 }
 
+/** Keep only the place fields that belong to a geography level. */
+export function applyGeoLevel(
+  level: GeoLevel,
+  city: string | null | undefined,
+  state: string | null | undefined,
+  country: string | null | undefined,
+): GeoFields {
+  if (level === "global") return { geoLevel: "global", city: null, state: null, country: null };
+  if (level === "country") return { geoLevel: "country", city: null, state: null, country: blank(country) };
+  if (level === "state") return { geoLevel: "state", city: null, state: blank(state), country: blank(country) };
+  return { geoLevel: "city", city: blank(city), state: blank(state), country: blank(country) };
+}
+
 export function normalizeGeo(input: GeoInput): GeoFields {
-  if (isGeoLevel(input.geoLevel)) {
-    return {
-      geoLevel: input.geoLevel,
-      city: blank(input.city),
-      state: blank(input.state),
-      country: blank(input.country),
-    };
-  }
-  return inferGeo(input);
+  const geo = isGeoLevel(input.geoLevel)
+    ? { geoLevel: input.geoLevel, city: blank(input.city), state: blank(input.state), country: blank(input.country) }
+    : inferGeo(input);
+  return applyGeoLevel(geo.geoLevel, geo.city, geo.state, geo.country);
+}
+
+/** Place label that matches the geography columns used by filters, home, and the map. */
+export function placeLabelFromGeo(geo: GeoFields): string {
+  if (geo.geoLevel === "global") return "Global";
+  if (geo.geoLevel === "country") return geo.country || "Country";
+  if (geo.geoLevel === "state") return [geo.state, geo.country].filter(Boolean).join(", ") || "State";
+  return [geo.city, geo.state, geo.country].filter(Boolean).join(", ") || "City";
+}
+
+/** City drafts may name a neighborhood. Other levels stay on the geography label. */
+export function alignedPlaceLabel(geo: GeoFields, hint?: string | null): string {
+  const composed = placeLabelFromGeo(geo);
+  if (geo.geoLevel !== "city") return composed;
+  const extra = hint?.trim() ?? "";
+  if (!extra || extra.toLowerCase() === composed.toLowerCase()) return composed;
+  if (!geo.city || extra.toLowerCase().includes(geo.city.toLowerCase())) return extra;
+  return `${extra}, ${composed}`;
 }
 
 export function geoBadge(input: GeoInput): string {

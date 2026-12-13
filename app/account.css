@@ -36,9 +36,14 @@
 .statGrid dd{margin:4px 0 0;font:620 28px/1 var(--font-serif),Georgia,serif;color:var(--ink)}
 .statusList{list-style:none;padding:0;display:grid;gap:6px}
 .studio{display:grid;gap:12px;margin-top:8px}
-.reviewList{display:grid;gap:12px}
-.reviewCard{background:#fffef8;border:1px solid var(--line);padding:14px 16px}
+.reviewList{display:grid;gap:14px}
+.reviewCard{background:#fffef8;border:1px solid var(--line);padding:16px 16px 14px;display:grid;gap:2px}
 .reviewCard h3{margin:0 0 6px;font-size:22px}
+.reviewHead{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0 0 8px}
+.reviewHead p{margin:0;font-size:12px;letter-spacing:.08em;text-transform:uppercase;font-weight:750;color:#466264}
+.reviewActions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:4px}
+.reviewActions .statusOk{margin:0}
+.cardError{margin:8px 0 0}
 .copyBlock{white-space:pre-wrap;font:15px/1.45 var(--font-sans),Arial,sans-serif;background:#fff;border:1px solid var(--line);padding:10px;margin:8px 0}
 .promoteBar{display:flex;justify-content:flex-end}
 .curationTools{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin:14px 0}

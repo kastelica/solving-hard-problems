@@ -12,21 +12,24 @@ export async function POST(request: Request) {
   if (body.kind === "problem") {
     const problem = body.problem ?? {};
     const result = await saveSourcedProblem({
-      scope: body.scope ? String(body.scope) : undefined,
-      geoLevel: body.geoLevel ? String(body.geoLevel) : problem.geoLevel ? String(problem.geoLevel) : undefined,
-      city: body.city == null ? null : String(body.city),
-      state: body.state == null ? null : String(body.state),
-      country: body.country == null ? null : String(body.country),
-      title: String(problem.title || "").trim(),
-      summary: String(problem.summary || ""),
-      question: String(problem.question || ""),
-      category: String(problem.category || "Community"),
-      stakes: String(problem.stakes || ""),
-      rootCauses: String(problem.rootCauses || ""),
-      placeLabel: String(problem.placeLabel || ""),
-      latitude: numberOrNull(problem.latitude),
-      longitude: numberOrNull(problem.longitude),
-      relatedSlugs: Array.isArray(problem.relatedSlugs) ? problem.relatedSlugs.map(String) : [],
+      scope: problem.scope ?? body.scope,
+      geoLevel: problem.geoLevel ?? body.geoLevel,
+      city: problem.city ?? body.city,
+      state: problem.state ?? body.state,
+      country: problem.country ?? body.country,
+      title: problem.title,
+      summary: problem.summary,
+      question: problem.question,
+      category: problem.category,
+      stakes: problem.stakes,
+      rootCauses: problem.rootCauses,
+      placeLabel: problem.placeLabel,
+      latitude: problem.latitude,
+      longitude: problem.longitude,
+      urgency: problem.urgency,
+      severity: problem.severity,
+      impact: problem.impact,
+      relatedSlugs: problem.relatedSlugs,
     });
     return NextResponse.json(result, { status: result.saved ? 200 : 400 });
   }
@@ -46,7 +49,7 @@ export async function POST(request: Request) {
       issueId: Number(body.issueId),
       title: String(meeting.title || ""),
       agenda: String(meeting.agenda || ""),
-      format: Number(meeting.format),
+      format: meeting.format,
       startsAt: String(meeting.startsAt || ""),
       venue: String(meeting.venue || ""),
       city: String(meeting.city || ""),
@@ -71,8 +74,8 @@ export async function POST(request: Request) {
     const location = body.location ?? {};
     const result = await saveSourcedLocation({
       label: String(location.label || "").trim(),
-      latitude: Number(location.latitude),
-      longitude: Number(location.longitude),
+      latitude: location.latitude,
+      longitude: location.longitude,
       issueId: body.issueId ? Number(body.issueId) : null,
     });
     return NextResponse.json(result, { status: result.saved ? 200 : 400 });
