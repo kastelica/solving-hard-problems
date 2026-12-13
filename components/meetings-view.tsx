@@ -4,45 +4,79 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { useCommunity } from "@/lib/store";
 import { FORMATS, eventWhen, formatWhen } from "@/lib/model";
+import type { GeoLevel } from "@/lib/geo";
+import { findPlace, matchesScope, placeCatalog, type PlaceChoice } from "@/lib/places";
 import { Check, Plus } from "lucide-react";
-import { PageFrame } from "./filters-panel";
+import { CompactToolbar } from "./compact-toolbar";
 
 export function MeetingsView() {
   const params = useSearchParams();
   const { data, user, open, toggleRsvp } = useCommunity();
   const [cursor, setCursor] = useState(() => new Date());
-  const [mode, setMode] = useState(0);
+  const [mode, setMode] = useState("");
+  const [level, setLevel] = useState<"all" | GeoLevel>("all");
+  const [placeKey, setPlaceKey] = useState("");
+  const [query, setQuery] = useState("");
   useEffect(() => {
     const eventId = params.get("event");
     if (eventId) open({ type: "meetingDetail", id: Number(eventId) });
   }, [params, open]);
+  const place = useMemo(() => findPlace(placeCatalog(data.issues), placeKey, level), [data.issues, placeKey, level]);
   const events = useMemo(() => data.events.filter((event) => eventWhen(event) > new Date(Date.now() - 86400000)), [data]);
-  const shown = events.filter((event) => (mode === 0 ? true : mode === 1 ? !event.online : event.online));
+  const shown = events.filter((event) => {
+    if (mode === "in" && event.online) return false;
+    if (mode === "online" && !event.online) return false;
+    const issue = data.issues.find((item) => item.id === event.issueId);
+    if (issue && !matchesScope(issue, level, place)) return false;
+    const q = query.trim().toLowerCase();
+    if (!q) return true;
+    return [event.title, issue?.title, FORMATS[event.format]].join(" ").toLowerCase().includes(q);
+  });
   const year = cursor.getFullYear();
   const month = cursor.getMonth();
   const first = new Date(year, month, 1).getDay();
   const days = new Date(year, month + 1, 0).getDate();
 
+  function chooseLevel(next: "all" | GeoLevel) {
+    setLevel(next);
+    if (!place || next === "all" || place.level !== next) setPlaceKey("");
+  }
+
+  function choosePlace(key: string, choice: PlaceChoice | null) {
+    setPlaceKey(key);
+    if (choice) setLevel(choice.level);
+  }
+
   return (
     <section className="wrap gatherings">
-      <PageFrame
-        title="Meetings"
-        activeCount={mode === 0 ? 0 : 1}
-        action={
+      <div className="pageHead">
+        <div className="pageHeadBar">
+          <h1>Meetings</h1>
           <button type="button" className="primary" onClick={() => open({ type: "pick", intent: "meeting" })}>
             <Plus aria-hidden /> Add
           </button>
-        }
-        controls={
-          <div className="modes">
-        {["All", "In person", "Online"].map((label, index) => (
-          <button key={label} type="button" className={mode === index ? "on" : ""} onClick={() => setMode(index)}>
-            {label} <small>{events.filter((event) => index === 0 || (index === 2 ? event.online : !event.online)).length}</small>
-          </button>
-        ))}
-          </div>
-        }
-      >
+        </div>
+      </div>
+      <CompactToolbar
+        issues={data.issues}
+        level={level}
+        onLevel={chooseLevel}
+        placeKey={place?.key ?? ""}
+        onPlace={choosePlace}
+        types={[
+          { value: "", label: "All" },
+          { value: "in", label: "In person" },
+          { value: "online", label: "Online" },
+        ]}
+        typeValue={mode}
+        onType={setMode}
+        typeMode="segment"
+        typeLabel="Meetings"
+        query={query}
+        onQuery={setQuery}
+        searchLabel="Search meetings"
+        countLabel={`${shown.length} ${shown.length === 1 ? "meeting" : "meetings"}`}
+      />
       <div className="scheduleGrid">
         <div>
           {shown.map((event) => {
@@ -82,8 +116,8 @@ export function MeetingsView() {
             <button type="button" aria-label="Next month" onClick={() => setCursor(new Date(year, month + 1, 1))}>›</button>
           </div>
           <div className="month">
-            {"SMTWTFS".split("").map((day) => (
-              <b key={day}>{day}</b>
+            {"SMTWTFS".split("").map((day, index) => (
+              <b key={`${day}-${index}`}>{day}</b>
             ))}
             {Array.from({ length: first }, (_, index) => (
               <span key={`e${index}`} />
@@ -103,14 +137,13 @@ export function MeetingsView() {
             })}
           </div>
           <p>● In person <span>● Online</span></p>
-          <a href="/map?layer=0">Find meetings on the map</a>
+          <a href="/map?kind=0">Find meetings on SHP Map</a>
           <details className="guide">
             <summary>Which format fits?</summary>
             <p>Town halls gather perspectives. Working groups finish a task. Expert panels invite outside knowledge. AI roundtables use a shared brief.</p>
           </details>
         </aside>
       </div>
-      </PageFrame>
     </section>
   );
 }

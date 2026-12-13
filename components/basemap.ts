@@ -4,13 +4,13 @@ export const BASEMAPS: BasemapName[] = ["Map", "Satellite", "Terrain"];
 
 const esri = "Tiles © Esri";
 
-export function markerHtml(kind: number) {
+export function markerHtml(kind: number, on = false) {
   const paths = [
     `<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>`,
     `<path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/>`,
     `<path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12c.6.6 1 1.5 1 2h6c0-.5.4-1.4 1-2a7 7 0 0 0-4-12z"/>`,
   ];
-  return `<span class="markerPin kind${kind}"><svg viewBox="0 0 24 24" aria-hidden="true">${paths[kind] ?? paths[1]}</svg></span>`;
+  return `<span class="markerPin kind${kind}${on ? " on" : ""}"><svg viewBox="0 0 24 24" aria-hidden="true">${paths[kind] ?? paths[1]}</svg></span>`;
 }
 
 export function addBasemap(leaflet: typeof import("leaflet"), map: import("leaflet").Map, name: BasemapName) {
