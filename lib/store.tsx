@@ -7,6 +7,11 @@ import type { Community, DialogState, EventRec, LayoutMode, MessageType, Pin, Pl
 
 const STORAGE = "shp-community-v1";
 
+function noteAuthor(explicit: string | null | undefined, fallback: string) {
+  const name = explicit?.trim() || fallback.trim();
+  return name || "Neighbor";
+}
+
 const defaultUser = (): UserState => ({
   name: "Neighbor",
   saved: [],
@@ -18,6 +23,7 @@ const defaultUser = (): UserState => ({
   stars: [],
   tracking: {},
   seen: {},
+  seenEvents: -1,
   layouts: { problems: "List", ideas: "Cards", problemsGroup: "stage", ideasGroup: "stage" },
   pledge: null,
 });
@@ -42,6 +48,7 @@ type Store = {
   toggleResolved: (postId: number) => void;
   editPost: (postId: number, body: string) => void;
   seeRoom: (issueId: number) => void;
+  seeEvent: (eventId: number) => void;
   markRead: () => void;
   setPledge: (amount: number, monthly: boolean) => void;
   clearPledge: () => void;
@@ -72,6 +79,7 @@ type Store = {
     parentId?: number | null;
     placeId?: string | null;
     placeLabel?: string | null;
+    author?: string | null;
   }) => number;
   addIdea: (input: {
     problemId: number;
@@ -82,6 +90,7 @@ type Store = {
     parentId?: number | null;
     sources?: number[];
     sourcePostId?: number | null;
+    author?: string | null;
   }) => number;
   updateProgress: (postId: number, stage: number, note: string) => void;
   addEdge: (from: number, to: number, reason: string) => void;
@@ -252,9 +261,27 @@ export function Providers({ children }: { children: React.ReactNode }) {
       seeRoom: (issueId) =>
         patchUser((current) => {
           const latest = data.posts.filter((post) => post.issueId === issueId).reduce((max, post) => Math.max(max, post.id), -1);
+          if ((current.seen[issueId] ?? -1) === latest) return current;
           return { ...current, seen: { ...current.seen, [issueId]: latest } };
         }),
-      markRead: () => patchUser((current) => ({ ...current, read: true })),
+      seeEvent: (eventId) =>
+        patchUser((current) => {
+          const prev = current.seenEvents ?? -1;
+          if (eventId <= prev) return current;
+          return { ...current, seenEvents: eventId };
+        }),
+      markRead: () =>
+        patchUser((current) => {
+          const seen = { ...current.seen };
+          for (const post of data.posts) {
+            const prev = seen[post.issueId] ?? -1;
+            if (post.id > prev) seen[post.issueId] = post.id;
+          }
+          const seenEvents = data.events.reduce((max, event) => Math.max(max, event.id), -1);
+          const unchanged = current.read && (current.seenEvents ?? -1) === seenEvents && data.posts.every((post) => (current.seen[post.issueId] ?? -1) >= post.id);
+          if (unchanged) return current;
+          return { ...current, read: true, seen, seenEvents };
+        }),
       setPledge: (amount, monthly) => {
         patchUser((current) => ({ ...current, pledge: { amount, monthly } }));
         void send("/api/pledges", { clientKey: localStorage.getItem("shp-client"), amount, monthly });
@@ -354,7 +381,16 @@ export function Providers({ children }: { children: React.ReactNode }) {
       },
       addPost: (input) => {
         const id = nextId(data.posts);
-        const post: Post = { id, issueId: input.issueId, kind: input.kind ?? 0, author: null, body: input.body, example: false };
+        const post: Post = {
+          id,
+          issueId: input.issueId,
+          kind: input.kind ?? 0,
+          author: noteAuthor(input.author, user.name),
+          body: input.body,
+          example: false,
+          createdAt: new Date().toISOString(),
+        };
+        patchUser((current) => (current.read ? { ...current, read: false } : current));
         patchData((current) => ({
           ...current,
           posts: [...current.posts, post],
@@ -376,7 +412,16 @@ export function Providers({ children }: { children: React.ReactNode }) {
       },
       addIdea: (input) => {
         const id = nextId(data.posts);
-        const post: Post = { id, issueId: input.problemId, kind: 3, author: null, body: input.body, example: false };
+        const post: Post = {
+          id,
+          issueId: input.problemId,
+          kind: 3,
+          author: noteAuthor(input.author, user.name),
+          body: input.body,
+          example: false,
+          createdAt: new Date().toISOString(),
+        };
+        patchUser((current) => (current.read ? { ...current, read: false } : current));
         const plan: Plan = {
           postId: id,
           stage: 0,
@@ -437,7 +482,9 @@ export function Providers({ children }: { children: React.ReactNode }) {
           online: input.online,
           joinUrl: input.joinUrl || null,
           illustrative: false,
+          createdAt: new Date().toISOString(),
         };
+        patchUser((current) => (current.read ? { ...current, read: false } : current));
         patchData((current) => ({
           ...current,
           events: [...current.events, event],

@@ -76,6 +76,7 @@ export type Post = {
   imageLicense?: string | null;
   imageSourceUrl?: string | null;
   imageProvider?: string | null;
+  createdAt?: string | null;
 };
 
 export type Note = { stage: number; body: string; at: number };
@@ -115,6 +116,7 @@ export type EventRec = {
   imageLicense?: string | null;
   imageSourceUrl?: string | null;
   imageProvider?: string | null;
+  createdAt?: string | null;
 };
 
 export type Pin = {
@@ -156,6 +158,7 @@ export type UserState = {
   stars: number[];
   tracking: Record<number, number>;
   seen: Record<number, number>;
+  seenEvents: number;
   layouts: {
     problems: LayoutMode;
     ideas: LayoutMode;

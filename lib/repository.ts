@@ -141,6 +141,7 @@ function communityFromRows(rows: {
       imageLicense: text(row.image_license),
       imageSourceUrl: text(row.image_source_url),
       imageProvider: text(row.image_provider),
+      createdAt: row.created_at ? String(row.created_at) : null,
     })),
     plans,
     edges: rows.edges.map((row) => ({
@@ -168,6 +169,7 @@ function communityFromRows(rows: {
       imageLicense: text(row.image_license),
       imageSourceUrl: text(row.image_source_url),
       imageProvider: text(row.image_provider),
+      createdAt: row.created_at ? String(row.created_at) : null,
     })),
     locations,
     chatMeta,
