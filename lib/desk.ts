@@ -434,7 +434,7 @@ async function insertProblem(db: NonNullable<ReturnType<typeof shp>>, record: Pr
 export async function saveSourcedProblem(input: ProblemDraftInput) {
   const db = shp();
   if (!db) return { saved: false as const, error: "Supabase is not configured." };
-  return insertProblem(db, problemRecord(input));
+  return insertProblem(db, problemRecord(input, true));
 }
 
 const EDITOR_COLUMNS =

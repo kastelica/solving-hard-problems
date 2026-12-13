@@ -5,11 +5,11 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import type { LayerGroup, Map as LeafletMap, Marker as LeafletMarker } from "leaflet";
 import "leaflet/dist/leaflet.css";
-import { Plus, SlidersHorizontal } from "lucide-react";
+import { Globe, Plus, SlidersHorizontal } from "lucide-react";
 import { useCommunity } from "@/lib/store";
 import { readGeoQuery, type GeoLevel } from "@/lib/geo";
 import { findPlace, placeCatalog, problemHref, type PlaceChoice } from "@/lib/places";
-import { collectMapItems, issueInMapFilters, type MapItem, type MapKind } from "@/lib/map-items";
+import { collectMapItems, collectWorldwideItems, groupPins, issueInMapFilters, type MapEntry, type MapItem, type MapKind } from "@/lib/map-items";
 import type { Issue } from "@/lib/types";
 import { states } from "@/lib/gazetteer";
 import { BASEMAPS, type BasemapName, addBasemap, markerHtml } from "./basemap";
@@ -52,12 +52,12 @@ function narrowMap() {
 
 function mapInsets(sheetPx: number): Insets {
   const pin = 40;
-  if (!narrowMap()) return { left: 56, top: 72, right: 40, bottom: 48 };
+  if (!narrowMap()) return { left: 56, top: 96, right: 40, bottom: 48 };
   return {
     left: 52,
     top: 56,
-    right: pin,
-    bottom: Math.max(pin + 20, sheetPx + pin),
+    right: 64,
+    bottom: Math.max(88, sheetPx + pin),
   };
 }
 
@@ -141,11 +141,17 @@ export function MapView() {
   hoverRef.current = hoverKey;
   const didAt = useRef(false);
   const [mapReady, setMapReady] = useState(false);
+  const [worldwideOn, setWorldwideOn] = useState(false);
+  const [spiderKey, setSpiderKey] = useState<string | null>(null);
+  const openedFocus = useRef(false);
 
   const catalog = useMemo(() => placeCatalog(data.issues), [data.issues]);
   const place = useMemo(() => findPlace(catalog, placeKey, level), [catalog, placeKey, level]);
   const filters = useMemo(() => ({ level: place ? place.level : level, place, kind, query }), [level, place, kind, query]);
   const items = useMemo(() => collectMapItems(data, filters), [data, filters]);
+  const worldwideItems = useMemo(() => collectWorldwideItems(data, { kind, query }), [data, kind, query]);
+  const worldwideActive = level === "global" || worldwideOn;
+  const listItems: MapEntry[] = worldwideActive ? worldwideItems : items;
   const connected = useMemo(() => data.issues.filter((issue) => issueInMapFilters(issue, data, { ...filters, kind: kind === 1 ? -1 : kind })), [data, filters, kind]);
   const focusIssue = data.issues.find((issue) => issue.id === focusId) ?? null;
   const fromChat = params.get("from") === "chat";
@@ -153,13 +159,18 @@ export function MapView() {
   const placeCounts = useMemo(() => {
     const counts: Record<string, number> = {};
     for (const choice of catalog) {
-      counts[choice.key] = collectMapItems(data, { level: choice.level, place: choice, kind, query }).length;
+      counts[choice.key] =
+        choice.level === "global"
+          ? collectWorldwideItems(data, { kind, query }).length
+          : collectMapItems(data, { level: choice.level, place: choice, kind, query }).length;
     }
     return counts;
   }, [catalog, data, kind, query]);
 
   function chooseLevel(next: "all" | GeoLevel) {
     setLevel(next);
+    setWorldwideOn(false);
+    setSpiderKey(null);
     if (place && next !== "all" && place.level !== next) setPlaceKey("");
     if (next === "all") setPlaceKey("");
   }
@@ -180,9 +191,9 @@ export function MapView() {
     if (commit) {
       setHoverKey(null);
       setActiveKey(key);
-      const item = items.find((row) => row.key === key);
+      const item = items.find((row) => row.key === key) ?? worldwideItems.find((row) => row.key === key);
       if (item?.issueId != null) setFocusId(item.issueId);
-      setSheetOpen(false);
+      if (!key.startsWith("world-")) setSheetOpen(false);
       if (!narrowMap()) document.getElementById(`map-row-${key}`)?.scrollIntoView({ block: "nearest" });
     } else {
       setHoverKey(key);
@@ -193,6 +204,21 @@ export function MapView() {
     const found = findPlace(catalog, placeKey, level);
     if (found && found.key !== placeKey) setPlaceKey(found.key);
   }, [catalog, placeKey, level]);
+
+  useEffect(() => {
+    if (openedFocus.current || !data.issues.length) return;
+    const raw = params.get("focus");
+    if (!raw || !Number.isFinite(Number(raw))) return;
+    const issue = data.issues.find((row) => row.id === Number(raw));
+    if (!issue) return;
+    openedFocus.current = true;
+    if (issue.geoLevel !== "global") return;
+    setLevel("global");
+    setPlaceKey("");
+    setFocusId(issue.id);
+    setActiveKey(`world-p-${issue.id}`);
+    setSheetOpen(true);
+  }, [data.issues, params]);
 
   useEffect(() => {
     const at = params.get("at");
@@ -273,16 +299,35 @@ export function MapView() {
       if (cancelled || !mapRef.current || !layerRef.current) return;
       layerRef.current.clearLayers();
       const next = new Map<string, LeafletMarker>();
-      items.forEach((item) => {
-        const marker = leaflet.marker([item.lat, item.lng], {
-          icon: leaflet.divIcon({ className: "mapmark", html: markerHtml(item.kind), iconSize: [32, 32], iconAnchor: [16, 16] }),
-          title: item.name,
+      const opened = spiderKey;
+      for (const group of groupPins(items)) {
+        const spread = group.items.length > 1 && opened === group.key;
+        if (group.items.length > 1 && !spread) {
+          const marker = leaflet.marker([group.lat, group.lng], {
+            icon: leaflet.divIcon({
+              className: "mapmark",
+              html: `<span class="markerCluster">${group.items.length}</span>`,
+              iconSize: [36, 36],
+              iconAnchor: [18, 18],
+            }),
+            title: `${group.items.length} in ${group.items[0]?.place || "this place"}`,
+          });
+          marker.on("click", () => setSpiderKey(group.key));
+          marker.addTo(layerRef.current!);
+          continue;
+        }
+        group.items.forEach((item, index) => {
+          const at = spread ? spreadPin(leaflet, map, group.lat, group.lng, index, group.items.length) : item;
+          const marker = leaflet.marker([at.lat, at.lng], {
+            icon: leaflet.divIcon({ className: "mapmark", html: markerHtml(item.kind), iconSize: [32, 32], iconAnchor: [16, 16] }),
+            title: item.name,
+          });
+          marker.bindPopup(popupHtml(item), { className: "pinPopup", autoPan: false, keepInView: false });
+          marker.on("click", () => selectRef.current(item.key, true));
+          marker.addTo(layerRef.current!);
+          next.set(item.key, marker);
         });
-        marker.bindPopup(popupHtml(item), { className: "pinPopup", autoPan: false, keepInView: false });
-        marker.on("click", () => selectRef.current(item.key, true));
-        marker.addTo(layerRef.current!);
-        next.set(item.key, marker);
-      });
+      }
       markersRef.current = next;
       const shown = hoverRef.current || activeRef.current;
       applyHighlight(leaflet, next, items, shown, activeRef.current);
@@ -290,7 +335,7 @@ export function MapView() {
     return () => {
       cancelled = true;
     };
-  }, [items, level, placeKey, place, mapReady]);
+  }, [items, level, placeKey, place, mapReady, spiderKey]);
 
   useEffect(() => {
     if (!activeKey || view !== "geography" || narrowMap()) return;
@@ -319,7 +364,7 @@ export function MapView() {
     const observer = new ResizeObserver(read);
     observer.observe(node);
     return () => observer.disconnect();
-  }, [focusIssue, view, sheetOpen]);
+  }, [focusIssue, view, sheetOpen, worldwideActive, listItems.length]);
 
   useEffect(() => {
     if (!filtersOpen) return;
@@ -381,7 +426,8 @@ export function MapView() {
     if (params.get("drop") === "1" && frame.current) frame.current.dataset.drop = "1";
   }, [params]);
 
-  const countLabel = view === "geography" ? `${items.length} in view` : `${connected.length} ${connected.length === 1 ? "problem" : "problems"}`;
+  const inViewCount = worldwideActive ? worldwideItems.length : items.length + (level === "all" && !place ? worldwideItems.length : 0);
+  const countLabel = view === "geography" ? `${inViewCount} in view` : `${connected.length} ${connected.length === 1 ? "problem" : "problems"}`;
   const toolbar = (leading?: ReactNode) => (
     <CompactToolbar
       issues={data.issues}
@@ -464,8 +510,22 @@ export function MapView() {
               ))}
             </div>
             <div id="geo" ref={frame} aria-label="SHP Map" />
+            {worldwideItems.length ? (
+              <button
+                type="button"
+                className={worldwideActive ? "worldwideChip on" : "worldwideChip"}
+                aria-pressed={worldwideActive}
+                onClick={() => {
+                  if (level === "global") return;
+                  setWorldwideOn((value) => !value);
+                  setSheetOpen(true);
+                }}
+              >
+                <Globe aria-hidden /> Worldwide · {worldwideItems.length}
+              </button>
+            ) : null}
           </div>
-          <aside id="results">
+          <aside id="results" className="mapList">
             {focusIssue ? (
               <div className="mapDetail">
                 <GeoLabel issue={focusIssue} linked />
@@ -478,42 +538,32 @@ export function MapView() {
                 </Link>
               </div>
             ) : null}
-            {items.map((item) => (
-              <div
+            {worldwideActive ? <p className="worldwideNote">Global problems aren't tied to one place.</p> : null}
+            {listItems.map((item) => (
+              <MapRow
                 key={item.key}
-                id={`map-row-${item.key}`}
-                className={item.key === activeKey ? "place chosen" : "place"}
-                onMouseEnter={() => selectRef.current(item.key, false)}
-                onMouseLeave={() => setHoverKey((current) => (current === item.key ? null : current))}
-                onClick={() => selectRef.current(item.key, true)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" || event.key === " ") {
-                    event.preventDefault();
-                    selectRef.current(item.key, true);
-                  }
-                }}
-                role="button"
-                tabIndex={0}
-              >
-                <span className={`kindTag kind${item.kind}`}>{["Meeting", "Problem", "Idea"][item.kind]}</span>
-                <span>
-                  {item.href ? (
-                    <Link href={item.href} onClick={(event) => event.stopPropagation()}>
-                      <b>{item.name}</b>
-                    </Link>
-                  ) : (
-                    <b>{item.name}</b>
-                  )}
-                </span>
-              </div>
+                item={item}
+                active={item.key === activeKey}
+                onHover={(key) => (key ? selectRef.current(key, false) : setHoverKey((current) => (current === item.key ? null : current)))}
+                onSelect={() => selectRef.current(item.key, true)}
+              />
             ))}
-            {!items.length ? <p className="mutedEmpty">Nothing in this view. Try another place or type.</p> : null}
+            {!listItems.length ? <p className="mutedEmpty">Nothing in this view. Try another place or type.</p> : null}
           </aside>
         </div>
       {view === "connections" ? (
         <ConnectionsBoard issues={connected} focusId={focusId} onFocus={chooseFocus} backHref={fromChat && focusId != null ? `/chat?room=${focusId}` : undefined} />
       ) : null}
-      {view === "geography" && focusIssue ? (
+      {view === "geography" && worldwideActive ? (
+        <WorldwideSheet
+          items={worldwideItems}
+          activeKey={activeKey}
+          expanded={sheetOpen}
+          onExpanded={setSheetOpen}
+          sheetRef={sheetRef}
+          onSelect={(key) => selectRef.current(key, true)}
+        />
+      ) : view === "geography" && focusIssue ? (
         <FocusSheet
           issue={focusIssue}
           ideaTitle={(() => {
@@ -594,6 +644,117 @@ function FocusSheet({
   );
 }
 
+function MapRow({
+  item,
+  active,
+  onHover,
+  onSelect,
+  labelled = true,
+}: {
+  item: MapEntry;
+  active: boolean;
+  onHover: (key: string | null) => void;
+  onSelect: () => void;
+  labelled?: boolean;
+}) {
+  return (
+    <div
+      id={labelled ? `map-row-${item.key}` : undefined}
+      className={active ? "place chosen" : "place"}
+      onMouseEnter={() => onHover(item.key)}
+      onMouseLeave={() => onHover(null)}
+      onClick={onSelect}
+      onKeyDown={(event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          onSelect();
+        }
+      }}
+      role="button"
+      tabIndex={0}
+    >
+      <span className={`kindTag kind${item.kind}`}>{["Meeting", "Problem", "Idea"][item.kind]}</span>
+      <span>
+        {item.href ? (
+          <Link href={item.href} onClick={(event) => event.stopPropagation()}>
+            <b>{item.name}</b>
+          </Link>
+        ) : (
+          <b>{item.name}</b>
+        )}
+      </span>
+    </div>
+  );
+}
+
+function WorldwideSheet({
+  items,
+  activeKey,
+  expanded,
+  onExpanded,
+  sheetRef,
+  onSelect,
+}: {
+  items: MapEntry[];
+  activeKey: string | null;
+  expanded: boolean;
+  onExpanded: (open: boolean) => void;
+  sheetRef: RefObject<HTMLElement | null>;
+  onSelect: (key: string) => void;
+}) {
+  const startY = useRef(0);
+  const dragged = useRef(false);
+  return (
+    <section className={expanded ? "mapSheet worldwideSheet isOpen" : "mapSheet worldwideSheet"} ref={sheetRef} aria-label="Worldwide">
+      <button
+        type="button"
+        className="mapSheetGrab"
+        aria-expanded={expanded}
+        onPointerDown={(event) => {
+          startY.current = event.clientY;
+          dragged.current = false;
+          event.currentTarget.setPointerCapture(event.pointerId);
+        }}
+        onPointerMove={(event) => {
+          if (Math.abs(startY.current - event.clientY) > 8) dragged.current = true;
+        }}
+        onPointerUp={(event) => {
+          const dy = startY.current - event.clientY;
+          if (dy > 28) onExpanded(true);
+          else if (dy < -28) onExpanded(false);
+          else if (!dragged.current) onExpanded(!expanded);
+        }}
+      >
+        <i aria-hidden />
+        <span className="sr">{expanded ? "Collapse worldwide list" : "Expand worldwide list"}</span>
+      </button>
+      <p className="worldwideNote">Global problems aren't tied to one place.</p>
+      <div className="mapList worldwideList">
+        {items.map((item) => (
+          <MapRow
+            key={item.key}
+            item={item}
+            active={item.key === activeKey}
+            labelled={false}
+            onHover={() => {}}
+            onSelect={() => onSelect(item.key)}
+          />
+        ))}
+        {!items.length ? <p className="mutedEmpty">Nothing in this view. Try another place or type.</p> : null}
+      </div>
+    </section>
+  );
+}
+
+function spreadPin(leaflet: typeof import("leaflet"), map: LeafletMap, lat: number, lng: number, index: number, total: number) {
+  const center = map.latLngToLayerPoint(leaflet.latLng(lat, lng));
+  const radius = 26 + total * 1.5;
+  const angle = (2 * Math.PI * index) / total - Math.PI / 2;
+  const point = center.add(leaflet.point(Math.cos(angle) * radius, Math.sin(angle) * radius));
+  const at = map.layerPointToLatLng(point);
+  return { lat: at.lat, lng: at.lng };
+}
+
 function fitBoundsPad(map: LeafletMap, insets: Insets) {
   const pad = clampInsets(map.getSize(), insets);
   return {
@@ -605,8 +766,12 @@ function fitBoundsPad(map: LeafletMap, insets: Insets) {
 
 function fitMap(leaflet: typeof import("leaflet"), map: LeafletMap, items: MapItem[], level: "all" | GeoLevel, place: PlaceChoice | null, insets: Insets) {
   if (map.getSize().x < 40 || map.getSize().y < 40) return;
-  const maxZoom = level === "global" ? 3 : level === "country" ? 5 : level === "state" ? 7 : 12;
+  const maxZoom = level === "global" ? 2 : level === "country" ? 5 : level === "state" ? 7 : 12;
   const pad = fitBoundsPad(map, insets);
+  if (level === "global") {
+    map.fitBounds([[-56, -168], [78, 188]], { ...pad, maxZoom: 2 });
+    return;
+  }
   if (!items.length) {
     const state = place?.level === "state" ? states().find((item) => item.name === place.state) : level === "state" ? null : null;
     if (state) map.fitBounds([[state.south, state.west], [state.north, state.east]], { ...pad, maxZoom });
@@ -615,5 +780,5 @@ function fitMap(leaflet: typeof import("leaflet"), map: LeafletMap, items: MapIt
     return;
   }
   const bounds = leaflet.latLngBounds(items.map((item) => [item.lat, item.lng]));
-  map.fitBounds(bounds, { ...pad, maxZoom });
+  map.fitBounds(bounds.pad(0.18), { ...pad, maxZoom });
 }

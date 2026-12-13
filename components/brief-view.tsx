@@ -9,7 +9,7 @@ import { CategoryLink, PlaceText } from "@/components/browse-links";
 import { formatPhotoCredit } from "@/lib/images/credit";
 import { GeoLabel } from "@/components/geo-label";
 import { isHttpsPhoto } from "@/lib/photos";
-import { useCommunity } from "@/lib/store";
+import { useCommunity, useReloadIfMissing } from "@/lib/store";
 import { useViewer } from "@/lib/viewer";
 import { ideaDetail, ideaHeadline } from "@/lib/idea-title";
 import { eventWhen, formatWhen, ideasFor, issueLinks, openQuestions, roomPosts } from "@/lib/model";
@@ -28,11 +28,13 @@ export function BriefView({ id: rawId, preview }: { id: string; preview?: Issue 
   const params = useSearchParams();
   const { data, user, open, addPost, toggleSaved, ready } = useCommunity();
   const viewer = useViewer();
-  const issue = data.issues.find((item) => item.slug === rawId || String(item.id) === rawId) ?? preview;
+  const stored = data.issues.find((item) => item.slug === rawId || String(item.id) === rawId);
+  const record = useReloadIfMissing(ready && !preview && !stored, rawId);
+  const issue = stored ?? preview;
   const [tab, setTab] = useState(Number(params.get("tab") ?? 0));
   const [body, setBody] = useState("");
   const [lightbox, setLightbox] = useState(false);
-  if (!issue && !ready) return <section className="wrap"><p>Loading brief…</p></section>;
+  if (!issue && (!ready || record === "pending")) return <section className="wrap"><p>Loading brief…</p></section>;
   if (!issue) return <section className="wrap"><p>That problem is not on the desk.</p></section>;
   const id = issue.id;
   const ideas = ideasFor(data, id);
@@ -145,7 +147,8 @@ export function BriefView({ id: rawId, preview }: { id: string; preview?: Issue 
               {" · "}
               <PlaceText issue={issue} />
             </p>
-            {pin ? <Link href={`/map?at=${pin.id}&focus=${id}`}>View on SHP Map</Link> : <p>Urgency {issue.urgency}/5 · Severity {issue.severity}/5 · Impact {issue.impact}/5</p>}
+            <Link href={pin ? `/map?at=${pin.id}&focus=${id}` : `/map?geo=${issue.geoLevel}&focus=${id}`}>View on SHP Map</Link>
+            {!pin ? <p>Urgency {issue.urgency}/5 · Severity {issue.severity}/5 · Impact {issue.impact}/5</p> : null}
             {issue.backgroundUrl ? <p><a href={issue.backgroundUrl} target="_blank" rel="noreferrer">Background ↗</a></p> : null}
           </section>
           <section>

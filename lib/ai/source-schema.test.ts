@@ -3,8 +3,9 @@ import test from "node:test";
 import { zodSchema } from "ai";
 import type { ZodType } from "zod";
 import { sourcingOutputSchemas } from "@/lib/ai/source";
-import { geoPrompt, type GeoLevel } from "@/lib/geo";
-import { resolveGeo } from "@/lib/sourcing-payload";
+import { geoPrompt, normalizeCountryName, scopeFromGeoLevel, type GeoLevel } from "@/lib/geo";
+import { countryCentroid } from "@/lib/country-centroids";
+import { problemRecord, resolveGeo } from "@/lib/sourcing-payload";
 
 const LEVELS: GeoLevel[] = ["city", "state", "country", "global"];
 
@@ -100,4 +101,19 @@ test("sourcing schemas work for every geography level and global does not requir
       assert.match(where, /Austin/);
     }
   }
+
+  assert.equal(normalizeCountryName("canada"), "Canada");
+  assert.equal(normalizeCountryName("CA"), "Canada");
+  assert.equal(normalizeCountryName("usa"), "United States");
+  assert.equal(normalizeCountryName("US"), "United States");
+  assert.equal(countryCentroid("CANADA")?.lat, countryCentroid("Canada")?.lat);
+  assert.equal(countryCentroid("ca")?.lng, countryCentroid("Canada")?.lng);
+  const sourced = problemRecord({ geoLevel: "country", country: "canada", title: "Housing in Canada", question: "Where do people live?" }, true);
+  assert.equal(sourced.country, "Canada");
+  assert.equal(sourced.scope, "National");
+  assert.equal(sourced.site_scope, "National");
+  assert.equal(sourced.geo_level, "country");
+  assert.equal(scopeFromGeoLevel("city"), "Local");
+  assert.equal(scopeFromGeoLevel("state"), "State");
+  assert.equal(scopeFromGeoLevel("global"), "Global");
 });

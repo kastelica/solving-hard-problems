@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { legacyScope, normalizeGeo } from "./geo";
 import { emptyCommunity, nextId, presentCommunity, sampleCommunity } from "./model";
 import type { Community, DialogState, EventRec, LayoutMode, MessageType, Pin, Plan, Post, UserState, VoteChoice } from "./types";
@@ -106,6 +106,7 @@ type Store = {
     pin?: Pin | null;
   }) => number;
   addPin: (pin: Pin) => void;
+  reload: () => Promise<void>;
 };
 
 const Ctx = createContext<Store | null>(null);
@@ -148,6 +149,27 @@ export function Providers({ children }: { children: React.ReactNode }) {
   const [source, setSource] = useState<"sample" | "supabase">("sample");
   const [ready, setReady] = useState(false);
   const [dialog, setDialog] = useState<DialogState>(null);
+  const reload = useCallback(async () => {
+    const key = localStorage.getItem("shp-client") || clientKey();
+    const response = await fetch(`/api/community?client=${encodeURIComponent(key)}`).catch(() => null);
+    if (!response?.ok) return;
+    const payload = (await response.json()) as {
+      source?: "sample" | "supabase";
+      data?: Community;
+      mine?: { votes: UserState["votes"]; rsvps: number[]; pledge: UserState["pledge"] };
+    };
+    if (!payload.data) return;
+    setSource(payload.source === "supabase" ? "supabase" : "sample");
+    setData(presentCommunity(payload.data));
+    if (payload.mine) {
+      setUser((current) => ({
+        ...current,
+        votes: { ...current.votes, ...payload.mine?.votes },
+        rsvp: payload.mine?.rsvps ?? current.rsvp,
+        pledge: payload.mine?.pledge ?? current.pledge,
+      }));
+    }
+  }, []);
 
   useEffect(() => {
     let cancel = false;
@@ -499,8 +521,9 @@ export function Providers({ children }: { children: React.ReactNode }) {
         patchData((current) => ({ ...current, locations: { ...current.locations, [pin.id]: pin } }));
         void send("/api/issues", { pin });
       },
+      reload,
     };
-  }, [data, user, source, ready, dialog]);
+  }, [data, user, source, ready, dialog, reload]);
 
   return <Ctx.Provider value={api}>{children}</Ctx.Provider>;
 }
@@ -509,4 +532,19 @@ export function useCommunity() {
   const store = useContext(Ctx);
   if (!store) throw new Error("Community provider missing");
   return store;
+}
+
+/** Refetch the community once when a brief, idea, or meeting is missing from the store. */
+export function useReloadIfMissing(missing: boolean, token = "") {
+  const { ready, reload } = useCommunity();
+  const [attempt, setAttempt] = useState<{ token: string; state: "idle" | "loading" | "done" }>({ token, state: "idle" });
+  const state = attempt.token === token ? attempt.state : "idle";
+  useEffect(() => {
+    if (!ready || !missing || state !== "idle") return;
+    setAttempt({ token, state: "loading" });
+    void reload().finally(() => setAttempt((current) => (current.token === token ? { token, state: "done" } : current)));
+  }, [ready, missing, state, reload, token]);
+  if (!missing) return "found" as const;
+  if (!ready || state !== "done") return "pending" as const;
+  return "missing" as const;
 }
