@@ -1,6 +1,6 @@
 import { supabaseAdmin } from "./repository";
 
-export type SubscriberSource = "popup" | "fab" | "support";
+export type SubscriberSource = "popup" | "fab" | "support" | "support-pledge";
 
 export type SubscriberRow = {
   id: number;
@@ -13,7 +13,7 @@ export type SubscriberRow = {
   unsubscribedAt: string | null;
 };
 
-const SOURCES = new Set<SubscriberSource>(["popup", "fab", "support"]);
+const SOURCES = new Set<SubscriberSource>(["popup", "fab", "support", "support-pledge"]);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const buckets = new Map<string, number[]>();
 
