@@ -46,15 +46,33 @@ export function ProblemImage({
   return <img className={className} src={src} alt={alt?.trim() || ""} loading="lazy" decoding="async" onError={() => setFailed(true)} />;
 }
 
+export function PhotoCredit({ credit, sourceUrl, className }: { credit?: string | null; sourceUrl?: string | null; className?: string }) {
+  if (!credit?.trim()) return null;
+  const text = credit.trim();
+  return (
+    <figcaption className={className}>
+      {isHttpsPhoto(sourceUrl) ? (
+        <a href={sourceUrl} target="_blank" rel="noreferrer">
+          {text}
+        </a>
+      ) : (
+        text
+      )}
+    </figcaption>
+  );
+}
+
 export function BriefPhoto({
   src,
   alt,
   credit,
+  sourceUrl,
   onOpen,
 }: {
   src?: string | null;
   alt?: string | null;
   credit?: string | null;
+  sourceUrl?: string | null;
   onOpen?: () => void;
 }) {
   const [failed, setFailed] = useState(false);
@@ -65,7 +83,29 @@ export function BriefPhoto({
       <button type="button" className="briefBanner" onClick={onOpen} aria-label={alt?.trim() ? `Expand photo: ${alt.trim()}` : "Expand photo"}>
         <img src={src} alt={alt?.trim() || ""} decoding="async" onError={() => setFailed(true)} />
       </button>
-      {credit?.trim() ? <figcaption>{credit.trim()}</figcaption> : null}
+      <PhotoCredit credit={credit} sourceUrl={sourceUrl} />
+    </figure>
+  );
+}
+
+export function RecordPhoto({
+  src,
+  alt,
+  credit,
+  sourceUrl,
+}: {
+  src?: string | null;
+  alt?: string | null;
+  credit?: string | null;
+  sourceUrl?: string | null;
+}) {
+  const [failed, setFailed] = useState(false);
+  useEffect(() => setFailed(false), [src]);
+  if (!isHttpsPhoto(src) || failed) return null;
+  return (
+    <figure className="recordPhoto">
+      <img src={src} alt={alt?.trim() || ""} loading="lazy" decoding="async" onError={() => setFailed(true)} />
+      <PhotoCredit credit={credit} sourceUrl={sourceUrl} />
     </figure>
   );
 }

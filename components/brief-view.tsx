@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { FormEvent, useState } from "react";
 import { ArrowLeft, Bookmark, Lightbulb, Waypoints } from "lucide-react";
 import { BriefPhoto, PhotoLightbox } from "@/components/problem-photo";
+import { formatPhotoCredit } from "@/lib/images/credit";
 import { geoBadge } from "@/lib/geo";
 import { GeoLabel } from "@/components/geo-label";
 import { isHttpsPhoto } from "@/lib/photos";
@@ -75,11 +76,11 @@ export function BriefView({ id: rawId, preview }: { id: string; preview?: Issue 
           </div>
         </div>
         {hasPhoto ? (
-          <BriefPhoto src={issue.imageUrl} alt={issue.imageAlt || issue.title} credit={issue.imageCredit} onOpen={() => setLightbox(true)} />
+          <BriefPhoto src={issue.imageUrl} alt={issue.imageAlt || issue.title} credit={formatPhotoCredit(issue)} sourceUrl={issue.imageSourceUrl} onOpen={() => setLightbox(true)} />
         ) : null}
       </div>
       {lightbox && hasPhoto && issue.imageUrl ? (
-        <PhotoLightbox src={issue.imageUrl} alt={issue.imageAlt || issue.title} credit={issue.imageCredit} onClose={() => setLightbox(false)} />
+        <PhotoLightbox src={issue.imageUrl} alt={issue.imageAlt || issue.title} credit={formatPhotoCredit(issue)} onClose={() => setLightbox(false)} />
       ) : null}
       <div className="briefTabs">
         {TABS.map(([value, label]) => (

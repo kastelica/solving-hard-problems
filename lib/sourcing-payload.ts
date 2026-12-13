@@ -1,4 +1,5 @@
 import { alignedPlaceLabel, applyGeoLevel, isGeoLevel, legacyScope, type GeoFields, type GeoLevel } from "./geo";
+import { imageColumns } from "./images/credit";
 import { isHttpsPhoto } from "./photos";
 
 const MEETING_FORMATS = ["Town hall", "Working group", "Expert panel", "AI roundtable"] as const;
@@ -97,6 +98,9 @@ export type ProblemDraftInput = {
   imageUrl?: unknown;
   imageAlt?: unknown;
   imageCredit?: unknown;
+  imageLicense?: unknown;
+  imageSourceUrl?: unknown;
+  imageProvider?: unknown;
   featured?: unknown;
   featuredRank?: unknown;
   status?: unknown;
@@ -130,7 +134,6 @@ export function problemRecord(input: ProblemDraftInput) {
   const title = nonEmpty(input.title, "Untitled problem");
   const scope = legacyScope(geo) || "Global";
   const slugs = Array.isArray(input.relatedSlugs) ? input.relatedSlugs.map((item) => String(item).trim()).filter(Boolean) : [];
-  const imageUrl = textOrNull(input.imageUrl);
   const latitude = finiteOrNull(input.latitude, -90, 90);
   const longitude = finiteOrNull(input.longitude, -180, 180);
   const coords = latitude != null && longitude != null;
@@ -174,9 +177,7 @@ export function problemRecord(input: ProblemDraftInput) {
     illustrative: false,
     featured: input.featured === true,
     featured_rank: featuredRankOrNull(input.featuredRank),
-    image_url: imageUrl && isHttpsPhoto(imageUrl) ? imageUrl : null,
-    image_alt: textOrNull(input.imageAlt),
-    image_credit: textOrNull(input.imageCredit),
+    ...imageColumns(input),
   };
 }
 
@@ -193,6 +194,9 @@ const LIMITS: Record<string, number> = {
   imageUrl: 2000,
   imageAlt: 300,
   imageCredit: 300,
+  imageLicense: 120,
+  imageSourceUrl: 2000,
+  imageProvider: 40,
   whyNow: 4000,
   rootCauses: 4000,
   keyFacts: 4000,
@@ -253,6 +257,11 @@ export function manualFieldErrors(input: ProblemDraftInput): Record<string, stri
   else if (tooLong(imageUrl, LIMITS.imageUrl)) errors.imageUrl = `Keep the image URL under ${LIMITS.imageUrl} characters.`;
   if (tooLong(input.imageAlt, LIMITS.imageAlt)) errors.imageAlt = `Keep the alt text under ${LIMITS.imageAlt} characters.`;
   if (tooLong(input.imageCredit, LIMITS.imageCredit)) errors.imageCredit = `Keep the credit under ${LIMITS.imageCredit} characters.`;
+  if (tooLong(input.imageLicense, LIMITS.imageLicense)) errors.imageLicense = `Keep the license under ${LIMITS.imageLicense} characters.`;
+  const sourcePage = textOrNull(input.imageSourceUrl);
+  if (sourcePage && !isHttpsPhoto(sourcePage)) errors.imageSourceUrl = "The source page must be an https link.";
+  else if (tooLong(sourcePage, LIMITS.imageSourceUrl)) errors.imageSourceUrl = `Keep the source page under ${LIMITS.imageSourceUrl} characters.`;
+  if (tooLong(input.imageProvider, LIMITS.imageProvider)) errors.imageProvider = `Keep the provider under ${LIMITS.imageProvider} characters.`;
 
   const urls = asList(input.sourceUrls);
   if (urls.length > 30) errors.sourceUrls = "Keep the list to 30 source URLs.";

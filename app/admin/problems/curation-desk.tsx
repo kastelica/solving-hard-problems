@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { ImageFinder } from "@/components/admin/image-finder";
+import { MissingImages } from "@/components/admin/missing-images";
 import { CoverFrame } from "@/components/problem-photo";
 import { GEO_LEVELS, geoBadge, type GeoLevel } from "@/lib/geo";
 import type { IssueCuration } from "@/lib/desk";
@@ -12,7 +14,7 @@ export function CurationDesk({ initial }: { initial: IssueCuration[] }) {
   const [scope, setScope] = useState("All");
   const [featuredOnly, setFeaturedOnly] = useState(false);
   const [photoOnly, setPhotoOnly] = useState(false);
-  const [drafts, setDrafts] = useState<Record<number, Pick<IssueCuration, "imageUrl" | "imageAlt" | "imageCredit" | "featuredRank">>>({});
+  const [drafts, setDrafts] = useState<Record<number, Pick<IssueCuration, "imageUrl" | "imageAlt" | "imageCredit" | "imageLicense" | "imageSourceUrl" | "imageProvider" | "featuredRank">>>({});
   const [places, setPlaces] = useState<Record<number, { geoLevel: GeoLevel; city: string; state: string; country: string }>>({});
   const [notes, setNotes] = useState<Record<number, string>>({});
   const scopes = ["All", "City", "State", "Country", "Global"];
@@ -37,7 +39,7 @@ export function CurationDesk({ initial }: { initial: IssueCuration[] }) {
   }
 
   function draftOf(row: IssueCuration) {
-    return drafts[row.id] ?? { imageUrl: row.imageUrl, imageAlt: row.imageAlt, imageCredit: row.imageCredit, featuredRank: row.featuredRank };
+    return drafts[row.id] ?? { imageUrl: row.imageUrl, imageAlt: row.imageAlt, imageCredit: row.imageCredit, imageLicense: row.imageLicense, imageSourceUrl: row.imageSourceUrl, imageProvider: row.imageProvider, featuredRank: row.featuredRank };
   }
 
   function setDraft(id: number, patch: Partial<IssueCuration>) {
@@ -47,6 +49,9 @@ export function CurationDesk({ initial }: { initial: IssueCuration[] }) {
         imageUrl: row?.imageUrl ?? null,
         imageAlt: row?.imageAlt ?? null,
         imageCredit: row?.imageCredit ?? null,
+        imageLicense: row?.imageLicense ?? null,
+        imageSourceUrl: row?.imageSourceUrl ?? null,
+        imageProvider: row?.imageProvider ?? null,
         featuredRank: row?.featuredRank ?? null,
       };
       return { ...current, [id]: { ...base, ...patch } };
@@ -104,6 +109,7 @@ export function CurationDesk({ initial }: { initial: IssueCuration[] }) {
           {shown.length} of {rows.length}
         </p>
       </div>
+      <MissingImages rows={rows} onSaved={(issue) => setRows((current) => current.map((row) => (row.id === issue.id ? issue : row)))} />
       <div className="curationList">
         {shown.map((row) => {
           const draft = draftOf(row);
@@ -190,6 +196,35 @@ export function CurationDesk({ initial }: { initial: IssueCuration[] }) {
                     />
                   </label>
                 </div>
+                <ImageFinder
+                  kind="problem"
+                  title={row.title}
+                  question={row.question}
+                  summary={row.summary || ""}
+                  category={row.category}
+                  geoLevel={placeOf(row).geoLevel}
+                  city={placeOf(row).city}
+                  state={placeOf(row).state}
+                  country={placeOf(row).country}
+                  value={{
+                    imageUrl: draft.imageUrl ?? "",
+                    imageAlt: draft.imageAlt ?? "",
+                    imageCredit: draft.imageCredit ?? "",
+                    imageLicense: draft.imageLicense ?? "",
+                    imageSourceUrl: draft.imageSourceUrl ?? "",
+                    imageProvider: draft.imageProvider ?? "",
+                  }}
+                  onChange={(image) =>
+                    setDraft(row.id, {
+                      imageUrl: image.imageUrl || null,
+                      imageAlt: image.imageAlt || null,
+                      imageCredit: image.imageCredit || null,
+                      imageLicense: image.imageLicense || null,
+                      imageSourceUrl: image.imageSourceUrl || null,
+                      imageProvider: image.imageProvider || null,
+                    })
+                  }
+                />
                 <label className="field">
                   Image URL
                   <input value={draft.imageUrl ?? ""} placeholder="https://" onChange={(event) => setDraft(row.id, { imageUrl: event.target.value || null })} />
@@ -210,7 +245,7 @@ export function CurationDesk({ initial }: { initial: IssueCuration[] }) {
                   onClick={() =>
                     save(
                       row.id,
-                      { imageUrl: draft.imageUrl, imageAlt: draft.imageAlt, imageCredit: draft.imageCredit },
+                      { imageUrl: draft.imageUrl, imageAlt: draft.imageAlt, imageCredit: draft.imageCredit, imageLicense: draft.imageLicense, imageSourceUrl: draft.imageSourceUrl, imageProvider: draft.imageProvider },
                       "Photo saved.",
                     )
                   }

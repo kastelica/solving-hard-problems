@@ -8,6 +8,7 @@ import { useCommunity } from "@/lib/store";
 import { useViewer } from "@/lib/viewer";
 import { firstName } from "@/lib/member";
 import { CoverFrame, ProblemThumb } from "@/components/problem-photo";
+import { formatPhotoCredit } from "@/lib/images/credit";
 import { geoBadge } from "@/lib/geo";
 import { GeoLabel } from "@/components/geo-label";
 import { clip, compareIssues, eventWhen, featuredIssues, formatWhen, openQuestions, upcomingEvents } from "@/lib/model";
@@ -129,6 +130,7 @@ export function HomeView() {
               return (
                 <Link key={issue.id} href={`/problems/${issue.id}`} className="featuredCard">
                   <CoverFrame src={issue.imageUrl} alt={issue.imageAlt || ""} />
+                  {formatPhotoCredit(issue) ? <span className="featuredCredit">{formatPhotoCredit(issue)}</span> : null}
                   <span className="featuredKicker">
                     <GeoLabel issue={issue} />
                   </span>

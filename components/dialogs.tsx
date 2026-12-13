@@ -3,6 +3,8 @@
 import { FormEvent, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Field, Modal, Section, Segmented } from "./modal";
+import { RecordPhoto } from "./problem-photo";
+import { formatPhotoCredit } from "@/lib/images/credit";
 import { useCommunity } from "@/lib/store";
 import { FORMATS, STAGES, miles } from "@/lib/model";
 import { GEO_LEVELS, geoBadge, legacyScope, type GeoLevel } from "@/lib/geo";
@@ -69,6 +71,7 @@ function IdeaDetails({ id }: { id: number }) {
         </>
       }
     >
+      <RecordPhoto src={post.imageUrl} alt="" credit={formatPhotoCredit(post)} sourceUrl={post.imageSourceUrl} />
       <ol className="stageTrack">
         {STAGES.map((name, index) => (
           <li key={name} className={index === stage ? "on" : index < stage ? "done" : ""}>
@@ -553,6 +556,7 @@ function MeetingDetail({ id }: { id: number }) {
         </>
       }
     >
+      <RecordPhoto src={event.imageUrl} alt={event.title} credit={formatPhotoCredit(event)} sourceUrl={event.imageSourceUrl} />
       <p>{when.toLocaleString("en-US", { dateStyle: "full", timeStyle: "short" })}</p>
       <p>{pin?.label || (event.online ? "Online" : "Venue pending")}</p>
       {event.illustrative ? <p className="hint">Illustrative meeting · no confirmed venue.</p> : null}

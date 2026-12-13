@@ -87,6 +87,9 @@ export function presentIssue(issue: Issue): Issue {
     imageUrl: issue.imageUrl ?? null,
     imageAlt: issue.imageAlt ?? null,
     imageCredit: issue.imageCredit ?? null,
+    imageLicense: issue.imageLicense ?? null,
+    imageSourceUrl: issue.imageSourceUrl ?? null,
+    imageProvider: issue.imageProvider ?? null,
     featured: issue.featured === true,
     featuredRank: rank != null && Number.isFinite(rank) ? rank : null,
   };

@@ -8,6 +8,8 @@ import type { GeoLevel } from "@/lib/geo";
 import { findPlace, matchesScope, placeCatalog, type PlaceChoice } from "@/lib/places";
 import { Check, Plus } from "lucide-react";
 import { CompactToolbar } from "./compact-toolbar";
+import { RecordPhoto } from "./problem-photo";
+import { formatPhotoCredit } from "@/lib/images/credit";
 
 export function MeetingsView() {
   const params = useSearchParams();
@@ -100,6 +102,7 @@ export function MeetingsView() {
                     </small>
                   </div>
                 </button>
+                <RecordPhoto src={event.imageUrl} alt={event.title} credit={formatPhotoCredit(event)} sourceUrl={event.imageSourceUrl} />
                 <div>
                   <button type="button" className={user.rsvp.includes(event.id) ? "primary" : "outline"} onClick={() => toggleRsvp(event.id)}>
                     {user.rsvp.includes(event.id) ? <><Check aria-hidden /> Going</> : "RSVP"}
