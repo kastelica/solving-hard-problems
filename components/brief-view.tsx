@@ -6,6 +6,7 @@ import { FormEvent, useState } from "react";
 import { ArrowLeft, Bookmark, Lightbulb, Waypoints } from "lucide-react";
 import { BriefPhoto, PhotoLightbox } from "@/components/problem-photo";
 import { CategoryLink, PlaceText } from "@/components/browse-links";
+import { formatPhotoCredit } from "@/lib/images/credit";
 import { GeoLabel } from "@/components/geo-label";
 import { isHttpsPhoto } from "@/lib/photos";
 import { useCommunity } from "@/lib/store";
