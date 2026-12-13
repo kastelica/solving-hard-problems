@@ -21,10 +21,10 @@ const TABS = [
   [5, "Outcomes"],
 ] as const;
 
-export function BriefView({ id: rawId }: { id: string }) {
+export function BriefView({ id: rawId, preview }: { id: string; preview?: Issue }) {
   const params = useSearchParams();
-  const { data, user, open, addPost, toggleSaved } = useCommunity();
-  const issue = data.issues.find((item) => item.slug === rawId || String(item.id) === rawId);
+  const { data, user, open, addPost, toggleSaved, ready } = useCommunity();
+  const issue = data.issues.find((item) => item.slug === rawId || String(item.id) === rawId) ?? preview;
   const [tab, setTab] = useState(Number(params.get("tab") ?? 0));
   const [body, setBody] = useState("");
   const [lightbox, setLightbox] = useState(false);
