@@ -77,6 +77,10 @@ export function sampleCommunity(): Community {
   return normalizeCommunity(structuredClone(rawCommunity) as Raw);
 }
 
+export function emptyCommunity(): Community {
+  return { issues: [], posts: [], plans: {}, edges: [], events: [], locations: {}, chatMeta: {} };
+}
+
 const scenes = rawScenes as Record<string, string>;
 export function sceneFor(id: number) {
   return scenes[String(id)] ?? "";
@@ -101,9 +105,22 @@ export function miles(aLat: number, aLng: number, bLat: number, bLng: number) {
 }
 
 export function issueLinks(edges: Edge[], id: number) {
-  return edges
-    .filter((edge) => edge.from === id || edge.to === id)
-    .map((edge) => ({ other: edge.from === id ? edge.to : edge.from, reason: edge.reason }));
+  const byOther = new Map<number, { other: number; reason: string }>();
+  for (const edge of edges) {
+    if (edge.from !== id && edge.to !== id) continue;
+    const other = edge.from === id ? edge.to : edge.from;
+    if (other === id) continue;
+    const reason = edge.reason?.trim() ?? "";
+    const existing = byOther.get(other);
+    if (!existing) {
+      byOther.set(other, { other, reason });
+      continue;
+    }
+    if (reason && reason !== existing.reason && !existing.reason.includes(reason)) {
+      existing.reason = existing.reason ? `${existing.reason} · ${reason}` : reason;
+    }
+  }
+  return [...byOther.values()];
 }
 
 export function ideasFor(data: Community, issueId: number) {

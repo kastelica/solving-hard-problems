@@ -93,8 +93,9 @@ function IdeaDetails({ id }: { id: number }) {
             const issue = data.issues.find((item) => item.id === issueId);
             if (!issue) return null;
             return (
-              <button key={issueId} type="button" className="textLink" onClick={() => (close(), (location.href = `/problems/${issueId}`))}>
-                {issue.title} <small className="scopeBadge">{issue.scope}</small>
+              <button key={issueId} type="button" className="textLink badgeLine" onClick={() => (close(), (location.href = `/problems/${issueId}`))}>
+                <span>{issue.title}</span>
+                <small className="scopeBadge">{issue.scope}</small>
               </button>
             );
           })}
@@ -210,13 +211,14 @@ function ProblemPicker({ intent, lat, lng, label }: { intent: FlowIntent; lat?: 
         <div className="picker" role="listbox" aria-label="Problems">
           {ranked.slice(0, 12).map((item, index) => (
             <button key={item.issue.id} type="button" className="result" data-active={index === cursor} onClick={() => continueWith(item.issue.id)}>
-              <span>
+              <span className="resultText">
                 <b>{item.issue.title}</b>
-                <small>
-                  {" "}
-                  {item.pin ? ` · ${item.pin.label}` : ""}
-                  {item.distance != null ? ` · ${item.distance.toFixed(1)} mi` : ""}
-                </small>
+                {item.pin || item.distance != null ? (
+                  <small>
+                    {item.pin ? item.pin.label : ""}
+                    {item.distance != null ? `${item.pin ? " · " : ""}${item.distance.toFixed(1)} mi` : ""}
+                  </small>
+                ) : null}
               </span>
               <span className="scopeBadge">{item.issue.scope}</span>
             </button>
@@ -633,7 +635,9 @@ function SearchDialog() {
       <div className="picker">
         {matches.map((issue) => (
           <a key={issue.id} href={`/problems/${issue.id}`} className="result">
-            <b>{issue.title}</b>
+            <span className="resultText">
+              <b>{issue.title}</b>
+            </span>
             <span className="scopeBadge">{issue.scope}</span>
           </a>
         ))}

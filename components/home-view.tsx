@@ -5,12 +5,15 @@ import { useRouter } from "next/navigation";
 import { FormEvent, useMemo, useState } from "react";
 import { ArrowRight } from "lucide-react";
 import { useCommunity } from "@/lib/store";
+import { useViewer } from "@/lib/viewer";
+import { firstName } from "@/lib/member";
 import { clip, eventWhen, formatWhen, ideasFor, issueLinks, openQuestions, roomPosts, sceneFor, upcomingEvents } from "@/lib/model";
 
-const SCOPES = ["San Diego", "California", "National", "Global"] as const;
+const SCOPES = ["San Diego", "California", "National"] as const;
 
 export function HomeView() {
-  const { data, user } = useCommunity();
+  const { data, user, ready } = useCommunity();
+  const viewer = useViewer();
   const router = useRouter();
   const [query, setQuery] = useState("");
   const [peek, setPeek] = useState<"Latest" | "Unread" | "Questions">("Latest");
@@ -50,11 +53,16 @@ export function HomeView() {
           <img src="/illustrations/hero.svg" alt="" />
         </div>
         <div className="welcome heroWelcome">
-          <p className="kicker">San Diego edition · Community desk</p>
           <h1>
-            Welcome back, <em>{user.name}.</em>
+            {viewer ? (
+              <>
+                Welcome back, <em>{firstName(viewer.displayName, viewer.email)}.</em>
+              </>
+            ) : (
+              <>Solve hard problems together.</>
+            )}
           </h1>
-          <p className="lede">Pick up a problem, a pilot, or a room that is already in motion.</p>
+          <p className="lede">{viewer ? "Pick up a problem already in motion." : "A community desk for San Diego, California, and the country."}</p>
           <form className="heroSearch" onSubmit={search}>
             <label className="sr" htmlFor="hero-search">
               Search problems
@@ -77,47 +85,32 @@ export function HomeView() {
             ))}
             <Link href="/map">Local map</Link>
           </div>
-          <dl className="pulse">
-            <div>
-              <dt>Active problems</dt>
-              <dd>{data.issues.length}</dd>
-            </div>
-            <div>
-              <dt>Pilots & ideas</dt>
-              <dd>{pilots.length}</dd>
-            </div>
-            <div>
-              <dt>Upcoming meetings</dt>
-              <dd>{upcomingEvents(data, now).length}</dd>
-            </div>
-            <div>
-              <dt>Open questions</dt>
-              <dd>{questions.length}</dd>
-            </div>
-          </dl>
-          {spotlight ? (
-            <article className="spotlight">
-              <p className="kicker">Needs attention</p>
-              <h2>
-                <Link href={`/problems/${spotlight.id}`}>{spotlight.title}</Link>
-              </h2>
-              <p>{spotlightQuestion ? spotlightQuestion.body : spotlight.question}</p>
-              <p className="spotMeta">
-                {spotlight.scope} · Urgency {spotlight.urgency}/5
-                {spotlightQuestion ? " · Open question" : ""}
-              </p>
-              <div className="row">
-                <Link className="primary" href={`/problems/${spotlight.id}`}>
-                  Open the brief
-                </Link>
-                <Link className="textLink" href={`/chat?room=${spotlight.id}`}>
-                  Join the room
-                </Link>
-              </div>
-            </article>
-          ) : null}
+          {ready && data.issues.length ? <p className="heroMeta">{deskLine(data.issues, pilots.length, upcomingEvents(data, now).length, questions.length)}</p> : null}
         </div>
       </section>
+      {ready && spotlight ? (
+        <section className="wrap attention">
+          <article className="spotlight">
+            <p className="kicker">Needs attention</p>
+            <h2>
+              <Link href={`/problems/${spotlight.id}`}>{spotlight.title}</Link>
+            </h2>
+            <p>{spotlightQuestion ? spotlightQuestion.body : spotlight.question}</p>
+            <p className="spotMeta">
+              {spotlight.scope} · Urgency {spotlight.urgency}/5
+              {spotlightQuestion ? " · Open question" : ""}
+            </p>
+            <div className="row">
+              <Link className="primary" href={`/problems/${spotlight.id}`}>
+                Open the brief
+              </Link>
+              <Link className="textLink" href={`/chat?room=${spotlight.id}`}>
+                Join the room
+              </Link>
+            </div>
+          </article>
+        </section>
+      ) : null}
       <div className="wrap grid">
         <section>
           <div className="between">
@@ -252,4 +245,27 @@ export function HomeView() {
       </div>
     </>
   );
+}
+
+function deskLine(issues: { scope: string; siteScope?: string | null }[], pilots: number, meetings: number, questions: number) {
+  const scopes = new Set(issues.map((issue) => issue.siteScope || issue.scope));
+  const places: string[] = [];
+  if (scopes.has("San Diego") || scopes.has("Local")) places.push("San Diego");
+  if (scopes.has("California")) places.push("California");
+  if (scopes.has("National")) places.push("the U.S.");
+  const where = places.length ? ` across ${joinPlaces(places)}` : "";
+  const extras = [
+    pilots > 0 ? `${pilots} ${pilots === 1 ? "pilot" : "pilots"}` : "",
+    meetings > 0 ? `${meetings} upcoming ${meetings === 1 ? "meeting" : "meetings"}` : "",
+    questions > 0 ? `${questions} open ${questions === 1 ? "question" : "questions"}` : "",
+  ].filter(Boolean);
+  const extra = extras.length ? ` · ${extras.join(" · ")}` : "";
+  const count = issues.length;
+  return `${count} active ${count === 1 ? "problem" : "problems"}${where}${extra}.`;
+}
+
+function joinPlaces(places: string[]) {
+  if (places.length === 1) return places[0];
+  if (places.length === 2) return `${places[0]} & ${places[1]}`;
+  return `${places.slice(0, -1).join(", ")} & ${places[places.length - 1]}`;
 }

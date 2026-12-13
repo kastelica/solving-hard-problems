@@ -1,13 +1,13 @@
 "use client";
 
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
-import { nextId, sampleCommunity } from "./model";
+import { emptyCommunity, nextId, sampleCommunity } from "./model";
 import type { Community, DialogState, EventRec, LayoutMode, MessageType, Pin, Plan, Post, UserState, VoteChoice } from "./types";
 
 const STORAGE = "shp-community-v1";
 
 const defaultUser = (): UserState => ({
-  name: "Aaron",
+  name: "Neighbor",
   saved: [],
   thanks: [],
   votes: {},
@@ -25,6 +25,7 @@ type Store = {
   data: Community;
   user: UserState;
   source: "sample" | "supabase";
+  ready: boolean;
   dialog: DialogState;
   open: (dialog: DialogState) => void;
   close: () => void;
@@ -126,7 +127,7 @@ async function send(path: string, body: unknown, method = "POST") {
 }
 
 export function Providers({ children }: { children: React.ReactNode }) {
-  const [data, setData] = useState<Community>(() => sampleCommunity());
+  const [data, setData] = useState<Community>(emptyCommunity);
   const [user, setUser] = useState<UserState>(defaultUser);
   const [source, setSource] = useState<"sample" | "supabase">("sample");
   const [ready, setReady] = useState(false);
@@ -152,10 +153,15 @@ export function Providers({ children }: { children: React.ReactNode }) {
         setSource("supabase");
         setData(payload.data);
         setUser({ ...baseUser, votes: { ...baseUser.votes, ...payload.mine.votes }, rsvp: payload.mine.rsvps, pledge: payload.mine.pledge });
+      } else if (payload?.data) {
+        setSource("sample");
+        setData(payload.data);
+        setUser(baseUser);
       } else if (local?.data) {
         setData(local.data);
         setUser(baseUser);
       } else {
+        setData(sampleCommunity());
         setUser(baseUser);
       }
       setReady(true);
@@ -179,6 +185,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
       data,
       user,
       source,
+      ready,
       dialog,
       open: setDialog,
       close: () => setDialog(null),
@@ -394,7 +401,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
         void send("/api/issues", { pin });
       },
     };
-  }, [data, user, source, dialog]);
+  }, [data, user, source, ready, dialog]);
 
   return <Ctx.Provider value={api}>{children}</Ctx.Provider>;
 }

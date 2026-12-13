@@ -16,8 +16,18 @@ Copy `.env.example` to `.env.local`.
 
 - `SUPABASE_URL`
 - `SUPABASE_SERVICE_ROLE_KEY` (server only; never expose it to the browser)
+- `NEXT_PUBLIC_SUPABASE_URL`
+- `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (falls back to `NEXT_PUBLIC_SUPABASE_ANON_KEY`)
+- `ADMIN_EMAILS` (comma-separated; these accounts can open `/admin`)
+- `AI_GATEWAY_API_KEY` for local AI sourcing (Vercel deployments use `VERCEL_OIDC_TOKEN`)
+- `AI_GATEWAY_MODEL` optional override; default is a live Gateway model id
+- `PROMO_WEBHOOK_URL` optional Zapier, n8n, or Make endpoint
 
 Add `shp` under Supabase → Project Settings → API → Exposed schemas so the service-role client can call `.schema('shp')`. The schema stays closed to `anon` and `authenticated`.
+
+Apply `supabase/migrations/002_profiles_and_admin.sql` after the initial schema. It adds `shp.profiles`, `shp.outreach_targets`, and `shp.promo_posts`.
+
+Sign-in lives at `/login` and `/register`. Admins use `/admin` for AI sourcing and promotion. Public member pages are `/u/[handle]`.
 
 ## Problems CSV
 

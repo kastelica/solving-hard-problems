@@ -4,8 +4,10 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Bell, Menu, Search, X } from "lucide-react";
+import type { Viewer } from "@/lib/member";
 import { useCommunity } from "@/lib/store";
 import { formatWhen } from "@/lib/model";
+import { AccountMenu } from "./account-menu";
 import { Dialogs } from "./dialogs";
 
 const NAV = [
@@ -17,7 +19,7 @@ const NAV = [
   ["/chat", "Chat"],
 ];
 
-export function Shell({ children }: { children: React.ReactNode }) {
+export function Shell({ children, viewer }: { children: React.ReactNode; viewer: Viewer | null }) {
   const path = usePathname();
   const { user, open } = useCommunity();
   const [menu, setMenu] = useState(false);
@@ -52,9 +54,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <button type="button" onClick={() => open({ type: "updates" })}>
               Updates
             </button>
-            <button type="button" onClick={() => open({ type: "profile" })}>
-              Profile · {user.name}
-            </button>
+            <AccountMenu viewer={viewer} />
           </div>
         ) : null}
         <div className="desktopChrome">
@@ -80,9 +80,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
               <button type="button" className={user.read ? "" : "unread"} onClick={() => open({ type: "updates" })}>
                 <Bell aria-hidden /> Updates
               </button>
-              <button type="button" onClick={() => open({ type: "profile" })}>
-                {user.name}
-              </button>
+              <AccountMenu viewer={viewer} />
             </div>
           </div>
           <nav className="wrap" aria-label="Primary">

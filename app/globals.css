@@ -203,7 +203,9 @@ header .give:hover,header .give.active{color:#fff;box-shadow:none;background:#99
 .atlas{padding-top:36px}
 .atlas h1{font-size:42px}
 .controls,.mapgrid,.giving{align-items:start;gap:22px;display:grid}
-.controls{grid-template-columns:1fr 1.5fr 1.5fr;margin-bottom:22px}
+.controls{grid-template-columns:1fr 1.5fr 1.5fr;margin-bottom:22px;min-width:0}
+.controls label{min-width:0}
+.controls select,.controls input{min-width:0;width:100%;max-width:100%}
 .mapgrid{grid-template-columns:minmax(0,2.25fr) minmax(315px,1fr)}
 .mapbox,#inspector{background:#fff;border:1px solid #dedfd3;border-radius:16px;min-width:0;overflow:hidden}
 .mapbox .between{margin:12px 18px}
