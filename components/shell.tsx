@@ -12,7 +12,7 @@ import { Dialogs } from "./dialogs";
 
 const NAV = [
   ["/", "Home"],
-  ["/map", "Local Map"],
+  ["/map", "SHP Map"],
   ["/problems", "Problems"],
   ["/ideas", "Ideas"],
   ["/meetings", "Meetings"],
