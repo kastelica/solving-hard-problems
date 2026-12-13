@@ -1,0 +1,57 @@
+import { gatewayConfigured, gatewayModel, gatewaySetupMessage } from "@/lib/ai/source";
+import { integrationStatus, overviewCounts } from "@/lib/desk";
+
+export const dynamic = "force-dynamic";
+
+export default async function AdminHome() {
+  const [counts, integrations] = await Promise.all([overviewCounts(), Promise.resolve(integrationStatus())]);
+  const ai = gatewayConfigured();
+  return (
+    <section>
+      <p className="eyebrow">Desk</p>
+      <h1>Overview</h1>
+      <p className="lede">Live counts from the shp schema, and whether the tools behind Promote are connected.</p>
+      {!counts.configured ? <p className="authNote">Supabase service role is not configured, so these counts are empty.</p> : null}
+      <dl className="statGrid">
+        <Stat label="San Diego" value={counts.problems["San Diego"]} />
+        <Stat label="California" value={counts.problems.California} />
+        <Stat label="National" value={counts.problems.National} />
+        <Stat label="All problems" value={counts.problems.total} />
+        <Stat label="Locations" value={counts.locations} />
+        <Stat label="Edges" value={counts.edges} />
+        <Stat label="Profiles" value={counts.profiles} />
+        <Stat label="Outreach" value={counts.outreach} />
+        <Stat label="Promo posts" value={counts.promo} />
+      </dl>
+      <h2>Vercel AI Gateway</h2>
+      <p className={ai ? "statusOk" : "authNote"}>{ai ? `Connected. Model ${gatewayModel()}.` : gatewaySetupMessage()}</p>
+      <h2>Integrations</h2>
+      <ul className="statusList">
+        <li>
+          <b>X</b> {integrations.x ? "Configured" : "Not configured"}
+        </li>
+        <li>
+          <b>Reddit</b> {integrations.reddit ? "Configured" : "Not configured"}
+        </li>
+        <li>
+          <b>LinkedIn</b> {integrations.linkedin ? "Configured" : "Not configured"}
+        </li>
+        <li>
+          <b>Beehiiv / Newsletter</b> {integrations.beehiiv ? "Configured" : "Not configured"}
+        </li>
+        <li>
+          <b>Outbound webhook</b> {integrations.webhook ? `Configured (${integrations.webhookHost})` : "Not configured"}
+        </li>
+      </ul>
+    </section>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: number }) {
+  return (
+    <div>
+      <dt>{label}</dt>
+      <dd>{value}</dd>
+    </div>
+  );
+}

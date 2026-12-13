@@ -1,0 +1,67 @@
+.authCard,.profilePage{width:min(720px,92%);margin:28px auto 56px}
+.authCard h1,.profilePage h1,.adminMain h1{font-size:clamp(36px,4vw,52px);letter-spacing:-0.03em;margin:0 0 8px}
+.stackForm{display:grid;gap:4px;margin-top:8px}
+.authNote{background:#f8e7d8;border:1px solid #e2c2a4;padding:10px 12px;margin:0 0 12px}
+.authSwitch{margin-top:16px}
+.authSwitch a,.profilePage a.textLink{color:var(--accent);text-decoration:underline;text-underline-offset:3px}
+.statusOk{color:#174957;font-weight:700}
+.profileForm{max-width:640px}
+.profileBio{font:400 20px/1.4 var(--font-serif),Georgia,serif;color:var(--ink);max-width:40rem}
+.skillList{display:flex;flex-wrap:wrap;gap:8px;list-style:none;padding:0;margin:16px 0}
+.skillList li{border:1px solid var(--ink);padding:4px 10px;font-size:13px;font-weight:700}
+.activityHead{margin-top:28px}
+.activityGrid{display:grid;grid-template-columns:1fr 1fr;gap:18px 28px}
+.activityList{display:grid;gap:8px}
+.activityList a{color:var(--accent);font-weight:650}
+
+.accountLinks{display:flex;align-items:center;gap:14px}
+.accountLinks a{font-size:13px;font-weight:750;text-decoration:none;color:var(--ink)}
+.accountMenu{position:relative}
+.accountButton{gap:8px}
+.accountName{font-size:13px;font-weight:750;max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.accountDrop{position:absolute;right:0;top:calc(100% + 8px);z-index:30;min-width:180px;background:#fffef8;border:1px solid var(--ink);display:grid;padding:6px}
+.accountDrop a,.accountDrop button{justify-content:flex-start;width:100%;text-align:left;padding:8px 10px;font-weight:650;text-decoration:none;color:var(--ink)}
+.accountDrop a:hover,.accountDrop button:hover{background:#f7e8cd}
+
+.adminShell{display:grid;grid-template-columns:220px minmax(0,1fr);gap:28px;width:min(1180px,92%);margin:28px auto 64px;align-items:start}
+.adminNav{position:sticky;top:12px;display:grid;gap:2px;background:#fffef8;border:1px solid var(--line);padding:14px 10px}
+.adminNav a,.adminGroup{padding:8px 10px;text-decoration:none;font-weight:700;color:var(--ink)}
+.adminNav a.sub{padding-left:22px;font-weight:600;font-size:14px}
+.adminNav a[aria-current=page],.adminNav a:hover{background:#f7e8cd}
+.adminGroup{margin:10px 0 0;color:var(--accent);letter-spacing:.08em;text-transform:uppercase;font-size:11px}
+.adminMain h2{margin:22px 0 8px}
+.statGrid,.statusGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:16px 0}
+.statGrid div,.statusGrid .reviewCard{background:#fffef8;border:1px solid var(--line);padding:12px 14px}
+.statGrid dt{font-size:11px;letter-spacing:.08em;text-transform:uppercase;font-weight:750;color:#466264}
+.statGrid dd{margin:4px 0 0;font:620 28px/1 var(--font-serif),Georgia,serif;color:var(--ink)}
+.statusList{list-style:none;padding:0;display:grid;gap:6px}
+.studio{display:grid;gap:12px;margin-top:8px}
+.reviewList{display:grid;gap:12px}
+.reviewCard{background:#fffef8;border:1px solid var(--line);padding:14px 16px}
+.reviewCard h3{margin:0 0 6px;font-size:22px}
+.copyBlock{white-space:pre-wrap;font:15px/1.45 var(--font-sans),Arial,sans-serif;background:#fff;border:1px solid var(--line);padding:10px;margin:8px 0}
+.promoteBar{display:flex;justify-content:flex-end}
+.welcome .heroMeta{font:550 14px/1.45 var(--font-sans),Arial,sans-serif;letter-spacing:0;color:#466264;margin:12px 0 0}
+.attention{padding:4px 0 8px}
+.attention .spotlight{max-width:40rem;border-top:0;padding-top:4px}
+
+.graphStage{position:relative;min-height:420px}
+.graphSvg{position:absolute;inset:0;width:100%;height:100%;max-width:none;overflow:visible;pointer-events:none}
+.graphSvg path{fill:none;stroke:#7d9a86;stroke-width:1.5}
+.graphCard{position:absolute;z-index:1;text-align:left;overflow:hidden;background:#fff;border:1px solid #9dbdac;padding:12px;line-height:1.25;font-weight:650;box-shadow:0 4px 10px #1735290a;min-height:84px}
+.graphCard small{display:block;letter-spacing:.06em;text-transform:uppercase;font-size:11px;font-weight:750;opacity:.75;margin-bottom:4px}
+.graphCard.center{color:#fff;background:#195941;border-color:#195941;font-size:17px;font-family:var(--font-serif),Georgia,serif}
+.graphStack{display:grid;gap:10px;padding:16px;position:relative}
+.graphStack:before{content:"";position:absolute;left:28px;top:24px;bottom:24px;width:2px;background:#94ac91}
+.graphStack .graphCard{position:relative;left:auto;top:auto;width:100%;min-height:0}
+.graphStack .graphCard.center{order:-1}
+
+@media (width<=800px){
+  .adminShell,.activityGrid,.statGrid,.statusGrid{grid-template-columns:1fr}
+  .adminNav{position:static}
+  .accountName{display:none}
+}
+@media (max-width:767px){
+  .mobileDrawer .accountLinks,.mobileDrawer .accountMenu,.mobileDrawer .accountDrop{display:grid;position:static;border:0;background:transparent;padding:0;min-width:0;box-shadow:none}
+  .mobileDrawer .accountLinks a,.mobileDrawer .accountDrop a,.mobileDrawer .accountDrop button,.mobileDrawer .accountButton{min-height:44px;justify-content:flex-start;width:100%;border-bottom:1px solid var(--line)}
+}
