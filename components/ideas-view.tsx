@@ -10,6 +10,7 @@ import { Plus } from "lucide-react";
 import { CompactToolbar } from "./compact-toolbar";
 import { RecordPhoto } from "./problem-photo";
 import { formatPhotoCredit } from "@/lib/images/credit";
+import { ideaDetail, ideaHeadline } from "@/lib/idea-title";
 import type { LayoutMode, Post } from "@/lib/types";
 
 export function IdeasView() {
@@ -34,7 +35,7 @@ export function IdeasView() {
       const issues = targets.map((id) => data.issues.find((issue) => issue.id === id)).filter((issue) => issue != null);
       if (stage && String(plan?.stage ?? 0) !== stage) return false;
       if ((level !== "all" || place) && issues.length && !issues.some((issue) => matchesScope(issue, level, place))) return false;
-      const blob = [post.body, ...issues.map((issue) => issue.title)].join(" ").toLowerCase();
+      const blob = [post.shortTitle, post.body, ...issues.map((issue) => issue.title)].join(" ").toLowerCase();
       return blob.includes(query.trim().toLowerCase());
     });
   }, [data, stage, level, place, query]);
@@ -122,11 +123,14 @@ function IdeaCard({ idea, layout }: { idea: Post; layout: string }) {
   const names = targets.map((id) => data.issues.find((issue) => issue.id === id)?.title).filter(Boolean).join(" · ");
   const issue = data.issues.find((item) => item.id === targets[0]);
   const placeLabel = issue ? placeChoiceFromGeo(issue)?.label : undefined;
+  const headline = ideaHeadline(idea);
+  const detail = ideaDetail(idea);
   if (layout === "List") {
     return (
       <article className="compactItem">
         <div>
-          <button type="button" className="compactTitle" onClick={() => open({ type: "idea", id: idea.id })}>{idea.body}</button>
+          <button type="button" className="compactTitle ideaTitle" onClick={() => open({ type: "idea", id: idea.id })}>{headline}</button>
+          {detail ? <p className="ideaDetail">{detail}</p> : null}
           <small>{names}</small>
         </div>
         <div className="byStage">{STAGES[plan?.stage ?? 0]}{placeLabel ? ` · ${placeLabel}` : ""}</div>
@@ -138,7 +142,8 @@ function IdeaCard({ idea, layout }: { idea: Post; layout: string }) {
     <article className="workItem" draggable onDragStart={(event) => event.dataTransfer.setData("text/plain", String(idea.id))}>
       <div className="workMeta">{STAGES[plan?.stage ?? 0]}{placeLabel ? ` · ${placeLabel}` : ""}</div>
       <RecordPhoto src={idea.imageUrl} alt="" credit={formatPhotoCredit(idea)} sourceUrl={idea.imageSourceUrl} />
-      <button type="button" className="workName" onClick={() => open({ type: "idea", id: idea.id })}>{idea.body}</button>
+      <button type="button" className="workName ideaTitle" onClick={() => open({ type: "idea", id: idea.id })}>{headline}</button>
+      {detail ? <p className="ideaDetail">{detail}</p> : null}
       <p className="targets">{names}</p>
       {plan?.metric ? <p className="measure"><strong>Measure</strong> · {plan.metric}</p> : null}
       {plan?.risk ? <p className="measure"><strong>Tradeoff</strong> · {plan.risk}</p> : null}

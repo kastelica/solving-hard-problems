@@ -600,6 +600,7 @@ export async function saveManualProblem(input: ProblemDraftInput, id?: number) {
 export async function saveSourcedIdea(input: {
   issueId: number;
   body: string;
+  shortTitle?: string;
   metric: string;
   risk: string;
   imageUrl?: unknown;
@@ -617,7 +618,15 @@ export async function saveSourcedIdea(input: {
   if (!body) return { saved: false as const, error: "The idea is empty." };
   const present = await db.from("issues").select("id").eq("id", issueId).maybeSingle();
   if (present.error || !present.data) return { saved: false as const, error: present.error?.message ?? "That problem is no longer on the desk." };
-  const { data: post, error } = await db.from("posts").insert({ issue_id: issueId, kind: 3, author: "Desk", body, example: false, ...imageColumns(input) }).select("id").single();
+  const shortTitle = String(input.shortTitle || "").trim();
+  const row = { issue_id: issueId, kind: 3, author: "Desk", body, example: false, ...imageColumns(input), ...(shortTitle ? { short_title: shortTitle.slice(0, 80) } : {}) };
+  let inserted = await db.from("posts").insert(row).select("id").single();
+  if (inserted.error && shortTitle && /short_title/i.test(inserted.error.message)) {
+    const { short_title: _shortTitle, ...withoutTitle } = row;
+    inserted = await db.from("posts").insert(withoutTitle).select("id").single();
+  }
+  const post = inserted.data;
+  const error = inserted.error;
   if (error || !post) return { saved: false as const, error: error?.message ?? "Could not save the idea." };
   const postId = Number(post.id);
   const { error: planError } = await db.from("plans").insert({

@@ -15,6 +15,7 @@ import {
   type PlaceTree,
   type TopicNode,
 } from "./browse";
+import { ideaDetail, ideaHeadline } from "./idea-title";
 import { clip, compareIssues, eventWhen, formatWhen, openQuestions, upcomingEvents } from "./model";
 import { problemHref } from "./places";
 import { loadCommunity } from "./repository";
@@ -95,7 +96,7 @@ function activity(data: Community, issues: Issue[], showGeo: boolean) {
   if (ideas.length) {
     sections.push({
       title: "Ideas",
-      items: ideas.map((post) => ({ href: `/ideas?idea=${post.id}`, label: clip(post.body, 160) })),
+      items: ideas.map((post) => ({ href: `/ideas?idea=${post.id}`, label: ideaHeadline(post), note: ideaDetail(post) || undefined })),
     });
   }
   if (meetings.length) {

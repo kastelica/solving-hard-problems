@@ -514,7 +514,17 @@ export function MapView() {
         <ConnectionsBoard issues={connected} focusId={focusId} onFocus={chooseFocus} backHref={fromChat && focusId != null ? `/chat?room=${focusId}` : undefined} />
       ) : null}
       {view === "geography" && focusIssue ? (
-        <FocusSheet issue={focusIssue} expanded={sheetOpen} onExpanded={setSheetOpen} fromChat={fromChat} sheetRef={sheetRef} />
+        <FocusSheet
+          issue={focusIssue}
+          ideaTitle={(() => {
+            const active = items.find((item) => item.key === activeKey);
+            return active?.kind === 2 ? active.name : undefined;
+          })()}
+          expanded={sheetOpen}
+          onExpanded={setSheetOpen}
+          fromChat={fromChat}
+          sheetRef={sheetRef}
+        />
       ) : null}
     </section>
   );
@@ -522,12 +532,14 @@ export function MapView() {
 
 function FocusSheet({
   issue,
+  ideaTitle,
   expanded,
   onExpanded,
   fromChat,
   sheetRef,
 }: {
   issue: Issue;
+  ideaTitle?: string;
   expanded: boolean;
   onExpanded: (open: boolean) => void;
   fromChat: boolean;
@@ -567,7 +579,8 @@ function FocusSheet({
         }}
       >
         <GeoLabel issue={issue} linked />
-        <h2>{issue.title}</h2>
+        <h2 className={ideaTitle ? "mapSheetIdea" : undefined}>{ideaTitle || issue.title}</h2>
+        {ideaTitle ? <p className="mapSheetText">{issue.title}</p> : null}
         <p className={expanded ? "mapSheetText" : "mapSheetText clamp"}>{issue.question}</p>
         {expanded && issue.summary && issue.summary.trim() && issue.summary.trim() !== issue.question.trim() ? <p className="mapSheetText">{issue.summary}</p> : null}
       </div>

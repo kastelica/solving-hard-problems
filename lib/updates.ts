@@ -1,3 +1,4 @@
+import { ideaHeadline } from "./idea-title";
 import type { Community, Post, UserState } from "./types";
 
 export type UpdateKind = "idea" | "question" | "comment" | "meeting" | "reply";
@@ -84,7 +85,7 @@ export function listUpdates(data: Community, user: UserState): UpdateItem[] {
       title: issue?.title || "Problem",
       author: post.author?.trim() || null,
       at,
-      body: post.body.replace(/\s+/g, " ").trim(),
+      body: kind === "idea" ? ideaHeadline(post) : post.body.replace(/\s+/g, " ").trim(),
       href: kind === "idea" ? `/ideas?idea=${post.id}` : `/chat?room=${post.issueId}&jump=${post.id}`,
       unread: post.id > (user.seen[post.issueId] ?? -1),
     });

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Field, Modal, Section, Segmented } from "./modal";
 import { RecordPhoto } from "./problem-photo";
 import { formatPhotoCredit } from "@/lib/images/credit";
+import { deriveIdeaTitle, IDEA_TITLE_LIMIT, ideaDetail, ideaHeadline } from "@/lib/idea-title";
 import { useCommunity } from "@/lib/store";
 import { useViewer } from "@/lib/viewer";
 import { FORMATS, STAGES, miles } from "@/lib/model";
@@ -41,15 +42,16 @@ function IdeaDetails({ id }: { id: number }) {
   const stage = plan?.stage ?? 0;
   const targets = plan?.targets ?? [post.issueId];
   const choice = user.votes[id];
+  const headline = ideaHeadline(post);
+  const detail = ideaDetail(post);
   return (
     <Modal
-      wide
-      eyebrow={plan?.sample ? "Idea · Example" : "Idea"}
-      title={post.body}
-      badge={STAGES[stage]}
+      sheet
+      eyebrow={plan?.sample ? "Example idea" : "Idea"}
+      title={headline}
       onClose={close}
       footer={
-        <>
+        <div className="ideaFoot">
           <div>
             <div className="voteSeg" role="group" aria-label="Vote">
               {VOTES.map((item) => (
@@ -68,9 +70,10 @@ function IdeaDetails({ id }: { id: number }) {
               + Build on this idea
             </button>
           </div>
-        </>
+        </div>
       }
     >
+      {detail ? <p className="ideaCopy">{post.body.trim()}</p> : null}
       <RecordPhoto src={post.imageUrl} alt="" credit={formatPhotoCredit(post)} sourceUrl={post.imageSourceUrl} />
       <ol className="stageTrack">
         {STAGES.map((name, index) => (
@@ -391,7 +394,9 @@ function IdeaForm() {
   const dialog = useCommunity().dialog;
   const { data, user, close, addIdea } = useCommunity();
   const viewer = useViewer();
-  const [body, setBody] = useState(dialog?.type === "ideaForm" ? dialog.draft ?? "" : "");
+  const draft = dialog?.type === "ideaForm" ? dialog.draft ?? "" : "";
+  const [title, setTitle] = useState(() => (draft ? deriveIdeaTitle(draft) : ""));
+  const [details, setDetails] = useState(draft);
   const [metric, setMetric] = useState("");
   const [risk, setRisk] = useState("");
   if (dialog?.type !== "ideaForm") return null;
@@ -400,9 +405,13 @@ function IdeaForm() {
   const parent = form.parentId != null ? data.posts.find((item) => item.id === form.parentId) : null;
   function save(event: FormEvent) {
     event.preventDefault();
+    const headline = title.trim();
+    const body = details.trim() || headline;
+    if (!headline || headline.length > IDEA_TITLE_LIMIT) return;
     const id = addIdea({
       problemId: form.problemId,
       body,
+      shortTitle: headline,
       metric,
       risk,
       targets: [form.problemId],
@@ -429,11 +438,26 @@ function IdeaForm() {
         </>
       }
     >
-      {parent ? <p className="hint">Original · {parent.body}</p> : null}
+      {parent ? <p className="hint">Original · {ideaHeadline(parent)}</p> : null}
       <form id="idea-form" onSubmit={save}>
         <Section title="What should we try?" hint="Name who it would help and the smallest test.">
-          <Field label="Proposal">
-            <textarea required value={body} onChange={(event) => setBody(event.target.value)} />
+          <label className="field">
+            <span className="fieldLabel">
+              Title
+              <span className="titleCount" data-full={title.length >= IDEA_TITLE_LIMIT}>
+                {title.length}/{IDEA_TITLE_LIMIT}
+              </span>
+            </span>
+            <input
+              required
+              maxLength={IDEA_TITLE_LIMIT}
+              value={title}
+              placeholder="A short name for this idea"
+              onChange={(event) => setTitle(event.target.value.slice(0, IDEA_TITLE_LIMIT))}
+            />
+          </label>
+          <Field label="Details">
+            <textarea required value={details} onChange={(event) => setDetails(event.target.value)} placeholder="The full idea: who it helps, and the smallest test." />
           </Field>
         </Section>
         <Section title="How we would know">
@@ -589,9 +613,8 @@ function ProgressDialog({ id }: { id: number }) {
   if (!post) return null;
   return (
     <Modal
-      eyebrow="Progress"
+      eyebrow={ideaHeadline(post)}
       title="Update progress"
-      badge={post.body.slice(0, 42)}
       onClose={close}
       footer={
         <>

@@ -11,6 +11,7 @@ import { CircleHelp, Star } from "lucide-react";
 import { CompactToolbar } from "./compact-toolbar";
 import { RecordPhoto } from "./problem-photo";
 import { formatPhotoCredit } from "@/lib/images/credit";
+import { ideaHeadline } from "@/lib/idea-title";
 import { PlaceSelect } from "./place-select";
 import { GeoLabel } from "./geo-label";
 import { MiniMap } from "./mini-map";
@@ -220,7 +221,7 @@ export function ChatView() {
             <a className="textLink" href={pin ? `/map?at=${pin.id}&focus=${issue.id}&from=chat` : `/map?geo=${issue.geoLevel}&focus=${issue.id}&from=chat`}>Open in SHP Map</a>
             <a className="textLink" href={`/map?drop=1&issue=${issue.id}`}>Drop a pin for this room</a>
             <h4>Pinned for discussion</h4>
-            {user.pins.length ? data.posts.filter((post) => user.pins.includes(post.id) && post.issueId === issue.id).map((post) => <p key={post.id}>{clip(post.body, 90)}</p>) : <p>Pin a message to put it on the next agenda.</p>}
+            {user.pins.length ? data.posts.filter((post) => user.pins.includes(post.id) && post.issueId === issue.id).map((post) => <p key={post.id}>{post.kind === 3 ? ideaHeadline(post) : clip(post.body, 90)}</p>) : <p>Pin a message to put it on the next agenda.</p>}
             <button type="button" className="textLink" onClick={() => open({ type: "agenda", issueId: issue.id })}>Review agenda</button>
           </aside>
         </div>

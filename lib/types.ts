@@ -70,6 +70,7 @@ export type Post = {
   author: string | null;
   body: string;
   example: boolean;
+  shortTitle?: string | null;
   imageUrl?: string | null;
   imageAlt?: string | null;
   imageCredit?: string | null;

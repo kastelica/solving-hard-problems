@@ -7,7 +7,15 @@ export async function POST(request: Request) {
   const body = await request.json();
   if (!process.env.SUPABASE_URL) return NextResponse.json({ persisted: false });
   const { post, plan } = body;
-  await persist("posts", { id: post.id, issue_id: post.issueId, kind: 3, author: post.author, body: post.body, example: false });
+  await persist("posts", {
+    id: post.id,
+    issue_id: post.issueId,
+    kind: 3,
+    author: post.author,
+    body: post.body,
+    example: false,
+    ...(post.shortTitle ? { short_title: String(post.shortTitle).slice(0, 80) } : {}),
+  });
   await persist("plans", {
     post_id: plan.postId,
     stage: plan.stage,
