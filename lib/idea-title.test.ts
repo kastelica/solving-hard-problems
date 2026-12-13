@@ -16,5 +16,8 @@ test("long ideas become a short first-sentence headline", () => {
 test("a stored short title wins, and matching text is not repeated", () => {
   assert.equal(ideaHeadline({ shortTitle: "Open the library rooms", body: EXAMPLE }), "Open the library rooms");
   assert.equal(ideaDetail({ shortTitle: "Plant shade trees.", body: "Plant shade trees." }), "");
-  assert.equal(ideaDetail({ body: EXAMPLE }).startsWith("Audit the barriers"), true);
+  assert.equal(ideaDetail({ shortTitle: "Open the library rooms", body: EXAMPLE }), EXAMPLE);
+  const detail = ideaDetail({ body: EXAMPLE });
+  assert.equal(detail.startsWith("Compare hours"), true);
+  assert.equal(detail.includes("Audit the barriers"), false);
 });

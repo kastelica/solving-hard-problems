@@ -18,7 +18,7 @@ header nav.wrap a.active{font-weight:750;text-decoration:none;box-shadow:inset 0
 .coast img{width:100%;height:100%;display:block;object-fit:fill}
 .heroWelcome{max-width:min(680px,58%);position:relative;z-index:1}
 .edition img{width:58px;height:48px;display:block}
-#results .place{display:flex;gap:12px;align-items:baseline;width:100%;text-align:left;padding:12px 4px;border-bottom:1px solid var(--line)}
+#results .place,.worldwideList .place{display:flex;gap:12px;align-items:baseline;width:100%;text-align:left;padding:12px 4px;border-bottom:1px solid var(--line)}
 .kindTag{font-size:11px;font-weight:750;letter-spacing:.04em;text-transform:uppercase;white-space:nowrap}
 .kindTag.kind0{color:#1b644e}
 .kindTag.kind1{color:#b55330}
@@ -151,6 +151,12 @@ dialog.dossier::backdrop{background:#142f40b8}
 .featuredPlace,.geoCaption{color:#6d6458;font-size:13px;font-weight:550;line-height:1.35}
 .geoLabel{display:inline-flex;flex-wrap:wrap;gap:6px 10px;align-items:baseline}
 .markerPin.on{outline:3px solid var(--ink);transform:scale(1.12)}
+.markerCluster{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:#142f40;color:#fffef8;border:2px solid #fffef8;font:750 13px/1 var(--font-sans),Arial,sans-serif;box-shadow:0 2px 8px rgba(20,47,64,.28)}
+.worldwideChip{position:absolute;z-index:650;top:80px;left:10px;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 12px 0 10px;border:1px solid var(--ink);border-radius:999px;background:#fffef8;color:var(--ink);font-size:13px;font-weight:750;box-shadow:0 4px 14px rgba(20,47,64,.14)}
+.worldwideChip .lucide{width:15px;height:15px}
+.worldwideChip.on,.worldwideChip[aria-pressed=true]{background:var(--ink);color:#fffef8}
+.worldwideNote{margin:0;padding:12px 0 8px;color:#526064;font-size:13px;line-height:1.4}
+#results .place.chosen,.mapList .place.chosen{background:#f6efe2}
 .compactBar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 14px;padding:8px 0 12px;border-bottom:1px solid var(--line)}
 .compactBar select,.compactBar > button{background:#fffdf5;border:1px solid var(--line);border-radius:999px;min-height:36px;padding:0 12px;font-size:13px;font-weight:650;max-width:240px}
 .compactBar > button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
@@ -379,5 +385,26 @@ dialog.dossier.ideaSheet{width:min(640px,calc(100vw - 32px));height:min(88dvh,78
 .titleCount{font-weight:650;color:#526064;font-variant-numeric:tabular-nums}
 .titleCount[data-full="true"]{color:var(--accent)}
 button.ideaTitle{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
-.ideaDetail{margin:4px 0 0;color:#444c4d;font-size:14px;line-height:1.4;font-weight:450;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.ideaDetail{margin:4px 0 0;color:#444c4d;font-size:14px;line-height:1.4;font-weight:450;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.ideaCard{min-width:0}
+.ideaProblem{color:var(--green);font-size:13px;font-weight:650;line-height:1.35;text-decoration:none}
+.ideaProblem:hover{text-decoration:underline}
+.ideaTools{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%}
+.ideaFacts,.ideaActions{display:flex;align-items:center;gap:2px}
+.workItem .ideaTools,.ideaCard-list .ideaTools,.ideaCard-brief .ideaTools{border-top:1px solid var(--line);margin-top:2px;padding-top:8px}
+.ideaIcon{display:inline-flex;align-items:center;justify-content:center;gap:4px;width:32px;min-width:32px;height:32px;padding:0;border-radius:999px;color:var(--ink)}
+.ideaIcon .lucide{width:16px;height:16px}
+.ideaIcon:hover,.ideaIcon:focus-visible{background:#f3ead6}
+.ideaIcon.marked{color:var(--accent)}
+.ideaIcon:has(.ideaCount){width:auto;padding:0 8px}
+.ideaCount{font-size:12px;font-weight:700;font-variant-numeric:tabular-nums}
+.ideaTip{position:relative;display:inline-flex}
+.ideaTipText{position:absolute;z-index:40;left:0;top:calc(100% + 6px);width:max-content;max-width:min(260px,70vw);padding:8px 10px;background:#142f40;color:#fffef8;border-radius:2px;font-size:13px;font-weight:500;line-height:1.35;text-align:left;white-space:normal;opacity:0;visibility:hidden;pointer-events:none}
+.ideaTip:hover .ideaTipText,.ideaTip:focus-within .ideaTipText,.ideaTip.isOpen .ideaTipText{opacity:1;visibility:visible}
+.ideaCard-list{border-bottom:1px solid var(--line);display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px 16px;padding:14px 0}
+.ideaCard-browse,.ideaCard-map{display:flex;flex-direction:column;align-items:flex-start;gap:6px;width:100%;padding:2px 0}
+.browseIdea{display:block}
+.place.ideaPlace{display:block;cursor:pointer}
+.pilot .ideaCard{border:0;padding:0}
+@media (width<=800px){.ideaCard-list{grid-template-columns:1fr;gap:8px}}
 .mapSheetIdea{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}

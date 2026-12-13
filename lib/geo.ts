@@ -199,6 +199,58 @@ export function geoBadge(input: GeoInput): string {
   return geo.country ? `${geo.country} · Country` : "Country";
 }
 
+const COUNTRY_NAMES: Record<string, string> = {
+  us: "United States",
+  usa: "United States",
+  "u s": "United States",
+  "u s a": "United States",
+  "united states": "United States",
+  "united states of america": "United States",
+  ca: "Canada",
+  can: "Canada",
+  canada: "Canada",
+  mx: "Mexico",
+  mex: "Mexico",
+  mexico: "Mexico",
+  uk: "United Kingdom",
+  gb: "United Kingdom",
+  "u k": "United Kingdom",
+  "great britain": "United Kingdom",
+  "united kingdom": "United Kingdom",
+};
+
+function countryLookupKey(value: string) {
+  return value
+    .trim()
+    .toLowerCase()
+    .replace(/\./g, "")
+    .replace(/&/g, " and ")
+    .replace(/[^a-z0-9\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/** Display name for a country: codes such as us/usa/ca become full names, everything else is title case. */
+export function normalizeCountryName(value: string | null | undefined): string | null {
+  const raw = value?.trim();
+  if (!raw) return null;
+  const key = countryLookupKey(raw);
+  if (!key) return null;
+  if (COUNTRY_NAMES[key]) return COUNTRY_NAMES[key];
+  return key
+    .split(" ")
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(" ");
+}
+
+/** Scope stored with a sourced problem, taken from geography level rather than the place name. */
+export function scopeFromGeoLevel(level: GeoLevel): "Local" | "State" | "National" | "Global" {
+  if (level === "global") return "Global";
+  if (level === "country") return "National";
+  if (level === "state") return "State";
+  return "Local";
+}
+
 export function legacyScope(geo: GeoFields): string {
   if (geo.geoLevel === "global") return "Global";
   if (geo.geoLevel === "country") return !geo.country || geo.country === "United States" ? "National" : geo.country;

@@ -8,6 +8,7 @@ import { emptyStoredImage, type StoredImage } from "@/lib/images/credit";
 import { applyGeoLevel, type GeoLevel } from "@/lib/geo";
 import type { SourcedDiscussion, SourcedIdea, SourcedLocation, SourcedMeeting, SourcedProblem } from "@/lib/ai/source";
 import { clampScore } from "@/lib/sourcing-payload";
+import { useCommunity } from "@/lib/store";
 
 const GEO_LEVELS = [
   ["city", "City"],
@@ -27,6 +28,14 @@ const SCORES = [1, 2, 3, 4, 5];
 
 type CardState = { status: "saving" } | { status: "saved"; href?: string; detail: string } | { status: "error"; message: string };
 type SaveResult = { ok: boolean; message: string; href?: string };
+
+function useRefreshAfterSave() {
+  const { reload } = useCommunity();
+  return async function refresh<T extends SaveResult>(result: T) {
+    if (result.ok) await reload().catch(() => undefined);
+    return result;
+  };
+}
 
 type ProblemDraft = {
   draftId: string;
@@ -109,6 +118,7 @@ export function SourcingStudio({
 }
 
 function ProblemSource({ disabled, model }: { disabled: boolean; model: string }) {
+  const refresh = useRefreshAfterSave();
   const drafts = useDrafts<ProblemDraft>();
   const [geoLevel, setGeoLevel] = useState<GeoLevel>("city");
   const [city, setCity] = useState("");
@@ -184,7 +194,7 @@ function ProblemSource({ disabled, model }: { disabled: boolean; model: string }
     });
     const payload = await response.json();
     if (!response.ok || !payload.saved || !payload.id) return { ok: false, message: payload.error || "Could not save." };
-    return { ok: true, message: "Saved.", href: `/problems/${payload.id}` };
+    return refresh({ ok: true, message: "Saved.", href: `/problems/${payload.id}` });
   }
 
   return (
@@ -288,6 +298,7 @@ function ProblemSource({ disabled, model }: { disabled: boolean; model: string }
 }
 
 function IdeaSource({ issues, disabled, model }: { issues: IssueOption[]; disabled: boolean; model: string }) {
+  const refresh = useRefreshAfterSave();
   const drafts = useDrafts<SourcedIdea & StoredImage & { draftId: string }>();
   const [issueId, setIssueId] = useState(issues[0]?.id ?? 0);
   const [focus, setFocus] = useState("");
@@ -315,7 +326,7 @@ function IdeaSource({ issues, disabled, model }: { issues: IssueOption[]; disabl
     });
     const payload = await response.json();
     if (!response.ok || !payload.saved) return { ok: false, message: payload.error || "Could not save." };
-    return { ok: true, message: "Saved to the problem.", href: `/problems/${issueId}` };
+    return refresh({ ok: true, message: "Saved to the problem.", href: `/problems/${issueId}` });
   }
 
   return (
@@ -362,6 +373,7 @@ function IdeaSource({ issues, disabled, model }: { issues: IssueOption[]; disabl
 type LocationDraft = { draftId: string; label: string; latitude: string; longitude: string; rationale: string };
 
 function LocationSource({ issues, disabled, model }: { issues: IssueOption[]; disabled: boolean; model: string }) {
+  const refresh = useRefreshAfterSave();
   const drafts = useDrafts<LocationDraft>();
   const [issueId, setIssueId] = useState<number | "">("");
   const [topic, setTopic] = useState("");
@@ -396,7 +408,7 @@ function LocationSource({ issues, disabled, model }: { issues: IssueOption[]; di
     });
     const payload = await response.json();
     if (!response.ok || !payload.saved) return { ok: false, message: payload.error || "Could not save." };
-    return { ok: true, message: "Saved to the map.", href: "/map" };
+    return refresh({ ok: true, message: "Saved to the map.", href: "/map" });
   }
 
   return (
@@ -442,6 +454,7 @@ function LocationSource({ issues, disabled, model }: { issues: IssueOption[]; di
 }
 
 function MeetingSource({ issues, disabled, model }: { issues: IssueOption[]; disabled: boolean; model: string }) {
+  const refresh = useRefreshAfterSave();
   const drafts = useDrafts<SourcedMeeting & StoredImage & { draftId: string }>();
   const [issueId, setIssueId] = useState(issues[0]?.id ?? 0);
   const [hint, setHint] = useState("");
@@ -469,7 +482,7 @@ function MeetingSource({ issues, disabled, model }: { issues: IssueOption[]; dis
     });
     const payload = await response.json();
     if (!response.ok || !payload.saved) return { ok: false, message: payload.error || "Could not save." };
-    return { ok: true, message: "Saved to meetings.", href: "/meetings" };
+    return refresh({ ok: true, message: "Saved to meetings.", href: "/meetings" });
   }
 
   return (
@@ -539,6 +552,7 @@ function MeetingSource({ issues, disabled, model }: { issues: IssueOption[]; dis
 }
 
 function PostSource({ issues, disabled, model }: { issues: IssueOption[]; disabled: boolean; model: string }) {
+  const refresh = useRefreshAfterSave();
   const drafts = useDrafts<SourcedDiscussion & StoredImage & { draftId: string }>();
   const [issueId, setIssueId] = useState(issues[0]?.id ?? 0);
   const [angle, setAngle] = useState("");
@@ -566,7 +580,7 @@ function PostSource({ issues, disabled, model }: { issues: IssueOption[]; disabl
     });
     const payload = await response.json();
     if (!response.ok || !payload.saved) return { ok: false, message: payload.error || "Could not save." };
-    return { ok: true, message: "Saved to the discussion.", href: `/problems/${issueId}` };
+    return refresh({ ok: true, message: "Saved to the discussion.", href: `/problems/${issueId}` });
   }
 
   return (

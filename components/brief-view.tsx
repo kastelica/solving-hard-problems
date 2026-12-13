@@ -9,9 +9,10 @@ import { CategoryLink, PlaceText } from "@/components/browse-links";
 import { formatPhotoCredit } from "@/lib/images/credit";
 import { GeoLabel } from "@/components/geo-label";
 import { isHttpsPhoto } from "@/lib/photos";
-import { useCommunity } from "@/lib/store";
+import { useCommunity, useReloadIfMissing } from "@/lib/store";
 import { useViewer } from "@/lib/viewer";
-import { ideaDetail, ideaHeadline } from "@/lib/idea-title";
+import { ideaCardModel } from "@/lib/idea-card";
+import { IdeaCard } from "./idea-card";
 import { eventWhen, formatWhen, ideasFor, issueLinks, openQuestions, roomPosts } from "@/lib/model";
 import type { Issue } from "@/lib/types";
 
@@ -28,11 +29,13 @@ export function BriefView({ id: rawId, preview }: { id: string; preview?: Issue 
   const params = useSearchParams();
   const { data, user, open, addPost, toggleSaved, ready } = useCommunity();
   const viewer = useViewer();
-  const issue = data.issues.find((item) => item.slug === rawId || String(item.id) === rawId) ?? preview;
+  const stored = data.issues.find((item) => item.slug === rawId || String(item.id) === rawId);
+  const record = useReloadIfMissing(ready && !preview && !stored, rawId);
+  const issue = stored ?? preview;
   const [tab, setTab] = useState(Number(params.get("tab") ?? 0));
   const [body, setBody] = useState("");
   const [lightbox, setLightbox] = useState(false);
-  if (!issue && !ready) return <section className="wrap"><p>Loading brief…</p></section>;
+  if (!issue && (!ready || record === "pending")) return <section className="wrap"><p>Loading brief…</p></section>;
   if (!issue) return <section className="wrap"><p>That problem is not on the desk.</p></section>;
   const id = issue.id;
   const ideas = ideasFor(data, id);
@@ -97,15 +100,8 @@ export function BriefView({ id: rawId, preview }: { id: string; preview?: Issue 
           {tab === 0 ? (
             lead ? (
               <section className="pilot">
-                <div className="split"><em>{plan?.sample ? "Example pilot" : "Proposed idea"}</em><small>{["Idea", "Researching", "Pilot", "Evaluating", "Complete"][plan?.stage ?? 0]}</small></div>
-                <h3>{ideaHeadline(lead)}</h3>
-                {ideaDetail(lead) ? <p>{lead.body.trim()}</p> : null}
-                <dl>
-                  <div><dt>What to measure</dt><dd>{plan?.metric || "Not set"}</dd></div>
-                  <div><dt>Tradeoff</dt><dd>{plan?.risk || "Not set"}</dd></div>
-                </dl>
+                <IdeaCard idea={ideaCardModel(lead, data.issues, plan)} layout="brief" />
                 <div className="briefActions">
-                  <button type="button" className="primary" onClick={() => open({ type: "idea", id: lead.id })}>Review & vote</button>
                   <button type="button" className="textLink" onClick={() => open({ type: "ideaForm", problemId: id, parentId: lead.id })}>Build on this idea</button>
                 </div>
               </section>
@@ -117,13 +113,7 @@ export function BriefView({ id: rawId, preview }: { id: string; preview?: Issue 
             <>
               <button type="button" className="primary" onClick={() => open({ type: "ideaForm", problemId: id })}>Share an idea</button>
               {ideas.map((idea) => (
-                <article key={idea.id} className="post">
-                  <b>{ideaHeadline(idea)}</b>
-                  {ideaDetail(idea) ? <p>{idea.body.trim()}</p> : null}
-                  <div className="chips">
-                    <button type="button" className="textLink" onClick={() => open({ type: "idea", id: idea.id })}>Details & progress</button>
-                  </div>
-                </article>
+                <IdeaCard key={idea.id} idea={ideaCardModel(idea, data.issues, data.plans[idea.id])} layout="brief" />
               ))}
             </>
           ) : null}
@@ -145,7 +135,8 @@ export function BriefView({ id: rawId, preview }: { id: string; preview?: Issue 
               {" · "}
               <PlaceText issue={issue} />
             </p>
-            {pin ? <Link href={`/map?at=${pin.id}&focus=${id}`}>View on SHP Map</Link> : <p>Urgency {issue.urgency}/5 · Severity {issue.severity}/5 · Impact {issue.impact}/5</p>}
+            <Link href={pin ? `/map?at=${pin.id}&focus=${id}` : `/map?geo=${issue.geoLevel}&focus=${id}`}>View on SHP Map</Link>
+            {!pin ? <p>Urgency {issue.urgency}/5 · Severity {issue.severity}/5 · Impact {issue.impact}/5</p> : null}
             {issue.backgroundUrl ? <p><a href={issue.backgroundUrl} target="_blank" rel="noreferrer">Background ↗</a></p> : null}
           </section>
           <section>

@@ -161,6 +161,14 @@ img, svg, canvas, video { max-width: 100%; }
   .mapPage[data-view="geography"] #geo { flex: 1; width: 100%; height: auto !important; min-height: 0; }
   .mapPage[data-view="geography"] #results { display: none; }
   .mapPage .leaflet-bottom { margin-bottom: var(--map-sheet, 0px); }
+  .mapPage[data-view="geography"] .geoFrame { isolation: auto; }
+  .mapPage[data-view="geography"] .geoLayout { overflow: visible; }
+  .worldwideChip { position: fixed; z-index: 70; top: auto; left: 12px; bottom: calc(var(--map-sheet, 0px) + 18px); max-width: calc(100vw - 24px); }
+  .mapPage .leaflet-bottom.leaflet-left { margin-left: 168px; margin-bottom: calc(var(--map-sheet, 0px) + 10px); }
+  .worldwideSheet { max-height: min(46dvh, 320px); }
+  .worldwideSheet.isOpen { max-height: min(70dvh, 520px); }
+  .worldwideSheet .worldwideNote { padding-top: 4px; }
+  .worldwideList { max-height: none; }
   .mapSheet {
     display: grid;
     position: fixed;

@@ -32,9 +32,28 @@ export function ideaHeadline(post: IdeaText) {
   return deriveIdeaTitle(post.body ?? "");
 }
 
-/** Full idea text when it is not already the headline. */
+function leadingSentence(text: string) {
+  return text.match(/^.+?[.!?](?=\s|$)/)?.[0]?.trim() || text;
+}
+
+function repeatsHeadline(sentence: string, headline: string) {
+  const head = headline.replace(/…$/u, "").trim().replace(/[.,;:–—-]+$/u, "").toLowerCase();
+  const lead = sentence.replace(/[.,;:–—-]+$/u, "").trim().toLowerCase();
+  if (!head || !lead) return false;
+  return lead === head || lead.startsWith(head) || head.startsWith(lead);
+}
+
+/** Body text that adds something the headline does not already say. */
 export function ideaDetail(post: IdeaText) {
   const full = (post.body ?? "").replace(/\s+/g, " ").trim();
-  if (!full || full === ideaHeadline(post)) return "";
-  return full;
+  const headline = ideaHeadline(post);
+  if (!full || !headline || full === headline) return "";
+  const sentence = leadingSentence(full);
+  if (!repeatsHeadline(sentence, headline)) return full;
+  const rest = full.slice(sentence.length).trim();
+  if (rest) return rest;
+  if (!headline.endsWith("…")) return "";
+  const kept = headline.slice(0, -1).trim();
+  if (!full.toLowerCase().startsWith(kept.toLowerCase())) return "";
+  return full.slice(kept.length).replace(/^[\s,;:–—-]+/u, "").trim();
 }

@@ -1,4 +1,4 @@
-import { alignedPlaceLabel, applyGeoLevel, isGeoLevel, legacyScope, type GeoFields, type GeoLevel } from "./geo";
+import { alignedPlaceLabel, applyGeoLevel, isGeoLevel, legacyScope, normalizeCountryName, scopeFromGeoLevel, type GeoFields, type GeoLevel } from "./geo";
 import { imageColumns } from "./images/credit";
 import { isHttpsPhoto } from "./photos";
 
@@ -129,10 +129,11 @@ export function featuredRankOrNull(value: unknown): number | null {
   return number;
 }
 
-export function problemRecord(input: ProblemDraftInput) {
-  const geo = resolveGeo(input);
+export function problemRecord(input: ProblemDraftInput, sourced = false) {
+  const country = sourced ? normalizeCountryName(textOrNull(input.country)) : textOrNull(input.country);
+  const geo = resolveGeo({ ...input, country });
   const title = nonEmpty(input.title, "Untitled problem");
-  const scope = legacyScope(geo) || "Global";
+  const scope = sourced ? scopeFromGeoLevel(geo.geoLevel) : legacyScope(geo) || "Global";
   const slugs = Array.isArray(input.relatedSlugs) ? input.relatedSlugs.map((item) => String(item).trim()).filter(Boolean) : [];
   const latitude = finiteOrNull(input.latitude, -90, 90);
   const longitude = finiteOrNull(input.longitude, -180, 180);
