@@ -129,6 +129,7 @@ export function HomeView() {
               return (
                 <Link key={issue.id} href={`/problems/${issue.id}`} className="featuredCard">
                   <CoverFrame src={issue.imageUrl} alt={issue.imageAlt || ""} />
+                  {formatPhotoCredit(issue) ? <span className="featuredCredit">{formatPhotoCredit(issue)}</span> : null}
                   <span className="featuredKicker">
                     <GeoLabel issue={issue} />
                   </span>

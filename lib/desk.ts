@@ -1,4 +1,5 @@
 import { applyGeoLevel, geoCaption, isGeoLevel, legacyScope, placeLabelFromGeo, type GeoLevel } from "./geo";
+import { imageColumns } from "./images/credit";
 import { isHttpsPhoto } from "./photos";
 import { supabaseAdmin } from "./repository";
 import { coerceChatType, coerceFormat, coercePostKind, coerceStartsAt, finiteOrNull, locationKind, manualFieldErrors, positiveInt, problemRecord, titleWarning, type ProblemDraftInput } from "./sourcing-payload";
@@ -30,7 +31,7 @@ export type PromoPost = {
 };
 
 const ISSUE_CURATION_COLUMNS =
-  "id, title, scope, site_scope, place_label, region_detail, question, featured, featured_rank, image_url, image_alt, image_credit, geo_level, city, state, country";
+  "id, title, category, summary, scope, site_scope, place_label, region_detail, question, featured, featured_rank, image_url, image_alt, image_credit, image_license, image_source_url, image_provider, geo_level, city, state, country";
 
 function shp() {
   const client = supabaseAdmin();
@@ -100,11 +101,16 @@ export type IssueCuration = {
   state: string | null;
   country: string | null;
   question: string;
+  category: string;
+  summary: string | null;
   featured: boolean;
   featuredRank: number | null;
   imageUrl: string | null;
   imageAlt: string | null;
   imageCredit: string | null;
+  imageLicense: string | null;
+  imageSourceUrl: string | null;
+  imageProvider: string | null;
   status: string;
 };
 
@@ -162,6 +168,22 @@ export async function updateIssueCuration(id: number, body: Record<string, unkno
     const credit = cleanText(body.imageCredit, 300);
     if (credit instanceof Error) return { saved: false as const, error: credit.message };
     row.image_credit = credit;
+  }
+  if ("imageLicense" in body) {
+    const license = cleanText(body.imageLicense, 120);
+    if (license instanceof Error) return { saved: false as const, error: license.message };
+    row.image_license = license;
+  }
+  if ("imageSourceUrl" in body) {
+    const source = cleanText(body.imageSourceUrl, 2000);
+    if (source instanceof Error) return { saved: false as const, error: source.message };
+    if (source && !isHttpsPhoto(source)) return { saved: false as const, error: "The source page must be an https link." };
+    row.image_source_url = source;
+  }
+  if ("imageProvider" in body) {
+    const provider = cleanText(body.imageProvider, 40);
+    if (provider instanceof Error) return { saved: false as const, error: provider.message };
+    row.image_provider = provider;
   }
   if ("geoLevel" in body) {
     if (!isGeoLevel(body.geoLevel)) return { saved: false as const, error: "Geography level must be city, state, country, or global." };
@@ -225,11 +247,16 @@ function curationFromRow(row: Record<string, unknown>): IssueCuration {
     state: (row.state as string | null) ?? null,
     country: (row.country as string | null) ?? null,
     question: String(row.question ?? ""),
+    category: String(row.category ?? ""),
+    summary: (row.summary as string | null) ?? null,
     featured: row.featured === true,
     featuredRank: row.featured_rank == null ? null : Number(row.featured_rank),
     imageUrl: (row.image_url as string | null) ?? null,
     imageAlt: (row.image_alt as string | null) ?? null,
     imageCredit: (row.image_credit as string | null) ?? null,
+    imageLicense: (row.image_license as string | null) ?? null,
+    imageSourceUrl: (row.image_source_url as string | null) ?? null,
+    imageProvider: (row.image_provider as string | null) ?? null,
     status: String(row.status ?? "published"),
   };
 }
@@ -246,6 +273,12 @@ export async function saveSourcedEvent(input: {
   joinUrl: string;
   latitude: unknown;
   longitude: unknown;
+  imageUrl?: unknown;
+  imageAlt?: unknown;
+  imageCredit?: unknown;
+  imageLicense?: unknown;
+  imageSourceUrl?: unknown;
+  imageProvider?: unknown;
 }) {
   const db = shp();
   if (!db) return { saved: false as const, error: "Supabase is not configured." };
@@ -275,6 +308,7 @@ export async function saveSourcedEvent(input: {
       online: Boolean(input.online),
       join_url: input.online && input.joinUrl.trim() ? input.joinUrl.trim() : null,
       illustrative: false,
+      ...imageColumns(input),
     })
     .select("id")
     .single();
@@ -288,7 +322,18 @@ export async function saveSourcedEvent(input: {
   return { saved: true as const, id };
 }
 
-export async function saveSourcedDiscussion(input: { issueId: number; body: string; type: string; placeLabel: string }) {
+export async function saveSourcedDiscussion(input: {
+  issueId: number;
+  body: string;
+  type: string;
+  placeLabel: string;
+  imageUrl?: unknown;
+  imageAlt?: unknown;
+  imageCredit?: unknown;
+  imageLicense?: unknown;
+  imageSourceUrl?: unknown;
+  imageProvider?: unknown;
+}) {
   const db = shp();
   if (!db) return { saved: false as const, error: "Supabase is not configured." };
   const body = input.body.trim();
@@ -299,7 +344,7 @@ export async function saveSourcedDiscussion(input: { issueId: number; body: stri
   if (present.error || !present.data) return { saved: false as const, error: present.error?.message ?? "That problem is no longer on the desk." };
   const type = coerceChatType(input.type);
   const kind = coercePostKind(type);
-  const { data, error } = await db.from("posts").insert({ issue_id: issueId, kind, author: "Desk", body, example: false }).select("id").single();
+  const { data, error } = await db.from("posts").insert({ issue_id: issueId, kind, author: "Desk", body, example: false, ...imageColumns(input) }).select("id").single();
   if (error || !data) return { saved: false as const, error: error?.message ?? "Could not save the post." };
   const id = Number(data.id);
   const meta = await db.from("chat_meta").insert({
@@ -393,7 +438,7 @@ export async function saveSourcedProblem(input: ProblemDraftInput) {
 }
 
 const EDITOR_COLUMNS =
-  "id, slug, status, category, title, subtitle, question, summary, urgency, severity, impact, why_now, root_causes, key_facts_and_metrics, who_is_affected, key_stakeholders, existing_efforts, tradeoffs_and_obstacles, open_questions, solution_directions, pilot_idea, success_metric, risk_note, place_label, latitude, longitude, tags, source_urls, image_url, image_alt, image_credit, featured, featured_rank, geo_level, city, state, country";
+  "id, slug, status, category, title, subtitle, question, summary, urgency, severity, impact, why_now, root_causes, key_facts_and_metrics, who_is_affected, key_stakeholders, existing_efforts, tradeoffs_and_obstacles, open_questions, solution_directions, pilot_idea, success_metric, risk_note, place_label, latitude, longitude, tags, source_urls, image_url, image_alt, image_credit, image_license, image_source_url, image_provider, featured, featured_rank, geo_level, city, state, country";
 
 export type EditorProblem = {
   id: number;
@@ -427,6 +472,9 @@ export type EditorProblem = {
   imageUrl: string;
   imageAlt: string;
   imageCredit: string;
+  imageLicense: string;
+  imageSourceUrl: string;
+  imageProvider: string;
   featured: boolean;
   featuredRank: string;
   geoLevel: GeoLevel;
@@ -498,6 +546,9 @@ export async function loadProblemEditor(id: number): Promise<EditorProblem | nul
     imageUrl: textField(row.image_url),
     imageAlt: textField(row.image_alt),
     imageCredit: textField(row.image_credit),
+    imageLicense: textField(row.image_license),
+    imageSourceUrl: textField(row.image_source_url),
+    imageProvider: textField(row.image_provider),
     featured: row.featured === true,
     featuredRank: row.featured_rank == null ? "" : String(row.featured_rank),
     geoLevel: isGeoLevel(row.geo_level) ? row.geo_level : "city",
@@ -546,7 +597,18 @@ export async function saveManualProblem(input: ProblemDraftInput, id?: number) {
 }
 
 /** Ideas live on shp.posts (kind 3) plus shp.plans. There is no shp.ideas table. */
-export async function saveSourcedIdea(input: { issueId: number; body: string; metric: string; risk: string }) {
+export async function saveSourcedIdea(input: {
+  issueId: number;
+  body: string;
+  metric: string;
+  risk: string;
+  imageUrl?: unknown;
+  imageAlt?: unknown;
+  imageCredit?: unknown;
+  imageLicense?: unknown;
+  imageSourceUrl?: unknown;
+  imageProvider?: unknown;
+}) {
   const db = shp();
   if (!db) return { saved: false as const, error: "Supabase is not configured." };
   const issueId = positiveInt(input.issueId);
@@ -555,7 +617,7 @@ export async function saveSourcedIdea(input: { issueId: number; body: string; me
   if (!body) return { saved: false as const, error: "The idea is empty." };
   const present = await db.from("issues").select("id").eq("id", issueId).maybeSingle();
   if (present.error || !present.data) return { saved: false as const, error: present.error?.message ?? "That problem is no longer on the desk." };
-  const { data: post, error } = await db.from("posts").insert({ issue_id: issueId, kind: 3, author: "Desk", body, example: false }).select("id").single();
+  const { data: post, error } = await db.from("posts").insert({ issue_id: issueId, kind: 3, author: "Desk", body, example: false, ...imageColumns(input) }).select("id").single();
   if (error || !post) return { saved: false as const, error: error?.message ?? "Could not save the idea." };
   const postId = Number(post.id);
   const { error: planError } = await db.from("plans").insert({

@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { useRef, useState, type ReactNode } from "react";
+import { ImageFinder } from "@/components/admin/image-finder";
 import type { IssueOption } from "@/lib/desk";
+import { emptyStoredImage, type StoredImage } from "@/lib/images/credit";
 import { applyGeoLevel, type GeoLevel } from "@/lib/geo";
 import type { SourcedDiscussion, SourcedIdea, SourcedLocation, SourcedMeeting, SourcedProblem } from "@/lib/ai/source";
 import { clampScore } from "@/lib/sourcing-payload";
@@ -45,7 +47,7 @@ type ProblemDraft = {
   city: string;
   state: string;
   country: string;
-};
+} & StoredImage;
 
 export function SourcingStudio({
   issues,
@@ -168,6 +170,7 @@ function ProblemSource({ disabled, model }: { disabled: boolean; model: string }
       city: geo.city ?? "",
       state: geo.state ?? "",
       country: geo.country ?? "",
+      ...emptyStoredImage(),
     }));
     drafts.replace(next);
   }
@@ -262,6 +265,20 @@ function ProblemSource({ disabled, model }: { disabled: boolean; model: string }
             </div>
             <Field label="What is at stake" value={row.stakes} rows={2} onChange={(stakes) => drafts.patch(row.draftId, { stakes })} />
             <Field label="Root causes" value={row.rootCauses} rows={2} onChange={(rootCauses) => drafts.patch(row.draftId, { rootCauses })} />
+            <ImageFinder
+              kind="problem"
+              model={model}
+              title={row.title}
+              question={row.question}
+              summary={row.summary}
+              category={row.category}
+              geoLevel={row.geoLevel}
+              city={row.city}
+              state={row.state}
+              country={row.country}
+              value={row}
+              onChange={(image) => drafts.patch(row.draftId, image)}
+            />
             <CardActions card={drafts.cards[row.draftId]} saveLabel="Save" linkLabel="Open the brief" onSave={() => drafts.saveOne(row.draftId, () => save(row))} onDismiss={() => drafts.dismiss(row.draftId)} />
           </article>
         ))}
@@ -271,7 +288,7 @@ function ProblemSource({ disabled, model }: { disabled: boolean; model: string }
 }
 
 function IdeaSource({ issues, disabled, model }: { issues: IssueOption[]; disabled: boolean; model: string }) {
-  const drafts = useDrafts<SourcedIdea & { draftId: string }>();
+  const drafts = useDrafts<SourcedIdea & StoredImage & { draftId: string }>();
   const [issueId, setIssueId] = useState(issues[0]?.id ?? 0);
   const [focus, setFocus] = useState("");
 
@@ -286,7 +303,7 @@ function IdeaSource({ issues, disabled, model }: { issues: IssueOption[]; disabl
     const payload = await response.json();
     drafts.setBusy(false);
     if (!response.ok) return drafts.setError(payload.error || "Could not source ideas.");
-    drafts.replace((payload.ideas ?? []) as SourcedIdea[]);
+    drafts.replace(((payload.ideas ?? []) as SourcedIdea[]).map((idea) => ({ ...idea, ...emptyStoredImage() })));
   }
 
   async function save(row: SourcedIdea): Promise<SaveResult> {
@@ -323,6 +340,16 @@ function IdeaSource({ issues, disabled, model }: { issues: IssueOption[]; disabl
             <Field label="Idea" value={row.body} rows={3} onChange={(body) => drafts.patch(row.draftId, { body })} />
             <Field label="What to measure" value={row.metric} onChange={(metric) => drafts.patch(row.draftId, { metric })} />
             <Field label="Tradeoff" value={row.risk} onChange={(risk) => drafts.patch(row.draftId, { risk })} />
+            <ImageFinder
+              kind="idea"
+              model={model}
+              title={row.body}
+              summary={issues.find((issue) => issue.id === issueId)?.summary || ""}
+              question={issues.find((issue) => issue.id === issueId)?.title || ""}
+              category={issues.find((issue) => issue.id === issueId)?.scope || ""}
+              value={row}
+              onChange={(image) => drafts.patch(row.draftId, image)}
+            />
             <CardActions card={drafts.cards[row.draftId]} saveLabel="Save" linkLabel="Open the problem" onSave={() => drafts.saveOne(row.draftId, () => save(row))} onDismiss={() => drafts.dismiss(row.draftId)} />
           </article>
         ))}
@@ -414,7 +441,7 @@ function LocationSource({ issues, disabled, model }: { issues: IssueOption[]; di
 }
 
 function MeetingSource({ issues, disabled, model }: { issues: IssueOption[]; disabled: boolean; model: string }) {
-  const drafts = useDrafts<SourcedMeeting & { draftId: string }>();
+  const drafts = useDrafts<SourcedMeeting & StoredImage & { draftId: string }>();
   const [issueId, setIssueId] = useState(issues[0]?.id ?? 0);
   const [hint, setHint] = useState("");
 
@@ -429,7 +456,7 @@ function MeetingSource({ issues, disabled, model }: { issues: IssueOption[]; dis
     const payload = await response.json();
     drafts.setBusy(false);
     if (!response.ok) return drafts.setError(payload.error || "Could not draft meetings.");
-    drafts.replace((payload.meetings ?? []) as SourcedMeeting[]);
+    drafts.replace(((payload.meetings ?? []) as SourcedMeeting[]).map((meeting) => ({ ...meeting, ...emptyStoredImage() })));
   }
 
   async function save(row: SourcedMeeting): Promise<SaveResult> {
@@ -491,6 +518,17 @@ function MeetingSource({ issues, disabled, model }: { issues: IssueOption[]; dis
               </select>
             </label>
             {row.online ? <Field label="Join link" value={row.joinUrl} onChange={(joinUrl) => drafts.patch(row.draftId, { joinUrl })} /> : null}
+            <ImageFinder
+              kind="meeting"
+              model={model}
+              title={row.title}
+              summary={row.agenda}
+              question={issues.find((issue) => issue.id === issueId)?.title || ""}
+              category={row.format}
+              city={row.city}
+              value={row}
+              onChange={(image) => drafts.patch(row.draftId, image)}
+            />
             <CardActions card={drafts.cards[row.draftId]} saveLabel="Save" linkLabel="Open meetings" onSave={() => drafts.saveOne(row.draftId, () => save(row))} onDismiss={() => drafts.dismiss(row.draftId)} />
           </article>
         ))}
@@ -500,7 +538,7 @@ function MeetingSource({ issues, disabled, model }: { issues: IssueOption[]; dis
 }
 
 function PostSource({ issues, disabled, model }: { issues: IssueOption[]; disabled: boolean; model: string }) {
-  const drafts = useDrafts<SourcedDiscussion & { draftId: string }>();
+  const drafts = useDrafts<SourcedDiscussion & StoredImage & { draftId: string }>();
   const [issueId, setIssueId] = useState(issues[0]?.id ?? 0);
   const [angle, setAngle] = useState("");
 
@@ -515,7 +553,7 @@ function PostSource({ issues, disabled, model }: { issues: IssueOption[]; disabl
     const payload = await response.json();
     drafts.setBusy(false);
     if (!response.ok) return drafts.setError(payload.error || "Could not draft posts.");
-    drafts.replace((payload.posts ?? []) as SourcedDiscussion[]);
+    drafts.replace(((payload.posts ?? []) as SourcedDiscussion[]).map((post) => ({ ...post, ...emptyStoredImage() })));
   }
 
   async function save(row: SourcedDiscussion): Promise<SaveResult> {
@@ -559,6 +597,17 @@ function PostSource({ issues, disabled, model }: { issues: IssueOption[]; disabl
             </label>
             <Field label="Post" value={row.body} rows={5} onChange={(body) => drafts.patch(row.draftId, { body })} />
             <Field label="Place" value={row.placeLabel} onChange={(placeLabel) => drafts.patch(row.draftId, { placeLabel })} placeholder="Optional" />
+            <ImageFinder
+              kind="post"
+              model={model}
+              title={row.body}
+              summary={issues.find((issue) => issue.id === issueId)?.summary || ""}
+              question={issues.find((issue) => issue.id === issueId)?.title || ""}
+              category={row.type}
+              city={row.placeLabel}
+              value={row}
+              onChange={(image) => drafts.patch(row.draftId, image)}
+            />
             <CardActions card={drafts.cards[row.draftId]} saveLabel="Save" linkLabel="Open the problem" onSave={() => drafts.saveOne(row.draftId, () => save(row))} onDismiss={() => drafts.dismiss(row.draftId)} />
           </article>
         ))}

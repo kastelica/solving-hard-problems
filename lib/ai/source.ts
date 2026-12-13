@@ -151,6 +151,10 @@ export const sourcingOutputSchemas = {
   social: postSchema,
 } as const;
 
+export async function generateStructured<T>(schema: z.ZodType<T>, prompt: string, model?: string): Promise<T> {
+  return structured(schema, prompt, model);
+}
+
 async function structured<T>(schema: z.ZodType<T>, prompt: string, model?: string): Promise<T> {
   if (!(await gatewayGenerateEnabled())) {
     throw new Error(gatewaySetupMessage());

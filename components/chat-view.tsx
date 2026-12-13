@@ -8,6 +8,8 @@ import { geoBadge, type GeoLevel } from "@/lib/geo";
 import { findPlace, matchesScope, placeCatalog, placeChoiceFromGeo, type PlaceChoice } from "@/lib/places";
 import { CircleHelp, Star } from "lucide-react";
 import { CompactToolbar } from "./compact-toolbar";
+import { RecordPhoto } from "./problem-photo";
+import { formatPhotoCredit } from "@/lib/images/credit";
 import { PlaceSelect } from "./place-select";
 import { GeoLabel } from "./geo-label";
 import { MiniMap } from "./mini-map";
@@ -166,6 +168,7 @@ export function ChatView() {
                       </div>
                       {messagePlace(meta, catalog, data.locations) ? <div className="msgPlace">{messagePlace(meta, catalog, data.locations)}</div> : null}
                       <p>{post.body}</p>
+                      <RecordPhoto src={post.imageUrl} alt="" credit={formatPhotoCredit(post)} sourceUrl={post.imageSourceUrl} />
                       <div className="verbs">
                         <button type="button" onClick={() => togglePin(post.id)}>{user.pins.includes(post.id) ? "Unpin" : "Pin"}</button>
                         <button type="button" onClick={() => open({ type: "ideaForm", problemId: issue.id, draft: post.body, sources: [post.id] })}>Build an idea</button>

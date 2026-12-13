@@ -146,6 +146,7 @@ dialog.dossier::backdrop{background:#142f40b8}
 .featuredCover,.curationPreview{display:block;aspect-ratio:16/10;border-radius:8px;overflow:hidden;background:#f3ead6}
 .featuredCover img,.featuredCover .photoFallback,.curationPreview img,.curationPreview .photoFallback,.briefBanner img,.briefBanner .photoFallback,.cardPhoto,.boardPhoto,.compactThumb{width:100%;height:100%;object-fit:cover;display:block}
 .photoFallback{background:radial-gradient(120% 90% at 100% 0%,#f6d7c4 0%,transparent 52%),linear-gradient(165deg,#fbf6ea 0%,#f0e2cc 55%,#e4cbb6 100%)}
+.featuredCredit{color:#6d6458;font-size:12px;line-height:1.35}
 .featuredKicker{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center}
 .featuredPlace,.geoCaption{color:#6d6458;font-size:13px;font-weight:550;line-height:1.35}
 .geoLabel{display:inline-flex;flex-wrap:wrap;gap:6px 10px;align-items:baseline}
@@ -314,6 +315,26 @@ a.briefPill,a.briefPill:visited,a.briefPill:hover{color:var(--ink);text-decorati
   .directoryCard{grid-template-columns:1fr}
   .directoryArt,.problemThumb.cardPhoto{width:min(100%,16rem)}
 }
+
+.imageFinder,.bulkImages{display:grid;gap:10px;margin:8px 0 12px}
+.finderBar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.finderBar input{flex:1 1 180px;width:auto;min-width:0;background:#fffdf5;border:1px solid var(--line);border-radius:8px;min-height:38px;padding:8px 10px}
+.finderChosen,.recordPhoto{display:grid;gap:6px;margin:0}
+.finderPreview{display:block;width:min(100%,280px);aspect-ratio:16/10;border-radius:8px;overflow:hidden;background:#f3ead6}
+.finderPreview img,.finderPreview .photoFallback,.recordPhoto img{width:100%;height:100%;object-fit:cover;display:block}
+.recordPhoto img{border-radius:8px;max-height:220px}
+.finderChosen figcaption,.recordPhoto figcaption,.candidateCard small{color:#6d6458;font-size:12px;line-height:1.35}
+.finderResults{display:grid;gap:10px}
+.queryChips{display:flex;flex-wrap:wrap;gap:6px}
+.queryChip{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:999px;background:#fffef8}
+.queryChip button{min-height:32px;padding:0 4px 0 12px;font-size:13px}
+.queryChip .chipX{padding:0 10px 0 4px;color:#6d6458}
+.candidateGrid,.bulkProposals{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
+.candidateCard{display:grid;gap:6px;align-content:start;width:100%;background:#fffef8;border:1px solid var(--line);border-radius:8px;padding:6px;text-align:left;color:inherit}
+.candidateCard img,.bulkProposal .photoFallback{width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:6px;background:#f3ead6}
+.candidateCard[aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.bulkProposal{grid-template-columns:120px minmax(0,1fr);align-items:center}
+.bulkProposal img,.bulkProposal .photoFallback{width:120px}
 
 @media print{
   header,footer,.actionBar,.utilities,nav{display:none}
