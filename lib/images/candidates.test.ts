@@ -3,8 +3,7 @@ import test from "node:test";
 import { zodSchema } from "ai";
 import type { ZodType } from "zod";
 import { formatPhotoCredit, imageColumns } from "@/lib/images/credit";
-import { imageFinderSchemas } from "@/lib/images/queries";
-import { concreteQueries } from "@/lib/images/queries";
+import { assembleQueries, concreteQueries, imageFinderSchemas, queryPrompt } from "@/lib/images/queries";
 import { isFetchableHttps, rejectReason } from "@/lib/images/search";
 
 function assertRequiredMatchesProperties(schema: unknown, path: string) {
@@ -31,7 +30,32 @@ test("image finder schemas require every property", () => {
   }
 });
 
-test("concrete queries name a place and drop abstract wording", () => {
+const PFAS = {
+  title: "'Forever chemicals' in drinking water",
+  question: "How do forever chemicals get into the tap?",
+  keywords: "drinking water",
+  geoLevel: "country",
+  city: "",
+  state: "",
+  country: "United States",
+};
+
+test("PFAS fallback queries use the keywords and do not invent a city", () => {
+  const queries = concreteQueries(PFAS);
+  const prompt = queryPrompt(PFAS, 1);
+  assert.equal(queries[0], "drinking water");
+  assert.ok(queries.every((query) => /drinking water/i.test(query)));
+  assert.equal(/chicago|boston|san francisco|seattle/i.test(queries.join(" ")), false);
+  assert.match(prompt, /drinking water/i);
+  assert.match(prompt, /do not name a city/i);
+  assert.equal(/chicago|boston|san francisco|seattle/i.test(prompt), false);
+  const merged = assembleQueries(PFAS, ["Chicago river shoreline water", "drinking water treatment plant"]);
+  assert.equal(merged[0], "drinking water");
+  assert.equal(merged.includes("Chicago river shoreline water"), false);
+  assert.ok(merged.includes("drinking water treatment plant"));
+});
+
+test("a city on the record can be used and a missing city is not invented", () => {
   const queries = concreteQueries({
     title: "Housing crisis near trolley apartments",
     category: "Housing",
@@ -40,7 +64,9 @@ test("concrete queries name a place and drop abstract wording", () => {
     country: "United States",
   });
   assert.ok(queries.length >= 2);
-  assert.match(queries[0], /San Diego/);
+  assert.match(queries.join(" "), /San Diego/);
+  assert.equal(queries[0].toLowerCase().startsWith("san diego"), false);
+  assert.equal(/chicago|boston|seattle/i.test(queries.join(" ")), false);
   assert.equal(queries.some((query) => /crisis|community|inequality/i.test(query)), false);
 });
 
@@ -53,6 +79,12 @@ test("photo filter keeps a wide landscape and drops maps, flags, portraits, and 
   assert.equal(rejectReason({ title: "Bridge", mime: "image/svg+xml", width: 2000, height: 1200, url: "https://upload.wikimedia.org/b.svg" }), "svg");
   assert.equal(rejectReason({ title: "Bridge", mime: "image/jpeg", width: 800, height: 500, url: "https://upload.wikimedia.org/b.jpg" }), "narrow");
   assert.equal(rejectReason({ title: "Bridge", mime: "image/jpeg", width: 1600, height: 2000, url: "https://upload.wikimedia.org/b.jpg" }), "not-landscape");
+  const wide = { mime: "image/jpeg", width: 2000, height: 1200, url: "https://upload.wikimedia.org/a.jpg" };
+  assert.equal(rejectReason({ ...wide, title: "MODIS satellite image of the coast" }), "archival");
+  assert.equal(rejectReason({ ...wide, title: "Vintage postcard of the harbor" }), "archival");
+  assert.equal(rejectReason({ ...wide, title: "Engraving of a waterworks" }), "archival");
+  assert.equal(rejectReason({ ...wide, title: "Scan of a historical document" }), "archival");
+  assert.equal(rejectReason({ ...wide, title: "Vintage postcard of the harbor", keywords: "postcard" }), null);
 });
 
 test("credit line names the artist, license, and provider", () => {
