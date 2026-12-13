@@ -22,20 +22,22 @@ export function GeoLevelPills({
   onNear?: (near: boolean) => void;
 }) {
   return (
-    <div className="geoPills" role="group" aria-label="Geography">
-      {LEVELS.map(([value, label]) => (
-        <button
-          key={value}
-          type="button"
-          aria-pressed={!near && level === value}
-          onClick={() => {
-            onNear?.(false);
-            onLevel(value);
-          }}
-        >
-          {label}
-        </button>
-      ))}
+    <div className="geoCluster">
+      <div className="geoPills" role="group" aria-label="Geography">
+        {LEVELS.map(([value, label]) => (
+          <button
+            key={value}
+            type="button"
+            aria-pressed={!near && level === value}
+            onClick={() => {
+              onNear?.(false);
+              onLevel(value);
+            }}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
       {onNear ? (
         <button type="button" className="geoNear" aria-pressed={near} onClick={() => onNear(!near)}>
           Near me

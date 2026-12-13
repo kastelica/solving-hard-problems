@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { useCommunity } from "@/lib/store";
-import { TRACKING, compareIssues, ideasFor, upcomingEvents } from "@/lib/model";
+import { TRACKING, compareIssues, ideasFor } from "@/lib/model";
 import { geoBadge, readGeoQuery, type GeoLevel } from "@/lib/geo";
 import { findPlace, matchesScope, placeCatalog, type PlaceChoice } from "@/lib/places";
 import type { Issue, LayoutMode } from "@/lib/types";
@@ -135,10 +135,9 @@ function columnOf(row: { id: number }, group: "stage" | "topic") {
 }
 
 function ProblemRow({ issue, layout, saved, onSave, column, onMove }: { issue: Issue; layout: LayoutMode; saved: boolean; onSave: () => void; column: number; onMove: (column: number) => void }) {
-  const { data, user } = useCommunity();
+  const { data } = useCommunity();
   const place = data.locations[`p${issue.id}`];
   const ideas = ideasFor(data, issue.id);
-  const next = upcomingEvents(data).find((event) => event.issueId === issue.id);
   if (layout === "List" || layout === "Board") {
     const title = (
       <div>
@@ -195,27 +194,36 @@ function ProblemRow({ issue, layout, saved, onSave, column, onMove }: { issue: I
       </article>
     );
   }
+  const chatCount = data.posts.filter((post) => post.issueId === issue.id && post.kind !== 3).length;
+  const mapHref = place ? `/map?at=${place.id}&focus=${issue.id}` : `/map?geo=${issue.geoLevel}&focus=${issue.id}`;
   return (
-    <article className="problem directoryCard">
-      <Link href={`/problems/${issue.id}`} className="directoryArt">
+    <article className="problemCard">
+      <Link href={`/problems/${issue.id}`} className="problemCardArt" aria-label={issue.title}>
         <ProblemThumb issue={issue} variant="card" />
       </Link>
-      <div className="subject">
+      <div className="problemCardBody">
         <span className="scopeBadge">{geoBadge(issue)}</span>
         <h3>
           <Link href={`/problems/${issue.id}`}>{issue.title}</Link>
         </h3>
         <p>{issue.question}</p>
-        <div className="actions">
-          <Link href={`/chat?room=${issue.id}`}>Chat · {data.posts.filter((post) => post.issueId === issue.id && post.kind !== 3).length}</Link>
-          <Link href={`/problems/${issue.id}?tab=3`}>{ideas.length ? `${ideas.length} ${ideas.length === 1 ? "idea" : "ideas"}` : "Share idea"}</Link>
-          {place ? <Link href={`/map?at=${place.id}&focus=${issue.id}`}>View on SHP Map</Link> : null}
+        <div className="problemCardTools">
+          <span className="urgency" aria-label={`Urgency ${issue.urgency} of 5`}>
+            {Array.from({ length: 5 }, (_, index) => (
+              <i key={index} data-on={index < issue.urgency ? "true" : "false"} />
+            ))}
+            <span>Urgency {issue.urgency}/5</span>
+          </span>
+          <button type="button" className={saved ? "marked" : ""} onClick={onSave}>
+            {saved ? "Saved" : "Save"}
+          </button>
+        </div>
+        <div className="problemCardLinks">
+          <Link href={`/chat?room=${issue.id}`}>Chat · {chatCount}</Link>
+          <Link href={`/problems/${issue.id}?tab=3`}>Share idea</Link>
+          <Link href={mapHref}>View on SHP Map</Link>
         </div>
       </div>
-      <div className="nextStep">{next ? `Meeting · ${next.title}` : `Urgency ${issue.urgency}/5`}</div>
-      <button type="button" onClick={onSave}>
-        {saved ? "Saved" : "Save"}
-      </button>
     </article>
   );
 }

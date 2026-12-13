@@ -11,6 +11,7 @@ export function Modal({
   children,
   footer,
   wide,
+  compact,
 }: {
   eyebrow?: string;
   title: string;
@@ -19,6 +20,7 @@ export function Modal({
   children: ReactNode;
   footer?: ReactNode;
   wide?: boolean;
+  compact?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -42,7 +44,7 @@ export function Modal({
   return (
     <dialog
       ref={ref}
-      className={wide ? "dossier wide" : "dossier"}
+      className={["dossier", wide ? "wide" : "", compact ? "compact" : ""].filter(Boolean).join(" ")}
       aria-labelledby={titleId}
       onMouseDown={(event) => {
         if (event.target === ref.current) closeRef.current();
