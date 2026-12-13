@@ -1,3 +1,4 @@
+import { isHttpsPhoto } from "./photos";
 import { supabaseAdmin } from "./repository";
 
 export type OutreachStatus = "researching" | "drafted" | "contacted" | "replied" | "partnered";
@@ -79,6 +80,190 @@ export async function overviewCounts() {
     outreach: outreach.count ?? 0,
     promo: promo.count ?? 0,
   };
+}
+
+export type IssueCuration = {
+  id: number;
+  title: string;
+  scope: string;
+  siteScope: string | null;
+  placeLabel: string | null;
+  question: string;
+  featured: boolean;
+  featuredRank: number | null;
+  imageUrl: string | null;
+  imageAlt: string | null;
+  imageCredit: string | null;
+};
+
+export async function listIssueCuration(): Promise<{ configured: boolean; issues: IssueCuration[]; error: string | null }> {
+  const db = shp();
+  if (!db) return { configured: false, issues: [], error: null };
+  const { data, error } = await db
+    .from("issues")
+    .select("id, title, scope, site_scope, place_label, question, featured, featured_rank, image_url, image_alt, image_credit")
+    .order("title");
+  if (error) return { configured: true, issues: [], error: error.message };
+  return {
+    configured: true,
+    error: null,
+    issues: (data ?? []).map((row) => ({
+      id: Number(row.id),
+      title: String(row.title),
+      scope: String(row.scope ?? ""),
+      siteScope: (row.site_scope as string | null) ?? null,
+      placeLabel: (row.place_label as string | null) ?? null,
+      question: String(row.question ?? ""),
+      featured: row.featured === true,
+      featuredRank: row.featured_rank == null ? null : Number(row.featured_rank),
+      imageUrl: (row.image_url as string | null) ?? null,
+      imageAlt: (row.image_alt as string | null) ?? null,
+      imageCredit: (row.image_credit as string | null) ?? null,
+    })),
+  };
+}
+
+function cleanText(value: unknown, max: number) {
+  if (value == null) return null;
+  const text = String(value).trim();
+  if (!text) return null;
+  if (text.length > max) return new Error(`Keep this under ${max} characters.`);
+  return text;
+}
+
+export async function updateIssueCuration(id: number, body: Record<string, unknown>) {
+  const db = shp();
+  if (!db) return { saved: false as const, error: "Supabase is not configured." };
+  const row: Record<string, unknown> = {};
+  if ("featured" in body) {
+    if (typeof body.featured !== "boolean") return { saved: false as const, error: "Featured must be on or off." };
+    row.featured = body.featured;
+  }
+  if ("featuredRank" in body) {
+    if (body.featuredRank == null || body.featuredRank === "") row.featured_rank = null;
+    else {
+      const rank = Number(body.featuredRank);
+      if (!Number.isInteger(rank) || rank < 1 || rank > 6) return { saved: false as const, error: "Featured rank is a number from 1 to 6." };
+      row.featured_rank = rank;
+    }
+  }
+  if ("imageUrl" in body) {
+    const url = cleanText(body.imageUrl, 2000);
+    if (url instanceof Error) return { saved: false as const, error: url.message };
+    if (url && !isHttpsPhoto(url)) return { saved: false as const, error: "Image URL must be an https link." };
+    row.image_url = url;
+  }
+  if ("imageAlt" in body) {
+    const alt = cleanText(body.imageAlt, 300);
+    if (alt instanceof Error) return { saved: false as const, error: alt.message };
+    row.image_alt = alt;
+  }
+  if ("imageCredit" in body) {
+    const credit = cleanText(body.imageCredit, 300);
+    if (credit instanceof Error) return { saved: false as const, error: credit.message };
+    row.image_credit = credit;
+  }
+  if (!Object.keys(row).length) return { saved: false as const, error: "Nothing to save." };
+  const { data, error } = await db
+    .from("issues")
+    .update(row)
+    .eq("id", id)
+    .select("id, title, scope, site_scope, place_label, question, featured, featured_rank, image_url, image_alt, image_credit")
+    .maybeSingle();
+  if (error || !data) return { saved: false as const, error: error?.message ?? "Problem not found." };
+  const issue: IssueCuration = {
+    id: Number(data.id),
+    title: String(data.title),
+    scope: String(data.scope ?? ""),
+    siteScope: (data.site_scope as string | null) ?? null,
+    placeLabel: (data.place_label as string | null) ?? null,
+    question: String(data.question ?? ""),
+    featured: data.featured === true,
+    featuredRank: data.featured_rank == null ? null : Number(data.featured_rank),
+    imageUrl: (data.image_url as string | null) ?? null,
+    imageAlt: (data.image_alt as string | null) ?? null,
+    imageCredit: (data.image_credit as string | null) ?? null,
+  };
+  return { saved: true as const, issue };
+}
+
+const DISCUSSION_KIND: Record<string, number> = { Message: 0, Question: 0, Evidence: 1, Concern: 2, Action: 4 };
+
+export async function saveSourcedEvent(input: {
+  issueId: number;
+  title: string;
+  agenda: string;
+  format: number;
+  startsAt: string;
+  venue: string;
+  city: string;
+  online: boolean;
+  joinUrl: string;
+  latitude: number | null;
+  longitude: number | null;
+}) {
+  const db = shp();
+  if (!db) return { saved: false as const, error: "Supabase is not configured." };
+  const title = input.title.trim();
+  if (!title) return { saved: false as const, error: "Add a meeting title." };
+  const issueId = Number(input.issueId);
+  if (!Number.isInteger(issueId)) return { saved: false as const, error: "Pick a problem." };
+  const when = new Date(input.startsAt);
+  if (Number.isNaN(when.getTime())) return { saved: false as const, error: "Set a real date and time." };
+  const format = Math.min(3, Math.max(0, Math.round(Number(input.format))));
+  const today = new Date();
+  const dayOffset = Math.round((Date.UTC(when.getFullYear(), when.getMonth(), when.getDate()) - Date.UTC(today.getFullYear(), today.getMonth(), today.getDate())) / 86400000);
+  const place = [input.venue.trim(), input.city.trim()].filter(Boolean).join(", ");
+  const agenda = [input.agenda.trim(), !input.online && place ? `Place: ${place}` : ""].filter(Boolean).join("\n\n");
+  const { data, error } = await db
+    .from("events")
+    .insert({
+      title,
+      format,
+      starts_at: when.toISOString(),
+      day_offset: dayOffset,
+      hour: when.getHours(),
+      minute: when.getMinutes(),
+      issue_id: issueId,
+      agenda: agenda || null,
+      online: Boolean(input.online),
+      join_url: input.online && input.joinUrl.trim() ? input.joinUrl.trim() : null,
+      illustrative: false,
+    })
+    .select("id")
+    .single();
+  if (error || !data) return { saved: false as const, error: error?.message ?? "Could not save the meeting." };
+  const id = Number(data.id);
+  const lat = finiteCoord(input.latitude, -90, 90);
+  const lng = finiteCoord(input.longitude, -180, 180);
+  if (lat != null && lng != null) {
+    await db.from("locations").upsert({ id: `m${id}`, label: place || title, lat, lng, kind: "meeting" });
+  }
+  return { saved: true as const, id };
+}
+
+export async function saveSourcedDiscussion(input: { issueId: number; body: string; type: string; placeLabel: string }) {
+  const db = shp();
+  if (!db) return { saved: false as const, error: "Supabase is not configured." };
+  const body = input.body.trim();
+  if (!body) return { saved: false as const, error: "The post is empty." };
+  const issueId = Number(input.issueId);
+  if (!Number.isInteger(issueId)) return { saved: false as const, error: "Pick a problem." };
+  const type = DISCUSSION_KIND[input.type] != null ? input.type : "Message";
+  const { data, error } = await db.from("posts").insert({ issue_id: issueId, kind: DISCUSSION_KIND[type], author: "Desk", body, example: false }).select("id").single();
+  if (error || !data) return { saved: false as const, error: error?.message ?? "Could not save the post." };
+  const id = Number(data.id);
+  const meta = await db.from("chat_meta").insert({
+    post_id: id,
+    type,
+    resolved: false,
+    example: false,
+    parent_post_id: null,
+    place_id: null,
+    place_label: input.placeLabel.trim() || null,
+  });
+  if (meta.error) return { saved: false as const, error: meta.error.message };
+  return { saved: true as const, id };
 }
 
 export async function listIssues(): Promise<IssueOption[]> {

@@ -46,6 +46,11 @@ export type Issue = {
   lastReviewed?: string | null;
   backgroundUrl: string | null;
   illustrative: boolean;
+  imageUrl: string | null;
+  imageAlt: string | null;
+  imageCredit: string | null;
+  featured: boolean;
+  featuredRank: number | null;
 };
 
 export type Post = {

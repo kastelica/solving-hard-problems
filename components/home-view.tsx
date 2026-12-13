@@ -7,7 +7,8 @@ import { ArrowRight } from "lucide-react";
 import { useCommunity } from "@/lib/store";
 import { useViewer } from "@/lib/viewer";
 import { firstName } from "@/lib/member";
-import { clip, eventWhen, formatWhen, ideasFor, issueLinks, openQuestions, roomPosts, sceneFor, upcomingEvents } from "@/lib/model";
+import { CoverFrame } from "@/components/problem-photo";
+import { clip, eventWhen, featuredIssues, formatWhen, ideasFor, issueLinks, openQuestions, roomPosts, sceneFor, upcomingEvents } from "@/lib/model";
 
 const SCOPES = ["San Diego", "California", "National"] as const;
 
@@ -28,6 +29,7 @@ export function HomeView() {
     })[0];
   }, [data]);
   const spotlightQuestion = spotlight ? openQuestions(data, spotlight.id)[0] : undefined;
+  const featured = useMemo(() => featuredIssues(data.issues), [data.issues]);
 
   function search(event: FormEvent) {
     event.preventDefault();
@@ -88,6 +90,34 @@ export function HomeView() {
           {ready && data.issues.length ? <p className="heroMeta">{deskLine(data.issues, pilots.length, upcomingEvents(data, now).length, questions.length)}</p> : null}
         </div>
       </section>
+      {ready && featured.length ? (
+        <section className="wrap featuredShelf" aria-labelledby="featured-heading">
+          <div className="between featuredHead">
+            <h2 id="featured-heading">Featured problems</h2>
+            <Link href="/problems" className="textLink">
+              Explore all <ArrowRight aria-hidden />
+            </Link>
+          </div>
+          <div className="featuredGrid">
+            {featured.map((issue) => {
+              const place = issue.placeLabel || data.locations[`p${issue.id}`]?.label;
+              const scope = (issue.siteScope || issue.scope || "Problem").toUpperCase();
+              const excerpt = (issue.summary || issue.question || "").replace(/\s+/g, " ").trim();
+              return (
+                <Link key={issue.id} href={`/problems/${issue.id}`} className="featuredCard">
+                  <CoverFrame src={issue.imageUrl} alt={issue.imageAlt || ""} />
+                  <span className="featuredKicker">
+                    <span className="scopeBadge">{scope}</span>
+                    {place ? <span className="featuredPlace">{place}</span> : null}
+                  </span>
+                  <h3>{issue.title}</h3>
+                  <p className="featuredExcerpt">{excerpt}</p>
+                </Link>
+              );
+            })}
+          </div>
+        </section>
+      ) : null}
       {ready && spotlight ? (
         <section className="wrap attention">
           <article className="spotlight">
@@ -114,7 +144,7 @@ export function HomeView() {
       <div className="wrap grid">
         <section>
           <div className="between">
-            <h2>Featured problems</h2>
+            <h2>{featured.length ? "On the desk" : "Featured problems"}</h2>
             <Link href="/problems" className="textLink">
               Explore all <ArrowRight aria-hidden />
             </Link>

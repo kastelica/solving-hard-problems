@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { saveSourcedIdea, saveSourcedLocation, saveSourcedProblem } from "@/lib/desk";
+import { saveSourcedDiscussion, saveSourcedEvent, saveSourcedIdea, saveSourcedLocation, saveSourcedProblem } from "@/lib/desk";
 import { requireAdminApi } from "../guard";
 
 export const dynamic = "force-dynamic";
@@ -33,6 +33,33 @@ export async function POST(request: Request) {
       body: String(idea.body || "").trim(),
       metric: String(idea.metric || ""),
       risk: String(idea.risk || ""),
+    });
+    return NextResponse.json(result, { status: result.saved ? 200 : 400 });
+  }
+  if (body.kind === "meeting") {
+    const meeting = body.meeting ?? {};
+    const result = await saveSourcedEvent({
+      issueId: Number(body.issueId),
+      title: String(meeting.title || ""),
+      agenda: String(meeting.agenda || ""),
+      format: Number(meeting.format),
+      startsAt: String(meeting.startsAt || ""),
+      venue: String(meeting.venue || ""),
+      city: String(meeting.city || ""),
+      online: Boolean(meeting.online),
+      joinUrl: String(meeting.joinUrl || ""),
+      latitude: numberOrNull(meeting.latitude),
+      longitude: numberOrNull(meeting.longitude),
+    });
+    return NextResponse.json(result, { status: result.saved ? 200 : 400 });
+  }
+  if (body.kind === "post") {
+    const post = body.post ?? {};
+    const result = await saveSourcedDiscussion({
+      issueId: Number(body.issueId),
+      body: String(post.body || ""),
+      type: String(post.type || "Message"),
+      placeLabel: String(post.placeLabel || ""),
     });
     return NextResponse.json(result, { status: result.saved ? 200 : 400 });
   }

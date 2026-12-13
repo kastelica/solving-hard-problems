@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { saveProfile } from "@/lib/auth";
 import { normalizeHandle, safeNext, validHandle } from "@/lib/member";
+import { siteOrigin } from "@/lib/origin";
 import { createAuthServer } from "@/lib/supabase/server";
 
 export async function registerAction(formData: FormData) {
@@ -17,10 +18,12 @@ export async function registerAction(formData: FormData) {
   if (handleRaw && !validHandle(handleRaw)) redirect("/register?error=handle");
   const supabase = await createAuthServer();
   if (!supabase) redirect("/register?error=config");
+  const origin = await siteOrigin();
+  const emailRedirectTo = `${origin}/auth/callback?next=${encodeURIComponent(next)}`;
   const { data, error } = await supabase.auth.signUp({
     email,
     password,
-    options: { data: { display_name: displayName } },
+    options: { data: { display_name: displayName }, emailRedirectTo },
   });
   if (error || !data.user) {
     const exists = /already/i.test(error?.message ?? "");

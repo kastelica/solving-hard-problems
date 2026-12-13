@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
-import { emptyCommunity, nextId, sampleCommunity } from "./model";
+import { emptyCommunity, nextId, presentCommunity, sampleCommunity } from "./model";
 import type { Community, DialogState, EventRec, LayoutMode, MessageType, Pin, Plan, Post, UserState, VoteChoice } from "./types";
 
 const STORAGE = "shp-community-v1";
@@ -151,14 +151,14 @@ export function Providers({ children }: { children: React.ReactNode }) {
       const baseUser = { ...defaultUser(), ...local?.user, layouts: { ...defaultUser().layouts, ...layouts, ...local?.user?.layouts } };
       if (payload?.source === "supabase") {
         setSource("supabase");
-        setData(payload.data);
+        setData(presentCommunity(payload.data));
         setUser({ ...baseUser, votes: { ...baseUser.votes, ...payload.mine.votes }, rsvp: payload.mine.rsvps, pledge: payload.mine.pledge });
       } else if (payload?.data) {
         setSource("sample");
-        setData(payload.data);
+        setData(presentCommunity(payload.data));
         setUser(baseUser);
       } else if (local?.data) {
-        setData(local.data);
+        setData(presentCommunity(local.data));
         setUser(baseUser);
       } else {
         setData(sampleCommunity());
@@ -293,6 +293,11 @@ export function Providers({ children }: { children: React.ReactNode }) {
           impact: input.impact,
           backgroundUrl: null,
           illustrative: false,
+          imageUrl: null,
+          imageAlt: null,
+          imageCredit: null,
+          featured: false,
+          featuredRank: null,
         };
         patchData((current) => {
           const edges = input.related != null && input.why ? [...current.edges, { from: id, to: input.related, reason: input.why }] : current.edges;

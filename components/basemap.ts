@@ -2,7 +2,6 @@ export type BasemapName = "Map" | "Satellite" | "Terrain";
 
 export const BASEMAPS: BasemapName[] = ["Map", "Satellite", "Terrain"];
 
-const carto = "© OpenStreetMap © CARTO";
 const esri = "Tiles © Esri";
 
 export function markerHtml(kind: number) {
@@ -15,19 +14,14 @@ export function markerHtml(kind: number) {
 }
 
 export function addBasemap(leaflet: typeof import("leaflet"), map: import("leaflet").Map, name: BasemapName) {
-  const streets = leaflet.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
-    subdomains: "abcd",
-    maxZoom: 20,
-    attribution: carto,
-  });
-  const imagery = leaflet.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
+  const streets = leaflet.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", {
     maxZoom: 19,
     attribution: esri,
   });
-  const labels = leaflet.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", {
+  const satellite = leaflet.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
     maxZoom: 19,
+    attribution: esri,
   });
-  const satellite = leaflet.layerGroup([imagery, labels]);
   const terrain = leaflet.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}", {
     maxZoom: 19,
     attribution: esri,

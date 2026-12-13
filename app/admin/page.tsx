@@ -1,11 +1,12 @@
-import { gatewayConfigured, gatewayModel, gatewaySetupMessage } from "@/lib/ai/source";
+import { gatewayConfigured, gatewayGenerateEnabled, gatewayModel, gatewaySetupMessage, onVercelDeployment } from "@/lib/ai/source";
 import { integrationStatus, overviewCounts } from "@/lib/desk";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminHome() {
   const [counts, integrations] = await Promise.all([overviewCounts(), Promise.resolve(integrationStatus())]);
-  const ai = gatewayConfigured();
+  const [ai, configured] = await Promise.all([gatewayGenerateEnabled(), gatewayConfigured()]);
+  const onVercel = onVercelDeployment();
   return (
     <section>
       <p className="eyebrow">Desk</p>
@@ -24,7 +25,9 @@ export default async function AdminHome() {
         <Stat label="Promo posts" value={counts.promo} />
       </dl>
       <h2>Vercel AI Gateway</h2>
-      <p className={ai ? "statusOk" : "authNote"}>{ai ? `Connected. Model ${gatewayModel()}.` : gatewaySetupMessage()}</p>
+      <p className={ai ? "statusOk" : "authNote"}>
+        {configured ? `Connected. Model ${gatewayModel()}.` : onVercel ? `Available on this deployment. The gateway token is read on each request. Model ${gatewayModel()}.` : gatewaySetupMessage()}
+      </p>
       <h2>Integrations</h2>
       <ul className="statusList">
         <li>
