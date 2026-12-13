@@ -6,6 +6,7 @@ import { useMemo, useState } from "react";
 import { useCommunity } from "@/lib/store";
 import { PROBLEM_SCOPES, TRACKING, ideasFor, miles, sceneFor, upcomingEvents } from "@/lib/model";
 import type { Issue, LayoutMode } from "@/lib/types";
+import { Plus } from "lucide-react";
 import { PageFrame } from "./filters-panel";
 
 export function ProblemsView() {
@@ -50,17 +51,17 @@ export function ProblemsView() {
         title="Problems"
         activeCount={activeCount}
         action={
-          <button className="primary" type="button" onClick={() => open({ type: "problem" })}>
-            + Add
-          </button>
+          <div className="row">
+            <Link className="outline" href="/connections">
+              Problem map
+            </Link>
+            <button className="primary" type="button" onClick={() => open({ type: "problem" })}>
+              <Plus aria-hidden /> Add
+            </button>
+          </div>
         }
         controls={
           <>
-            <div className="row">
-              <Link className="outline" href="/connections">
-                Problem map
-              </Link>
-            </div>
             <div className="catalogueTools">
         <div className="scopes">
           {PROBLEM_SCOPES.map((item) => (

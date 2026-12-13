@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useCommunity } from "@/lib/store";
 import { STAGES } from "@/lib/model";
 import { ViewBar } from "./problems-view";
+import { Plus } from "lucide-react";
 import { PageFrame } from "./filters-panel";
 import type { Post } from "@/lib/types";
 
@@ -40,7 +41,7 @@ export function IdeasView() {
         activeCount={activeCount}
         action={
           <button type="button" className="primary" onClick={() => open({ type: "pick", intent: "idea" })}>
-            + Add
+            <Plus aria-hidden /> Add
           </button>
         }
         controls={

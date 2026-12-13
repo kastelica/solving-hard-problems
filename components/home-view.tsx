@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FormEvent, useMemo, useState } from "react";
+import { ArrowRight } from "lucide-react";
 import { useCommunity } from "@/lib/store";
 import { clip, eventWhen, formatWhen, ideasFor, issueLinks, openQuestions, roomPosts, sceneFor, upcomingEvents } from "@/lib/model";
 
@@ -122,7 +123,7 @@ export function HomeView() {
           <div className="between">
             <h2>Featured problems</h2>
             <Link href="/problems" className="textLink">
-              Explore all
+              Explore all <ArrowRight aria-hidden />
             </Link>
           </div>
           {[0, 1, 2].map((id) => {
@@ -168,10 +169,10 @@ export function HomeView() {
                   </div>
                   <div className="dates">
                     <Link href={next ? `/meetings?event=${next.id}` : `/meetings?issue=${id}`} className="featureLabel">
-                      {next ? "Upcoming meeting →" : "Plan a meeting →"}
+                      {next ? "Upcoming meeting" : "Plan a meeting"} →
                     </Link>
                     {next ? (
-                      <span>
+                      <span className="nextTime">
                         {formatWhen(eventWhen(next, now), { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
                         {next.online ? " · Online" : ""}
                       </span>
@@ -188,7 +189,7 @@ export function HomeView() {
           <div className="between">
             <h2>Upcoming meetings</h2>
             <Link href="/meetings" className="textLink">
-              View all
+              View all <ArrowRight aria-hidden />
             </Link>
           </div>
           <div className="panel">
