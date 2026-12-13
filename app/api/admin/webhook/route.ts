@@ -17,7 +17,7 @@ export async function POST(request: Request) {
     site: "https://solvinghardproblems.online",
     post: post
       ? { id: post.id, platform: post.platform, status: post.status, body: post.body, url: post.linkUrl }
-      : { note: "Test dispatch from the Solving Hard Problems admin desk." },
+      : { note: "Test dispatch from Solving Hard Problems admin." },
   });
   return NextResponse.json(result, { status: result.sent ? 200 : 400 });
 }

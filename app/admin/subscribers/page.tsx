@@ -9,7 +9,7 @@ export default async function SubscribersPage({ searchParams }: { searchParams: 
   const exportHref = query ? `/api/admin/subscribers/export?q=${encodeURIComponent(query)}` : "/api/admin/subscribers/export";
   return (
     <section>
-      <p className="eyebrow">Desk</p>
+      <p className="eyebrow">Admin</p>
       <h1>Subscribers</h1>
       <p className="lede">People who asked for a short note when a problem near them moves forward.</p>
       {!listed.configured ? <p className="authNote">Supabase service role is not configured, so subscribers cannot be loaded.</p> : null}

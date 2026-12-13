@@ -79,7 +79,7 @@ export function BriefView({ id: rawId, preview, seed }: { id: string; preview?: 
     router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
   }, [issueId, open, params, pathname, router, viewer]);
   if (!issue && (!ready || record === "pending")) return <section className="wrap"><p>Loading brief…</p></section>;
-  if (!issue) return <section className="wrap"><p>That problem is not on the desk.</p></section>;
+  if (!issue) return <section className="wrap"><p>We couldn't find that problem.</p></section>;
   const id = issue.id;
   const ideas = ideasFor(data, id);
   const lead = ideas[0];

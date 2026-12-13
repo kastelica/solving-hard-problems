@@ -3,7 +3,7 @@ import { getViewer } from "@/lib/auth";
 import { pageMetadata } from "@/lib/seo";
 
 export const metadata = pageMetadata({
-  title: "Your desk",
+  title: "Your account",
   description: "Your profile on Solving Hard Problems.",
   path: "/profile",
   noindex: true,
@@ -27,7 +27,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
   const params = await searchParams;
   return (
     <section className="profilePage wrap">
-      <p className="eyebrow">Your desk</p>
+      <p className="eyebrow">Your account</p>
       <h1>{viewer.displayName}</h1>
       <p className="lede">{viewer.email}</p>
       {params.saved ? <p className="authNote">Profile saved.</p> : null}

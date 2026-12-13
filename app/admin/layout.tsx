@@ -16,12 +16,12 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     return (
       <section className="authCard">
         <p className="eyebrow">403</p>
-        <h1>This desk is for admins</h1>
+        <h1>This area is for admins</h1>
         <p className="lede">You are signed in as {viewer.email}, and that address is not on the admin list.</p>
         <p className="hint">Ask a maintainer to add your email to the server-side ADMIN_EMAILS list.</p>
         <p>
           <Link className="textLink" href="/">
-            Back to the desk
+            Back to the site
           </Link>
         </p>
       </section>

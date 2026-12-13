@@ -13,7 +13,7 @@ export async function generateMetadata({ searchParams }: Props) {
   const params = await searchParams;
   return pageMetadata({
     title: "Meetings",
-    description: "Upcoming town halls, working groups, and panels on problems already on the desk.",
+    description: "Upcoming town halls, working groups, and panels on problems already listed.",
     path: "/meetings",
     noindex: queryHas(params, ["event", "q"]),
   });

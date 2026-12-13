@@ -79,7 +79,7 @@ export function SourcingStudio({
     <section>
       <p className="eyebrow">Vercel AI</p>
       <h1>AI Sourcing</h1>
-      <p className="lede">Draft candidates, edit them, then save the ones that belong on the desk. Nothing is written until you save.</p>
+      <p className="lede">Draft candidates, edit them, then save the ones that belong on the site. Nothing is written until you save.</p>
       {connected ? <p className="statusOk">{setup || `Gateway ready · ${chosen}`}</p> : <p className="authNote">{setup}</p>}
       <label className="field">
         Model
@@ -331,7 +331,7 @@ function IdeaSource({ issues, disabled, model }: { issues: IssueOption[]; disabl
 
   return (
     <div className="studio">
-      <p className="hint">Draft plans for a problem already on the desk. Ideas are saved on that problem, not as a separate list.</p>
+      <p className="hint">Draft plans for a problem already listed. Ideas are saved on that problem, not as a separate list.</p>
       <ProblemPicker issues={issues} value={issueId} onChange={setIssueId} />
       <label className="field">
         Focus
@@ -487,7 +487,7 @@ function MeetingSource({ issues, disabled, model }: { issues: IssueOption[]; dis
 
   return (
     <div className="studio">
-      <p className="hint">Draft a working-group meeting for a problem already on the desk. A missing date becomes next week at 6:00pm.</p>
+      <p className="hint">Draft a working-group meeting for a problem already listed. A missing date becomes next week at 6:00pm.</p>
       <ProblemPicker issues={issues} value={issueId} onChange={setIssueId} />
       <label className="field">
         Neighborhood, format, or date hint

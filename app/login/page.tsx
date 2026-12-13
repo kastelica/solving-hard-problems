@@ -22,7 +22,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const message = params.error ? ERRORS[params.error] : "";
   return (
     <section className="authCard">
-      <p className="eyebrow">The desk</p>
+      <p className="eyebrow">Your account</p>
       <h1>Sign in</h1>
       <p className="lede">Pick up your profile, your votes, and the rooms you follow.</p>
       {message ? <p className="authNote">{message}</p> : null}
@@ -41,7 +41,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         </button>
       </form>
       <p className="authSwitch">
-        New here? <a href={`/register?next=${encodeURIComponent(next)}`}>Join the desk</a>
+        New here? <a href={`/register?next=${encodeURIComponent(next)}`}>Create an account</a>
       </p>
     </section>
   );

@@ -27,7 +27,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   if (!issue || !isPublicProblem(issue.status)) {
     return pageMetadata({
       title: "Problem not found",
-      description: "That problem is not on the desk.",
+      description: "We couldn't find that problem.",
       path: `/problems/${id}`,
       noindex: true,
     });

@@ -109,7 +109,7 @@ export function Shell({ children, viewer }: { children: React.ReactNode; viewer:
       </header>
       <main>{children}</main>
       <footer>
-        Solving Hard Problems · San Diego community desk
+        Solving Hard Problems · San Diego
         <span className="footerBrowse">
           {" · Browse "}
           <Link href="/topics">Topics</Link>

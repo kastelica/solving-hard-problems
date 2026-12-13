@@ -43,8 +43,8 @@ function IdeaDetails({ id }: { id: number }) {
   if (!post && record !== "missing") return null;
   if (!post) {
     return (
-      <Modal eyebrow="Idea" title="Not on the desk" onClose={close}>
-        <p>That idea is not on the desk.</p>
+      <Modal eyebrow="Idea" title="Idea not found" onClose={close}>
+        <p>We couldn't find that idea.</p>
       </Modal>
     );
   }
@@ -320,7 +320,7 @@ function ProblemFields({
   const levels = [1, 2, 3, 4, 5].map((value) => ({ value, label: String(value) }));
   return (
     <Modal
-      eyebrow={next ? "Step 2 · New problem" : "Community desk"}
+      eyebrow={next ? "Step 2 · New problem" : "New problem"}
       title="Add a problem"
       badge={geoBadge({ geoLevel, city, state: stateName, country })}
       onClose={close}
@@ -573,8 +573,8 @@ function MeetingDetail({ id }: { id: number }) {
   if (!event && record !== "missing") return null;
   if (!event) {
     return (
-      <Modal eyebrow="Meeting" title="Not on the desk" onClose={close}>
-        <p>That meeting is not on the desk.</p>
+      <Modal eyebrow="Meeting" title="Meeting not found" onClose={close}>
+        <p>We couldn't find that meeting.</p>
       </Modal>
     );
   }

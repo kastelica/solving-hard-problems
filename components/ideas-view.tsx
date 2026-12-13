@@ -85,7 +85,7 @@ export function IdeasView() {
         totalIdeas === 0 ? (
           <div className="emptyState">
             <h2>No ideas yet</h2>
-            <p>Ideas are short proposals for a problem already on the desk. Share one and it will show up here.</p>
+            <p>Ideas are short proposals for a problem already listed. Share one and it will show up here.</p>
             <button type="button" className="primary" onClick={() => open({ type: "pick", intent: "idea" })}>
               Share the first idea
             </button>

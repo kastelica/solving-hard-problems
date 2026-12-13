@@ -192,7 +192,7 @@ export async function sourceProblems(input: {
   const where = geoPrompt(geo);
   const output = await structured(
     problemSchema,
-    `You source real community problems for Solving Hard Problems (${SITE}), a civic desk.
+    `You source real community problems for Solving Hard Problems (${SITE}), a community site.
 Geography level: ${geo.geoLevel}.
 Place: ${where}.
 Focus: ${input.prompt || "the most concrete problems in this geography"}.
@@ -301,9 +301,9 @@ Each post is 2-5 sentences in plain language. type is one of Message, Question, 
 export async function writeOutreach(input: { target: string; category: string; contact: string; problem?: string; url: string; model?: string }) {
   return structured(
     letterSchema,
-    `Write a short, specific, non-spammy outreach note from the Solving Hard Problems desk (${SITE}).
+    `Write a short, specific, non-spammy outreach note from Solving Hard Problems (${SITE}).
 Recipient: ${input.target} (${input.category}). Contact: ${input.contact || "unknown"}.
-${input.problem ? `Related problem: ${input.problem}` : "This is a general introduction to the desk."}
+${input.problem ? `Related problem: ${input.problem}` : "This is a general introduction to the site."}
 Include this link once: ${input.url}
 Tone: a neighbor writing to a person, not a newsletter blast. Under 160 words. No fake familiarity, no "I hope this email finds you well." Subject line included.`,
     input.model,
@@ -314,7 +314,7 @@ export async function writeSocial(input: { platform: string; problem?: string; u
   return structured(
     postSchema,
     `Write one ${input.platform} post for Solving Hard Problems (${SITE}).
-${input.problem ? `Problem: ${input.problem}` : "This is a short introduction to the community desk."}
+${input.problem ? `Problem: ${input.problem}` : "This is a short introduction to the site."}
 Include this link: ${input.url}
 Match the platform: X is under 260 characters, Reddit is a plain title plus 2 sentences, LinkedIn is professional and specific, Instagram/Threads is conversational, Nextdoor is neighborly and local. No hashtag piles. No engagement bait.`,
     input.model,
