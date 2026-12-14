@@ -40,6 +40,8 @@ test("quotes require a fetched source and an exact normalized match", () => {
 test("research blocks private addresses, alternate ports, credentials and unsafe protocols", async () => {
   for (const address of ["127.0.0.1", "169.254.169.254", "10.0.0.1", "172.16.0.1", "192.168.1.1", "100.64.0.1", "::1", "::ffff:127.0.0.1", "fc00::1", "fe80::1", "2001:db8::1"]) assert.equal(publicAddress(address), false, address);
   assert.equal(publicAddress("8.8.8.8"), true);
+  for (const address of ["192.0.78.24", "192.0.78.25", "192.2.1.1", "198.51.99.1", "203.0.114.1"]) assert.equal(publicAddress(address), true, address);
+  for (const address of ["192.0.0.1", "192.0.2.1", "198.51.100.1", "203.0.113.1", "198.18.1.1"]) assert.equal(publicAddress(address), false, address);
   assert.equal(publicAddress("2606:4700:4700::1111"), true);
   for (const url of ["http://example.com", "https://user:pass@example.com", "https://localhost", "https://127.0.0.1", "https://example.com:8443", "file:///etc/passwd"]) assert.throws(() => sourceUrl(url));
   await assert.rejects(readSource("https://127.0.0.1"));
