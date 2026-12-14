@@ -47,6 +47,12 @@
 .source { border-bottom: 1px solid #cbd0c2; padding: 0 0 1.5rem; margin-bottom: 1.5rem; overflow-wrap: anywhere; }
 .source h3 { font-size: 1.55rem; margin-bottom: .35rem; }
 .source small { color: #5e6b6d; display: block; margin: .75rem 0; }
+.feedOptions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem 2rem; margin: 1.5rem 0 2rem; }
+.feedOptions article { display: flex; flex-direction: column; align-items: flex-start; padding-bottom: 1rem; border-bottom: 1px solid #cbd0c2; }
+.feedOptions h3 { margin: 0; font-size: 1.3rem; }
+.feedOptions p { color: #52656b; line-height: 1.6; font-size: .9rem; }
+.feedOptions button { margin-top: auto; }
+@media (max-width: 600px) { .feedOptions { grid-template-columns: 1fr; } }
 .headline { display: grid; grid-template-columns: 100px minmax(0, 1fr); gap: 1rem; border-bottom: 1px solid #cbd0c2; padding: 1.2rem 0; }
 .headline time, .headline small { font-size: .8rem; color: #5e6b6d; }
 .headline p { margin: .5rem 0; }

@@ -31,7 +31,11 @@ export async function brainStructured<T>(schema: z.ZodType<T>, prompt: string, s
 const structured = brainStructured;
 
 /** URLs come from a successful search tool result, never from model prose. */
-export async function researchPages(objective: string, signal: AbortSignal) {
+export async function researchPages(objective: string, signal: AbortSignal, allowedHosts?: string[]) {
+  const allowed = (raw: string) => {
+    try { const host = new URL(raw).hostname; return !allowedHosts || allowedHosts.some(domain => host === domain || host.endsWith(`.${domain}`)); }
+    catch { return false; }
+  };
   const result = await generateText({ model: gatewayModel(), system: rules,
     prompt: `Search the live web for this research objective. Prefer official government, organizer, university and reputable local reporting pages. Return specific source pages, not search landing pages. Today is ${new Date().toISOString()}.\n${objective}`,
     tools: { parallel_search: gateway.tools.parallelSearch({ mode: "fast", maxResults: 5, maxCharsTotal: 10_000, fetchPolicy: { maxAgeSeconds: 600, disableCacheFallback: true } }) },
@@ -40,12 +44,12 @@ export async function researchPages(objective: string, signal: AbortSignal) {
   for (const step of result.steps) for (const tool of step.toolResults) {
     if (tool.toolName !== "parallel_search") continue;
     const output = tool.output as { results?: { url?: string | null }[] };
-    for (const row of output.results ?? []) if (row.url) urls.add(row.url);
+    for (const row of output.results ?? []) if (row.url && allowed(row.url)) urls.add(row.url);
   }
   const pages: SourcePage[] = [];
   for (const url of [...urls].slice(0, 4)) {
     signal.throwIfAborted();
-    try { pages.push(await readSource(url, signal)); } catch (error) { if (signal.aborted) throw error; }
+    try { const page = await readSource(url, signal); if (allowed(page.url)) pages.push(page); } catch (error) { if (signal.aborted) throw error; }
     if (pages.length >= 3) break;
   }
   return pages;
