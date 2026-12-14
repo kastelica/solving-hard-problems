@@ -327,9 +327,26 @@ a.briefPill,a.briefPill:visited,a.briefPill:hover{color:var(--ink);text-decorati
 }
 @media (prefers-reduced-motion:reduce){.exploreList{animation:none}}
 
+@media (min-width:768px){
+  .briefTop.withPhoto{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(240px,420px);column-gap:42px;grid-template-areas:"kicker photo" "title photo" "question photo" "summary photo" "actions photo";align-items:start}
+  .briefTop.withPhoto .briefKicker{grid-area:kicker}
+  .briefTop.withPhoto>h1{grid-area:title}
+  .briefTop.withPhoto>.briefQuestion{grid-area:question}
+  .briefTop.withPhoto>.briefFigure{grid-area:photo;align-self:start}
+  .briefTop.withPhoto>.briefActions{grid-area:actions}
+  .briefTop.withPhoto>.briefSummary{grid-area:summary}
+}
+@media (max-width:767px){
+  .briefTop>.briefQuestion{margin-bottom:12px}
+  .briefFigure{margin:0 0 14px}
+  .briefFigure .briefBanner{aspect-ratio:16/9;max-height:none}
+  .briefSummaryText{margin:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+  .briefSummary.isOpen .briefSummaryText{display:block;-webkit-line-clamp:unset;overflow:visible}
+  .briefSummary.isClamped .briefSummaryText{-webkit-mask-image:linear-gradient(#000 62%,transparent);mask-image:linear-gradient(#000 62%,transparent)}
+  .briefMore{min-height:44px;padding:8px 0;color:var(--accent);font-weight:700;text-decoration:underline;text-underline-offset:3px}
+  .briefMore:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+}
 @media (width<=780px){
-  .briefTop,.briefTop.withPhoto{grid-template-columns:1fr}
-  .briefFigure{margin-top:18px}
   .exploreRow{grid-template-columns:7.5rem minmax(0,1fr);gap:12px}
   .problemThumb.compactThumb{width:7.5rem}
   .directoryCard{grid-template-columns:1fr}
