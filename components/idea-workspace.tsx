@@ -1,4 +1,5 @@
 "use client";
+import { LinkedText } from "./linked-text";
 
 import Link from "next/link";
 import { FormEvent, useEffect, useMemo, useState } from "react";
@@ -361,7 +362,7 @@ export function IdeaWorkspace({ id }: { id: number }) {
       <div className="ideaLayout">
         <div className="ideaStory">
           <h3>The idea</h3>
-          {body ? <p className={expanded || !longBody ? "ideaCopy" : "ideaCopy clamped"}>{body}</p> : null}
+          {body ? <p className={expanded || !longBody ? "ideaCopy" : "ideaCopy clamped"}><LinkedText text={body} /></p> : null}
           {longBody ? (
             <button type="button" className="textLink" onClick={() => setExpanded((value) => !value)}>
               {expanded ? "Show less" : "Read more"}

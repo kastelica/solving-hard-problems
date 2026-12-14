@@ -112,6 +112,12 @@ export type EventRec = {
   joinUrl: string | null;
   ideaPostId?: number | null;
   illustrative: boolean;
+  sourceUrl?: string | null;
+  organizerName?: string | null;
+  organizerUrl?: string | null;
+  sourceKind?: string | null;
+  verifiedAt?: string | null;
+  aiGenerated?: boolean;
   imageUrl?: string | null;
   imageAlt?: string | null;
   imageCredit?: string | null;

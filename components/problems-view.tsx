@@ -67,7 +67,7 @@ export function ProblemsView({ initialIssues = [] }: { initialIssues?: Issue[] }
         </div>
       </div>
       <p className="browseHint">
-        Browse by <Link href="/topics">topic</Link> or <Link href="/places">place</Link>
+        Browse by <Link href="/topics">topic</Link> or <Link href="/places">place</Link> · <Link href="/coverage">Request local coverage</Link>
       </p>
       <CompactToolbar
         issues={issues}

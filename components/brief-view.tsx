@@ -1,4 +1,5 @@
 "use client";
+import { LinkedText } from "./linked-text";
 
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -214,7 +215,7 @@ export function BriefView({ id: rawId, preview, seed }: { id: string; preview?: 
             <NotePrompt prompt={NOTE_PROMPTS[tab as 1 | 2 | 4 | 5]} body={body} onBody={setBody} onSubmit={publish} empty={!posts.length} />
           ) : null}
           {tab !== 3 && posts.slice(0, 4).map((post) => (
-            <p key={post.id}><b>{post.author || user.name}</b> — {post.body}</p>
+            <p key={post.id}><b>{post.author || user.name}</b> — <LinkedText text={post.body} /></p>
           ))}
         </div>
         <aside>
@@ -262,7 +263,7 @@ export function BriefView({ id: rawId, preview, seed }: { id: string; preview?: 
           <section className="roomBrief">
             <h2>Chat</h2>
             {roomPosts(data, id).slice(-2).map((post) => (
-              <p key={post.id}><b>{post.author || user.name}</b> {post.body}</p>
+              <p key={post.id}><b>{post.author || user.name}</b> <LinkedText text={post.body} /></p>
             ))}
             <Link href={`/chat?room=${id}`}>Open room</Link>
           </section>

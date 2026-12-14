@@ -1,0 +1,47 @@
+import { NextResponse, after } from "next/server";
+import { z } from "zod";
+import { requireAdminApi } from "../guard";
+import { brainDashboard, fetchNewsNow, saveNewsSource } from "@/lib/automation/brain-admin";
+import { automationDb, runContentPipeline } from "@/lib/automation/service";
+import { wakePendingSignals } from "@/lib/automation/wake";
+
+export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
+export const maxDuration = 300;
+export async function GET() {
+  const auth = await requireAdminApi(); if (auth.denied) return auth.denied;
+  try { return NextResponse.json(await brainDashboard()); }
+  catch (error) { return NextResponse.json({ error: error instanceof Error ? error.message : "SHP AI is unavailable." }, { status: 503 }); }
+}
+export async function POST(request: Request) {
+  const auth = await requireAdminApi(); if (auth.denied) return auth.denied;
+  if (request.headers.get("origin") && request.headers.get("origin") !== new URL(request.url).origin) return NextResponse.json({ error: "Same-origin request required." }, { status: 403 });
+  const body = await request.json().catch(() => null);
+  try {
+    const db = automationDb();
+    if (body?.action === "source") await saveNewsSource(body.value);
+    else if (body?.action === "sourceToggle") {
+      const value = z.object({ id: z.string().uuid(), enabled: z.boolean() }).parse(body.value);
+      const saved = await db.from("news_sources").update({ enabled: value.enabled }).eq("id", value.id);
+      if (saved.error) throw new Error("Could not update the source.");
+    } else if (body?.action === "settings") {
+      const value = z.object({ reactive: z.boolean(), news: z.boolean() }).parse(body.value);
+      const saved = await db.from("automation_settings").update({ reactive_enabled: value.reactive, news_enabled: value.news }).eq("id", true);
+      if (saved.error) throw new Error("Could not update the observer.");
+    } else if (body?.action === "fetch") {
+      const notes = await fetchNewsNow();
+      after(wakePendingSignals);
+      return NextResponse.json({ ok: true, notes });
+    } else if (body?.action === "react") {
+      after(async () => { try { await runContentPipeline({ mode: "react" }); } catch { console.error("[SHP AI] Manual reaction failed."); } await wakePendingSignals(); });
+      return NextResponse.json({ accepted: true }, { status: 202 });
+    } else if (body?.action === "retry") {
+      const id = z.number().int().positive().parse(body.id);
+      const saved = await db.from("brain_events").update({ status: "pending", attempts: 0, claim_run: null, error: null }).eq("id", id).eq("status", "failed");
+      if (saved.error) throw new Error("Could not requeue the signal.");
+    } else return NextResponse.json({ error: "Unknown SHP AI action." }, { status: 400 });
+    return NextResponse.json({ ok: true });
+  } catch (error) {
+    return NextResponse.json({ error: error instanceof z.ZodError ? error.issues[0]?.message : error instanceof Error ? error.message : "Could not complete the action." }, { status: 400 });
+  }
+}
