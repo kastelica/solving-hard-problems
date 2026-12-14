@@ -21,7 +21,11 @@ export default async function Page() {
   return (
     <>
       {events.length ? <JsonLd data={events} /> : null}
-      <HomeView initialIssues={data.issues} initialEvents={data.events} />
+      <HomeView
+        initialIssues={data.issues}
+        initialEvents={data.events}
+        initialIdeaCount={data.posts.filter((post) => post.kind === 3).length}
+      />
     </>
   );
 }
