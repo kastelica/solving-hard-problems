@@ -134,24 +134,31 @@ export function BriefView({ id: rawId, preview, seed }: { id: string; preview?: 
       </div>
       {preview && preview.status === "draft" ? <p className="draftBanner" role="status">Draft</p> : null}
       <div className={hasPhoto ? "briefTop withPhoto" : "briefTop"}>
-        <div className="briefCopy">
+        <div className="briefKicker">
           <GeoLabel issue={issue} linked />
-          <h1>{issue.title}</h1>
-          <p>{issue.question}</p>
-          {issue.summary && issue.summary.trim() && issue.summary.trim() !== issue.question.trim() ? <p>{issue.summary.trim()}</p> : null}
-          <div className="briefActions">
-            <Link className="primary" href={`/chat?room=${id}`}>Join chat</Link>
-            <Link className="briefPill" href={`/map?view=connections&focus=${id}`}>
-              <Waypoints aria-hidden /> Connections
-            </Link>
-            <button type="button" className={saved ? "briefPill marked" : "briefPill"} aria-pressed={saved} onClick={() => toggleSaved(id)}>
-              <Bookmark aria-hidden /> {saved ? "Saved" : "Save"}
-            </button>
-          </div>
         </div>
+        <h1>{issue.title}</h1>
+        <p className="briefQuestion">{issue.question}</p>
         {hasPhoto ? (
-          <BriefPhoto src={issue.imageUrl} alt={issue.imageAlt || issue.title} credit={formatPhotoCredit(issue)} sourceUrl={issue.imageSourceUrl} onOpen={() => setLightbox(true)} />
+          <BriefPhoto
+            src={issue.imageUrl}
+            alt={issue.imageAlt || issue.title}
+            credit={formatPhotoCredit(issue)}
+            sourceUrl={issue.imageSourceUrl}
+            priority
+            onOpen={() => setLightbox(true)}
+          />
         ) : null}
+        <div className="briefActions">
+          <Link className="primary" href={`/chat?room=${id}`}>Join chat</Link>
+          <Link className="briefPill" href={`/map?view=connections&focus=${id}`}>
+            <Waypoints aria-hidden /> Connections
+          </Link>
+          <button type="button" className={saved ? "briefPill marked" : "briefPill"} aria-pressed={saved} onClick={() => toggleSaved(id)}>
+            <Bookmark aria-hidden /> {saved ? "Saved" : "Save"}
+          </button>
+        </div>
+        {issue.summary && issue.summary.trim() && issue.summary.trim() !== issue.question.trim() ? <BriefSummary text={issue.summary.trim()} /> : null}
       </div>
       {lightbox && hasPhoto && issue.imageUrl ? (
         <PhotoLightbox src={issue.imageUrl} alt={issue.imageAlt || issue.title} credit={formatPhotoCredit(issue)} onClose={() => setLightbox(false)} />
@@ -254,6 +261,61 @@ export function BriefView({ id: rawId, preview, seed }: { id: string; preview?: 
         </aside>
       </div>
     </article>
+  );
+}
+
+function BriefSummary({ text }: { text: string }) {
+  const ref = useRef<HTMLParagraphElement>(null);
+  const [open, setOpen] = useState(false);
+  const [needsToggle, setNeedsToggle] = useState(false);
+
+  useEffect(() => {
+    const node = ref.current;
+    if (!node) return;
+    const media = window.matchMedia("(max-width: 767px)");
+    const measure = () => {
+      if (!media.matches) {
+        setNeedsToggle(false);
+        return;
+      }
+      const clone = node.cloneNode(true) as HTMLParagraphElement;
+      clone.style.position = "absolute";
+      clone.style.visibility = "hidden";
+      clone.style.pointerEvents = "none";
+      clone.style.display = "block";
+      clone.style.webkitLineClamp = "unset";
+      clone.style.overflow = "visible";
+      clone.style.height = "auto";
+      clone.style.maxHeight = "none";
+      clone.style.width = `${node.clientWidth}px`;
+      node.parentElement?.appendChild(clone);
+      const full = clone.getBoundingClientRect().height;
+      clone.remove();
+      const line = parseFloat(getComputedStyle(node).lineHeight) || 24;
+      setNeedsToggle(full > line * 3 + 4);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    media.addEventListener("change", measure);
+    return () => {
+      observer.disconnect();
+      media.removeEventListener("change", measure);
+    };
+  }, [text, open]);
+
+  const clamped = needsToggle && !open;
+  return (
+    <div className={clamped ? "briefSummary isClamped" : open ? "briefSummary isOpen" : "briefSummary"}>
+      <p id="brief-background" ref={ref} className="briefSummaryText">
+        {text}
+      </p>
+      {needsToggle ? (
+        <button type="button" className="briefMore" aria-expanded={open} aria-controls="brief-background" onClick={() => setOpen((value) => !value)}>
+          {open ? "Show less" : "Read more"}
+        </button>
+      ) : null}
+    </div>
   );
 }
 

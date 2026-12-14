@@ -73,12 +73,14 @@ export function BriefPhoto({
   credit,
   sourceUrl,
   onOpen,
+  priority = false,
 }: {
   src?: string | null;
   alt?: string | null;
   credit?: string | null;
   sourceUrl?: string | null;
   onOpen?: () => void;
+  priority?: boolean;
 }) {
   const [failed, setFailed] = useState(false);
   useEffect(() => setFailed(false), [src]);
@@ -86,7 +88,7 @@ export function BriefPhoto({
   return (
     <figure className="briefFigure">
       <button type="button" className="briefBanner" onClick={onOpen} aria-label={alt?.trim() ? `Expand photo: ${alt.trim()}` : "Expand photo"}>
-        <Image src={src} alt={alt?.trim() || ""} fill sizes="(max-width: 900px) 100vw, 480px" onError={() => setFailed(true)} />
+        <Image src={src} alt={alt?.trim() || ""} fill priority={priority} sizes="(max-width: 767px) 100vw, 420px" onError={() => setFailed(true)} />
       </button>
       <PhotoCredit credit={credit} sourceUrl={sourceUrl} />
     </figure>
