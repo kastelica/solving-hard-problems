@@ -13,7 +13,8 @@ import { IdeaEventChip } from "@/components/idea-event-chip";
 import { PlaceBadge } from "@/components/browse-links";
 import { formatPhotoCredit } from "@/lib/images/credit";
 import { GeoLabel } from "@/components/geo-label";
-import { clip, compareIssues, eventWhen, featuredIssues, formatWhen, openQuestions, upcomingEvents } from "@/lib/model";
+import { normalizeCountryName } from "@/lib/geo";
+import { clip, compareIssues, eventWhen, featuredIssues, formatWhen, upcomingEvents } from "@/lib/model";
 import { problemHref } from "@/lib/places";
 import type { EventRec, Issue } from "@/lib/types";
 
@@ -39,7 +40,15 @@ function isListed(issue: Issue) {
   return status === "" || status === "published";
 }
 
-export function HomeView({ initialIssues = [], initialEvents = [] }: { initialIssues?: Issue[]; initialEvents?: EventRec[] }) {
+export function HomeView({
+  initialIssues = [],
+  initialEvents = [],
+  initialIdeaCount = 0,
+}: {
+  initialIssues?: Issue[];
+  initialEvents?: EventRec[];
+  initialIdeaCount?: number;
+}) {
   const { data, user, ready } = useCommunity();
   const viewer = useViewer();
   const router = useRouter();
@@ -52,8 +61,8 @@ export function HomeView({ initialIssues = [], initialEvents = [] }: { initialIs
   const issues = ready && data.issues.length ? data.issues : initialIssues;
   const events = ready && data.events.length ? data.events : initialEvents;
   const meetings = upcomingEvents({ ...data, events }, now).slice(0, 3);
-  const questions = openQuestions(data);
-  const pilots = data.posts.filter((post) => post.kind === 3 && (data.plans[post.id]?.stage ?? 0) < 4);
+  const ideaCount = ready ? data.posts.filter((post) => post.kind === 3).length : initialIdeaCount;
+  const meetingCount = upcomingEvents({ ...data, events }, now).length;
   const listed = useMemo(() => issues.filter(isListed), [issues]);
   const featured = useMemo(() => featuredIssues(listed), [listed]);
   const exploreRows = useMemo(() => {
@@ -110,15 +119,11 @@ export function HomeView({ initialIssues = [], initialEvents = [] }: { initialIs
               Search
             </button>
           </form>
-          <div className="geoPills homeGeo">
-            <Link href="/problems">All</Link>
-            <Link href="/problems?geo=city">City</Link>
-            <Link href="/problems?geo=state">State</Link>
-            <Link href="/problems?geo=country">Country</Link>
-            <Link href="/problems?geo=global">Global</Link>
-            <Link href="/map">SHP Map</Link>
-          </div>
-          {listed.length ? <p className="heroMeta">{deskLine(listed, pilots.length, upcomingEvents({ ...data, events }, now).length, questions.length)}</p> : null}
+          {listed.length ? (
+            <p className="heroMeta">
+              <SummaryLine issues={listed} ideas={ideaCount} meetings={meetingCount} />
+            </p>
+          ) : null}
         </div>
       </section>
       {featured.length ? (
@@ -305,25 +310,95 @@ function ExploreControls({
   );
 }
 
-function deskLine(issues: Issue[], pilots: number, meetings: number, questions: number) {
-  const cities = [...new Set(issues.filter((issue) => issue.geoLevel === "city" && issue.city).map((issue) => issue.city!))];
-  const states = [...new Set(issues.filter((issue) => issue.geoLevel === "state" && issue.state).map((issue) => issue.state!))];
-  const places = [...cities.slice(0, 3), ...states.slice(0, 2)];
-  if (issues.some((issue) => issue.geoLevel === "country")) places.push("the U.S.");
-  if (cities.length > 3) places.push(`${cities.length - 3} more cities`);
-  const where = places.length ? ` across ${joinPlaces(places)}` : "";
-  const extras = [
-    pilots > 0 ? `${pilots} ${pilots === 1 ? "pilot" : "pilots"}` : "",
-    meetings > 0 ? `${meetings} upcoming ${meetings === 1 ? "meeting" : "meetings"}` : "",
-    questions > 0 ? `${questions} open ${questions === 1 ? "question" : "questions"}` : "",
-  ].filter(Boolean);
-  const extra = extras.length ? ` · ${extras.join(" · ")}` : "";
-  const count = issues.length;
-  return `${count} active ${count === 1 ? "problem" : "problems"}${where}${extra}.`;
+const CITY_LIMIT = 3;
+const STATE_LIMIT = 2;
+
+function problemsHref(geo: "city" | "state" | "country" | "global", place?: string) {
+  const params = new URLSearchParams({ geo });
+  if (place) params.set("place", place);
+  return `/problems?${params.toString()}`;
 }
 
-function joinPlaces(places: string[]) {
-  if (places.length === 1) return places[0];
-  if (places.length === 2) return `${places[0]} & ${places[1]}`;
-  return `${places.slice(0, -1).join(", ")} & ${places[places.length - 1]}`;
+function rankedNames(issues: Issue[], level: Issue["geoLevel"], field: "city" | "state" | "country") {
+  const counts = new Map<string, number>();
+  for (const issue of issues) {
+    if (issue.geoLevel !== level) continue;
+    const raw = issue[field]?.trim();
+    if (!raw) continue;
+    const name = field === "country" ? normalizeCountryName(raw) ?? raw : raw;
+    counts.set(name, (counts.get(name) ?? 0) + 1);
+  }
+  return [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([name]) => name);
+}
+
+function countryPhrase(name: string) {
+  if (name === "United States" || name === "United Kingdom") return `the ${name}`;
+  return name;
+}
+
+function SummaryLine({ issues, ideas, meetings }: { issues: Issue[]; ideas: number; meetings: number }) {
+  const cities = rankedNames(issues, "city", "city");
+  const states = rankedNames(issues, "state", "state");
+  const countries = rankedNames(issues, "country", "country");
+  const shownCities = cities.slice(0, CITY_LIMIT);
+  const extraCities = cities.length - shownCities.length;
+  const shownStates = states.slice(0, STATE_LIMIT);
+  const extraStates = states.length - shownStates.length;
+  const places: { key: string; href: string; label: string }[] = [
+    ...shownCities.map((name) => ({ key: `city:${name}`, href: problemsHref("city", name), label: name })),
+  ];
+  if (extraCities > 0) {
+    places.push({
+      key: "more-cities",
+      href: problemsHref("city"),
+      label: `${extraCities} more ${extraCities === 1 ? "city" : "cities"}`,
+    });
+  }
+  const broader: { key: string; href: string; label: string }[] = [
+    ...shownStates.map((name) => ({ key: `state:${name}`, href: problemsHref("state", name), label: name })),
+  ];
+  if (extraStates > 0) {
+    broader.push({
+      key: "more-states",
+      href: problemsHref("state"),
+      label: `${extraStates} more ${extraStates === 1 ? "state" : "states"}`,
+    });
+  }
+  for (const name of countries) {
+    broader.push({ key: `country:${name}`, href: problemsHref("country", name), label: countryPhrase(name) });
+  }
+  if (issues.some((issue) => issue.geoLevel === "global")) {
+    broader.push({ key: "worldwide", href: problemsHref("global"), label: "worldwide" });
+  }
+  const extras = [
+    ideas > 0 ? `${ideas} ${ideas === 1 ? "idea" : "ideas"}` : "",
+    meetings > 0 ? `${meetings} upcoming ${meetings === 1 ? "meeting" : "meetings"}` : "",
+  ].filter(Boolean);
+  const count = issues.length;
+  return (
+    <>
+      {count} active {count === 1 ? "problem" : "problems"}
+      {places.length ? <> in {joinLinks(places)}</> : null}
+      {broader.length ? (
+        <>
+          {places.length ? ", plus " : " in "}
+          {joinLinks(broader)}
+        </>
+      ) : null}
+      {extras.length ? ` · ${extras.join(" · ")}` : ""}. <Link href="/map" className="heroMap">See them on the SHP Map →</Link>
+    </>
+  );
+}
+
+function joinLinks(items: { key: string; href: string; label: string }[]) {
+  return items.map((item, index) => {
+    const last = index === items.length - 1;
+    const separator = index === 0 ? null : last ? " and " : ", ";
+    return (
+      <span key={item.key}>
+        {separator}
+        <Link href={item.href}>{item.label}</Link>
+      </span>
+    );
+  });
 }

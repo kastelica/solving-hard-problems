@@ -99,7 +99,6 @@ img, svg, canvas, video { max-width: 100%; }
   .exploreTabs { display: flex; width: 100%; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; background: #fffef8; gap: 0; }
   .exploreTabs button { flex: 1; min-height: 44px; padding: 0 6px; border-radius: 0; font-size: 13px; color: var(--ink); box-shadow: none; }
   .exploreTabs button[aria-selected="true"] { background: var(--ink); color: #fffef8; box-shadow: none; }
-  .homeGeo,
   .exploreGeo {
     display: flex;
     flex-wrap: nowrap;
@@ -115,9 +114,7 @@ img, svg, canvas, video { max-width: 100%; }
     scroll-snap-type: x proximity;
     scrollbar-width: none;
   }
-  .homeGeo::-webkit-scrollbar,
   .exploreGeo::-webkit-scrollbar { display: none; }
-  .homeGeo > a,
   .exploreGeoItem { flex: none; scroll-snap-align: start; }
   .exploreGeoItem > span { display: none; }
   .exploreGeo button { min-height: 40px; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; background: #fffef8; color: var(--ink); box-shadow: none; font-size: 13px; }
