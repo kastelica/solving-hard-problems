@@ -54,7 +54,7 @@ img, svg, canvas, video { max-width: 100%; }
   .heroSearch { flex-direction: column; }
   .heroSearch .primary { width: 100%; }
   .welcome h1 { max-width: none; font-size: 34px; }
-  .wrap.grid, .grid, .giving, .scheduleGrid, .briefTop, .briefBody, .mapgrid, .geoLayout, .two, .measureGrid, .meters { display: block !important; width: 100%; }
+  .wrap.grid, .grid, .giving, .scheduleGrid, .briefBody, .mapgrid, .geoLayout, .two, .measureGrid, .meters { display: block !important; width: 100%; }
   main .wrap:not(.mapPage) { width: min(100% - 40px, 1260px) !important; margin-inline: auto; }
   .grid > *, .feature, .feature .lead, .feature .story, .feature .connections, .dispatch { min-width: 0; max-width: 100%; }
   .feature .lead { display: grid !important; grid-template-columns: 88px minmax(0, 1fr) !important; }

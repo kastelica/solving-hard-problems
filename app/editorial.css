@@ -223,8 +223,8 @@ dialog.dossier::backdrop{background:#142f40b8}
 .heroWelcome{max-width:min(40rem,54%)}
 .heroWelcome .lede{max-width:32rem}
 .welcome.heroWelcome h1{color:var(--ink);font-style:normal;font-weight:540}
-.briefCopy .scopeBadge{margin-bottom:10px}
-.briefCopy h1{margin-top:8px}
+.briefKicker .scopeBadge{margin-bottom:8px}
+.briefStack h1{margin:4px 0 0}
 .briefActions{gap:8px;margin-top:4px}
 .briefTabs button:focus-visible,.tabPrompt .primary:focus-visible,.briefFollow:focus-visible,.briefSideAction:focus-visible,.briefPill:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .tabPrompt{display:flex;flex-direction:column;gap:12px;border:1px solid var(--line);background:#fffef8;padding:16px;margin:0 0 16px}
@@ -327,24 +327,31 @@ a.briefPill,a.briefPill:visited,a.briefPill:hover{color:var(--ink);text-decorati
 }
 @media (prefers-reduced-motion:reduce){.exploreList{animation:none}}
 
+.briefSummaryText{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;margin:0 0 12px}
+.briefSummary.isOpen .briefSummaryText{display:block;-webkit-line-clamp:unset;overflow:visible}
+.briefSummary.isClamped .briefSummaryText{-webkit-mask-image:linear-gradient(#000 60%,transparent);mask-image:linear-gradient(#000 60%,transparent)}
+.briefMore{min-height:44px;padding:8px 0;color:var(--accent);font-weight:700;text-decoration:underline;text-underline-offset:3px}
+.briefMore:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 @media (min-width:768px){
-  .briefTop.withPhoto{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(240px,420px);column-gap:42px;grid-template-areas:"kicker photo" "title photo" "question photo" "summary photo" "actions photo";align-items:start}
-  .briefTop.withPhoto .briefKicker{grid-area:kicker}
-  .briefTop.withPhoto>h1{grid-area:title}
-  .briefTop.withPhoto>.briefQuestion{grid-area:question}
-  .briefTop.withPhoto>.briefFigure{grid-area:photo;align-self:start}
-  .briefTop.withPhoto>.briefActions{grid-area:actions}
-  .briefTop.withPhoto>.briefSummary{grid-area:summary}
+  .briefTop.withPhoto{display:grid;grid-template-columns:minmax(0,1fr) minmax(240px,380px);column-gap:36px;row-gap:0;align-items:start}
+  .briefStack{display:flex;flex-direction:column;min-width:0;gap:0}
+  .briefTop.withPhoto>.briefFigure{margin:0;align-self:start}
+  .briefStack>.briefQuestion{margin:6px 0 8px}
+  .briefStack .briefSummaryText{margin:0 0 10px}
+  .briefStack .briefActions{margin-top:2px}
 }
 @media (max-width:767px){
-  .briefTop>.briefQuestion{margin-bottom:12px}
-  .briefFigure{margin:0 0 14px}
+  .briefTop{display:flex;flex-direction:column;width:100%;min-width:0;row-gap:0;gap:0}
+  .briefStack{display:contents}
+  .briefKicker{order:1}
+  .briefTop>h1,.briefStack>h1{order:2}
+  .briefQuestion{order:3;margin-bottom:12px}
+  .briefFigure{order:4;margin:0 0 14px}
+  .briefActions{order:5}
+  .briefSummary{order:6}
+  .briefKicker,.briefStack>h1,.briefQuestion,.briefFigure,.briefActions,.briefSummary{width:100%;max-width:100%;min-width:0}
   .briefFigure .briefBanner{aspect-ratio:16/9;max-height:none}
-  .briefSummaryText{margin:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
-  .briefSummary.isOpen .briefSummaryText{display:block;-webkit-line-clamp:unset;overflow:visible}
-  .briefSummary.isClamped .briefSummaryText{-webkit-mask-image:linear-gradient(#000 62%,transparent);mask-image:linear-gradient(#000 62%,transparent)}
-  .briefMore{min-height:44px;padding:8px 0;color:var(--accent);font-weight:700;text-decoration:underline;text-underline-offset:3px}
-  .briefMore:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+  .briefSummaryText{margin:0;-webkit-line-clamp:3}
 }
 @media (width<=780px){
   .exploreRow{grid-template-columns:7.5rem minmax(0,1fr);gap:12px}
