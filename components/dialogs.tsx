@@ -5,15 +5,16 @@ import { useRouter } from "next/navigation";
 import { Field, Modal, Section, Segmented } from "./modal";
 import { RecordPhoto } from "./problem-photo";
 import { formatPhotoCredit } from "@/lib/images/credit";
-import { deriveIdeaTitle, IDEA_TITLE_LIMIT, ideaDetail, ideaHeadline } from "@/lib/idea-title";
+import { IdeaWorkspace } from "./idea-workspace";
+import { IdeaEventChip } from "./idea-event-chip";
+import { deriveIdeaTitle, IDEA_TITLE_LIMIT, ideaHeadline } from "@/lib/idea-title";
 import { useCommunity, useReloadIfMissing } from "@/lib/store";
 import { useViewer } from "@/lib/viewer";
 import { FORMATS, STAGES, miles } from "@/lib/model";
 import { GEO_LEVELS, geoBadge, legacyScope, type GeoLevel } from "@/lib/geo";
-import type { FlowIntent, VoteChoice } from "@/lib/types";
+import type { FlowIntent } from "@/lib/types";
 
 const CATEGORIES = ["Housing", "Environment", "Health", "Infrastructure", "Economy", "Society"];
-const VOTES: VoteChoice[] = ["Support", "Oppose", "Abstain"];
 
 export function Dialogs() {
   const store = useCommunity();
@@ -36,115 +37,7 @@ export function Dialogs() {
 }
 
 function IdeaDetails({ id }: { id: number }) {
-  const { data, user, close, open, vote, ready } = useCommunity();
-  const post = data.posts.find((item) => item.id === id);
-  const record = useReloadIfMissing(ready && !post, String(id));
-  const plan = data.plans[id];
-  if (!post && record !== "missing") return null;
-  if (!post) {
-    return (
-      <Modal eyebrow="Idea" title="Idea not found" onClose={close}>
-        <p>We couldn't find that idea.</p>
-      </Modal>
-    );
-  }
-  const stage = plan?.stage ?? 0;
-  const targets = plan?.targets ?? [post.issueId];
-  const choice = user.votes[id];
-  const headline = ideaHeadline(post);
-  const detail = ideaDetail(post);
-  return (
-    <Modal
-      sheet
-      eyebrow={plan?.sample ? "Example idea" : "Idea"}
-      title={headline}
-      onClose={close}
-      footer={
-        <div className="ideaFoot">
-          <div>
-            <div className="voteSeg" role="group" aria-label="Vote">
-              {VOTES.map((item) => (
-                <button key={item} type="button" aria-pressed={choice === item} onClick={() => vote(id, item)}>
-                  {item}
-                </button>
-              ))}
-            </div>
-            <p className="voteState">{choice ? `Your vote · ${choice}` : "No vote yet"}</p>
-          </div>
-          <div className="cluster">
-            <button type="button" className="outline" onClick={() => open({ type: "progress", id })}>
-              Update progress
-            </button>
-            <button type="button" className="primary" onClick={() => open({ type: "ideaForm", problemId: post.issueId, parentId: id })}>
-              + Build on this idea
-            </button>
-          </div>
-        </div>
-      }
-    >
-      {detail ? <p className="ideaCopy">{post.body.trim()}</p> : null}
-      <RecordPhoto src={post.imageUrl} alt="" credit={formatPhotoCredit(post)} sourceUrl={post.imageSourceUrl} />
-      <ol className="stageTrack">
-        {STAGES.map((name, index) => (
-          <li key={name} className={index === stage ? "on" : index < stage ? "done" : ""}>
-            {name}
-          </li>
-        ))}
-      </ol>
-      <div className="measureGrid">
-        <div>
-          <h3>Measure</h3>
-          <p>{plan?.metric || "No measure recorded yet."}</p>
-        </div>
-        <div>
-          <h3>Tradeoff</h3>
-          <p>{plan?.risk || "No tradeoff recorded yet."}</p>
-        </div>
-      </div>
-      <Section title="Addresses">
-        <div className="addressList">
-          {targets.map((issueId) => {
-            const issue = data.issues.find((item) => item.id === issueId);
-            if (!issue) return null;
-            return (
-              <button key={issueId} type="button" className="textLink badgeLine" onClick={() => (close(), (location.href = `/problems/${issueId}`))}>
-                <span>{issue.title}</span>
-                <small className="scopeBadge">{geoBadge(issue)}</small>
-              </button>
-            );
-          })}
-        </div>
-      </Section>
-      <Section title="On the map">
-        <div className="addressList">
-          {targets.map((issueId) => {
-            const pin = data.locations[`p${issueId}`];
-            const issue = data.issues.find((item) => item.id === issueId);
-            return pin ? (
-              <a key={issueId} href={`/map?at=${pin.id}`}>
-                SHP Map · {pin.label}
-              </a>
-            ) : (
-              <span key={issueId}>{issue ? geoBadge(issue) : "Problem"} · No pin yet</span>
-            );
-          })}
-        </div>
-      </Section>
-      {plan?.notes.length ? (
-        <Section title="Progress">
-          {plan.notes.map((note, index) => (
-            <p key={index}>
-              <b>
-                {STAGES[note.stage]} · {new Date(note.at).toLocaleDateString()}
-              </b>
-              <br />
-              {note.body}
-            </p>
-          ))}
-        </Section>
-      ) : null}
-    </Modal>
-  );
+  return <IdeaWorkspace id={id} />;
 }
 
 function ProblemPicker({ intent, lat, lng, label }: { intent: FlowIntent; lat?: number; lng?: number; label?: string }) {
@@ -608,6 +501,7 @@ function MeetingDetail({ id }: { id: number }) {
           <a href={`/problems/${issue.id}`}>{issue.title}</a> · {geoBadge(issue)}
         </p>
       ) : null}
+      <IdeaEventChip postId={event.ideaPostId} />
       {event.agenda ? (
         <Section title="Agenda">
           <p>{event.agenda}</p>

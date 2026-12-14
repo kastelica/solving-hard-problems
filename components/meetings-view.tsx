@@ -8,6 +8,7 @@ import type { GeoLevel } from "@/lib/geo";
 import { findPlace, matchesScope, placeCatalog, type PlaceChoice } from "@/lib/places";
 import { Check, Plus } from "lucide-react";
 import { CompactToolbar } from "./compact-toolbar";
+import { IdeaEventChip } from "./idea-event-chip";
 import { RecordPhoto } from "./problem-photo";
 import { formatPhotoCredit } from "@/lib/images/credit";
 
@@ -86,22 +87,25 @@ export function MeetingsView() {
             const pin = data.locations[`m${event.id}`];
             return (
               <article className="session" key={event.id}>
-                <button type="button" className="sessionTitle" onClick={() => open({ type: "meetingDetail", id: event.id })}>
-                  <time>
-                    {formatWhen(when, { month: "short" })}
-                    <b>{when.getDate()}</b>
-                    {formatWhen(when, { weekday: "short" })}
-                  </time>
-                  <div>
-                    <h3>{event.title}</h3>
-                    <p>
-                      {formatWhen(when, { hour: "numeric", minute: "2-digit", timeZoneName: "short" })} · {event.online ? "Online" : pin?.label || "In person"}
-                    </p>
-                    <small>
-                      {FORMATS[event.format]} · {data.issues.find((issue) => issue.id === event.issueId)?.title}
-                    </small>
-                  </div>
-                </button>
+                <div className="sessionMain">
+                  <button type="button" className="sessionTitle" onClick={() => open({ type: "meetingDetail", id: event.id })}>
+                    <time>
+                      {formatWhen(when, { month: "short" })}
+                      <b>{when.getDate()}</b>
+                      {formatWhen(when, { weekday: "short" })}
+                    </time>
+                    <div>
+                      <h3>{event.title}</h3>
+                      <p>
+                        {formatWhen(when, { hour: "numeric", minute: "2-digit", timeZoneName: "short" })} · {event.online ? "Online" : pin?.label || "In person"}
+                      </p>
+                      <small>
+                        {FORMATS[event.format]} · {data.issues.find((issue) => issue.id === event.issueId)?.title}
+                      </small>
+                    </div>
+                  </button>
+                  <IdeaEventChip postId={event.ideaPostId} />
+                </div>
                 <RecordPhoto src={event.imageUrl} alt={event.title} credit={formatPhotoCredit(event)} sourceUrl={event.imageSourceUrl} />
                 <div>
                   <button type="button" className={user.rsvp.includes(event.id) ? "primary" : "outline"} onClick={() => toggleRsvp(event.id)}>

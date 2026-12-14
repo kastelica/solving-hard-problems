@@ -238,7 +238,7 @@ button.primary:focus,
 button.primary:active {
   color: #ffffff;
 }
-a.meeting, a.post, a.dispatch, a.briefMeeting, a.openQuery, a.peekText, a.channel, a.place, a.sessionTitle {
+a.meeting, a.meetingLink, a.post, a.dispatch, a.briefMeeting, a.openQuery, a.peekText, a.channel, a.place, a.sessionTitle {
   display: flex;
   align-items: center;
   color: inherit;

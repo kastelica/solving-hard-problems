@@ -37,7 +37,7 @@ function issue(partial: Pick<Issue, "id" | "title"> & Partial<Issue>): Issue {
 }
 
 function community(issues: Issue[]): Community {
-  return { issues, posts: [], plans: {}, edges: [], events: [], locations: {}, chatMeta: {} };
+  return { issues, posts: [], plans: {}, edges: [], events: [], locations: {}, chatMeta: {}, voteTallies: {}, priorities: {} };
 }
 
 const issues = [

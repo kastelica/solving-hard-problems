@@ -440,3 +440,79 @@ button.ideaTitle{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-cl
 .pilot .ideaCard{border:0;padding:0}
 @media (width<=800px){.ideaCard-list{grid-template-columns:1fr;gap:8px}}
 .mapSheetIdea{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+
+@media (min-width: 768px) {
+  dialog.dossier.ideaSheet.ideaWorkspace { width: min(1080px, calc(100vw - 48px)); height: min(92dvh, 920px); max-height: min(92dvh, 920px); }
+}
+.ideaWorkspace { min-width: 0; }
+.ideaWorkspace p { margin: 8px 0; }
+.ideaWorkspace h3 { margin: 0 0 8px; font-size: 20px; }
+.ideaMeta { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin: 0 0 12px; font-size: 14px; }
+.ideaMeta a { color: var(--accent); font-weight: 700; }
+.ideaStageName { margin: 8px 0 0; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: #526064; }
+.ideaWorkspace .stageTrack { overflow: hidden; }
+.ideaVote { margin: 8px 0 18px; }
+.ideaWorkspace .voteSeg { width: 100%; }
+.ideaWorkspace .voteSeg button, .ideaWorkspace .segmented button, .ideaWorkspace .tryFirst, .ideaWorkspace .ideaJoinButton, .ideaWorkspace .helpChoices button, .ideaWorkspace .meetActions button, .ideaWorkspace .stepAdd button, .ideaWorkspace .quietLinks button, .ideaWorkspace .textLink { min-height: 44px; }
+.ideaReason { margin-top: 12px; }
+.ideaReason small { display: block; margin-top: 4px; }
+.voteBar { display: flex; height: 10px; width: 100%; max-width: 100%; border-radius: 99px; overflow: hidden; background: var(--line); margin: 12px 0 8px; }
+.voteBarSupport { background: #174957; height: 100%; }
+.voteBarLater { background: #c4a574; height: 100%; }
+.voteLegend { display: flex; flex-wrap: wrap; gap: 8px 16px; list-style: none; padding: 0; margin: 0; font-size: 14px; }
+.voteLegend li { display: inline-flex; align-items: center; }
+.voteLegend i { width: 8px; height: 8px; border-radius: 99px; margin-right: 6px; }
+.swatchSupport { background: #174957; }
+.swatchLater { background: #c4a574; }
+.ideaTurnout { color: #526064; font-size: 14px; }
+.ideaNotes { margin-top: 8px; }
+.ideaNotes summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 700; }
+.ideaCopy.clamped { display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; }
+.ideaFact { margin-top: 14px; }
+.ideaFact h3 { font-family: var(--font-sans), Arial, sans-serif; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: #526064; }
+.ideaLayout { display: flex; flex-direction: column; gap: 22px; min-width: 0; max-width: 100%; }
+.ideaSide { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.ideaPanel { border: 1px solid var(--line); background: #fffef8; padding: 14px; min-width: 0; }
+.ideaJoinButton, .tryFirst, .ideaPanel .outline, .ideaPanel .primary { width: 100%; }
+.tryFirst { border: 1px solid var(--line); border-radius: 9px; background: #fff; justify-content: center; padding: 0 14px; font-weight: 700; }
+.tryFirst[aria-pressed="true"] { background: #e7f0e4; border-color: #174957; color: #174957; }
+.helpChoices { display: grid; gap: 8px; margin-top: 12px; }
+.helpChoices button { justify-content: flex-start; padding: 0 14px; }
+.ideaWorkspace .helpChoices button[aria-pressed="true"] { background: #e7f0e4; color: #174957; border-color: #174957; }
+.ideaWorkspace #idea-vote, .ideaWorkspace #idea-needs, .ideaWorkspace #idea-join, .ideaWorkspace #idea-meeting { scroll-margin-top: 132px; }
+.stepList { list-style: none; padding: 0; margin: 8px 0; }
+.stepRow { display: flex; align-items: flex-start; gap: 10px; min-height: 44px; padding: 10px 0; border-bottom: 1px solid var(--line); cursor: pointer; }
+.ideaWorkspace .stepRow input { width: 22px; height: 22px; margin-top: 2px; padding: 0; flex: none; }
+.stepAdd { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: end; margin-top: 12px; }
+.stepAdd .field { min-width: 0; }
+.stepProgress { margin: 0; color: #526064; font-size: 14px; }
+.meetTitle { font-weight: 700; }
+.meetActions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+.ideaMore { border-top: 1px solid var(--line); padding-top: 8px; }
+.ideaMore summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 700; }
+.quietLinks { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 8px; }
+.topPick { display: inline-flex; align-items: center; min-height: 24px; padding: 2px 8px; border-radius: 99px; background: #e7f0e4; color: #174957; font-size: 12px; font-weight: 700; letter-spacing: .02em; }
+.ideaKicker { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.ideaSplit { display: inline-flex; width: 36px; height: 8px; border-radius: 99px; overflow: hidden; background: var(--line); flex: none; }
+.ideaSplitSupport { background: #174957; height: 100%; }
+.ideaSplitLater { background: #c4a574; height: 100%; }
+.ideaEventChip { display: inline-flex; align-items: center; min-height: 44px; max-width: 100%; padding: 8px 12px; border: 1px solid var(--line); border-radius: 99px; background: #fffef8; color: var(--ink); font-size: 14px; line-height: 1.3; text-decoration: none; overflow-wrap: anywhere; }
+.sessionMain { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 0; flex: 1; }
+.sessionMain .sessionTitle { width: 100%; }
+.meeting.meetingStack, .grid .meeting.meetingStack { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
+a.meetingLink { display: flex; align-items: center; gap: 18px; width: 100%; color: inherit; text-decoration: none; text-align: left; }
+.ideaAttempt { display: flex; flex-direction: column; align-items: stretch; gap: 8px; margin: 0 0 16px; }
+.ideaAttempt .tryFirst { width: 100%; }
+@media (min-width: 900px) {
+  .ideaWorkspace .ideaLayout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(240px, .76fr);
+    grid-template-areas: "story side" "needs side" "more more";
+    gap: 22px 32px;
+    align-items: start;
+  }
+  .ideaStory { grid-area: story; }
+  .ideaNeeds { grid-area: needs; }
+  .ideaSide { grid-area: side; }
+  .ideaMore { grid-area: more; }
+}

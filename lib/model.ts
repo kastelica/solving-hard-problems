@@ -71,6 +71,8 @@ export function normalizeCommunity(input: Raw): Community {
     events: input.events,
     locations: input.locations,
     chatMeta,
+    voteTallies: {},
+    priorities: {},
   };
 }
 
@@ -106,7 +108,13 @@ export function compareIssues(a: Issue, b: Issue) {
 }
 
 export function presentCommunity(data: Community): Community {
-  return { ...data, issues: data.issues.map(presentIssue) };
+  return {
+    ...data,
+    issues: data.issues.map(presentIssue),
+    voteTallies: data.voteTallies ?? {},
+    priorities: data.priorities ?? {},
+    events: (data.events ?? []).map((event) => ({ ...event, ideaPostId: event.ideaPostId ?? null })),
+  };
 }
 
 export function featuredIssues(issues: Issue[]) {
@@ -122,7 +130,7 @@ export function featuredIssues(issues: Issue[]) {
 }
 
 export function emptyCommunity(): Community {
-  return { issues: [], posts: [], plans: {}, edges: [], events: [], locations: {}, chatMeta: {} };
+  return { issues: [], posts: [], plans: {}, edges: [], events: [], locations: {}, chatMeta: {}, voteTallies: {}, priorities: {} };
 }
 
 const scenes = rawScenes as Record<string, string>;
