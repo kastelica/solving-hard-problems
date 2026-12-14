@@ -1,11 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useId, useState, type ReactNode } from "react";
 import { ListChecks, Scale, Target, ThumbsUp } from "lucide-react";
 import { formatPhotoCredit } from "@/lib/images/credit";
 import type { IdeaCardModel } from "@/lib/idea-card";
 import { useCommunity } from "@/lib/store";
+import { IdeaTip } from "./idea-tip";
 import { RecordPhoto } from "./problem-photo";
 
 export function IdeaCard({
@@ -43,96 +43,31 @@ export function IdeaCard({
       <div className="ideaTools">
         <span className="ideaFacts">
           {idea.metric ? (
-            <FactTip label="Measure" text={idea.metric}>
+            <IdeaTip label="Measure" text={idea.metric}>
               <Target aria-hidden />
-            </FactTip>
+            </IdeaTip>
           ) : null}
           {idea.risk ? (
-            <FactTip label="Tradeoff" text={idea.risk}>
+            <IdeaTip label="Tradeoff" text={idea.risk}>
               <Scale aria-hidden />
-            </FactTip>
+            </IdeaTip>
           ) : null}
         </span>
         <span className="ideaActions">
-          <ActionTip
+          <IdeaTip
             label={choice ? `Vote, your choice ${choice}` : "Vote, 0"}
-            tip={choice ? `Your vote · ${choice}` : "Vote"}
+            text={choice ? `Your vote · ${choice}` : "Vote"}
             pressed={Boolean(choice)}
             onClick={() => open({ type: "idea", id: idea.id })}
           >
             <ThumbsUp aria-hidden />
             <span className="ideaCount">{voteCount}</span>
-          </ActionTip>
-          <ActionTip label="Update progress" tip="Update progress" onClick={() => open({ type: "progress", id: idea.id })}>
+          </IdeaTip>
+          <IdeaTip label="Update progress" text="Update progress" onClick={() => open({ type: "progress", id: idea.id })}>
             <ListChecks aria-hidden />
-          </ActionTip>
+          </IdeaTip>
         </span>
       </div>
     </article>
-  );
-}
-
-function FactTip({ label, text, children }: { label: string; text: string; children: ReactNode }) {
-  const tipId = useId();
-  const [pinned, setPinned] = useState(false);
-  return (
-    <span className={pinned ? "ideaTip isOpen" : "ideaTip"}>
-      <button
-        type="button"
-        className="ideaIcon"
-        aria-label={label}
-        aria-expanded={pinned}
-        aria-describedby={tipId}
-        onClick={(event) => {
-          event.stopPropagation();
-          setPinned((open) => !open);
-        }}
-        onBlur={() => setPinned(false)}
-        onKeyDown={(event) => {
-          if (event.key === "Escape") setPinned(false);
-        }}
-      >
-        {children}
-      </button>
-      <span role="tooltip" id={tipId} className="ideaTipText">
-        {text}
-      </span>
-    </span>
-  );
-}
-
-function ActionTip({
-  label,
-  tip,
-  pressed,
-  onClick,
-  children,
-}: {
-  label: string;
-  tip: string;
-  pressed?: boolean;
-  onClick: () => void;
-  children: ReactNode;
-}) {
-  const tipId = useId();
-  return (
-    <span className="ideaTip">
-      <button
-        type="button"
-        className={pressed ? "ideaIcon marked" : "ideaIcon"}
-        aria-label={label}
-        aria-pressed={pressed}
-        aria-describedby={tipId}
-        onClick={(event) => {
-          event.stopPropagation();
-          onClick();
-        }}
-      >
-        {children}
-      </button>
-      <span role="tooltip" id={tipId} className="ideaTipText">
-        {tip}
-      </span>
-    </span>
   );
 }
