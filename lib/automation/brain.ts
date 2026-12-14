@@ -1,9 +1,10 @@
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { loadAutomation } from "./service";
-import { AI_AUTHOR, DAY, samePlace, targetInput, targetPlace, verifyQuotes } from "./policy";
+import { AI_AUTHOR, DAY, publicProblem, samePlace, targetInput, targetPlace, verifyQuotes } from "./policy";
 import { brainStructured, draftIdea, draftMeeting, findMeeting, problemFromSources, researchProblem, sourceRefs } from "./research";
-import { readSource } from "./web";
+import { resolveNewsPage } from "./news-source";
+import { assessNews, matchNewsProblem } from "./news-review";
 
 type Db = ReturnType<SupabaseClient["schema"]>;
 type Snapshot = Awaited<ReturnType<typeof loadAutomation>>;
@@ -97,7 +98,9 @@ async function handleCommunity(event: BrainEvent, snapshot: Snapshot, db: Db, si
   return { ...choice, itemId };
 }
 
-async function handleNews(event: BrainEvent, snapshot: Snapshot, db: Db, signal: AbortSignal, commit: Commit) {
+const newsDependencies = { resolveNewsPage, assessNews, matchNewsProblem, brainStructured, problemFromSources, draftIdea, reviewText };
+
+export async function handleNews(event: BrainEvent, snapshot: Snapshot, db: Db, signal: AbortSignal, commit: Commit, reload: () => Promise<Snapshot>, dependencies = newsDependencies) {
   const result = await db.from("news_articles").select("*").eq("id", event.entity_id).single();
   const article = result.data;
   if (result.error || !article || Date.now() - Date.parse(article.published_at) > 14 * DAY) return { action: "ignore", reason: "This headline is unavailable or no longer recent.", itemId: null };
@@ -105,17 +108,36 @@ async function handleNews(event: BrainEvent, snapshot: Snapshot, db: Db, signal:
   const target = snapshot.targets.find(t => t.id === source.data?.target_id && t.enabled);
   if (!target) return { action: "ignore", reason: "The source or its geography is paused.", itemId: null };
   if (snapshot.history.some(h => h.payload.newsUrl === article.url && h.payload.newsTargetId === target.id)) return { action: "ignore", reason: "This article has already informed a contribution in this geography.", itemId: null };
-  const page = await readSource(article.url, signal);
-  const candidates = snapshot.problems.filter(p => !p.illustrative && (!p.status?.trim() || p.status.trim() === "published") && samePlace(p, target));
+  const page = await dependencies.resolveNewsPage(article, source.data!.feed_url || source.data!.url, signal);
+  if (!page) return { action: "ignore", reason: "The original publisher article could not be verified. An aggregator headline alone cannot support public content.", itemId: null };
+  if (snapshot.history.some(h => h.payload.newsCanonicalUrl === page.url && h.payload.newsTargetId === target.id)) return { action: "ignore", reason: "This publisher article has already informed a contribution in this geography.", itemId: null };
+  const { assessment, supported } = await dependencies.assessNews(page, target, signal);
+  if (!supported) return { action: "ignore", reason: `No verified ongoing civic problem: ${assessment.reason}`, itemId: null };
+  let matching = await dependencies.matchNewsProblem(assessment, target, snapshot.problems, signal);
+  if (matching.outcome === "uncertain") return { action: "ignore", reason: `Duplicate check needs human review: ${matching.reason}`, itemId: null };
+  let matched = snapshot.problems.find(p => p.id === matching.issueId);
+  if (matched && !publicProblem(matched)) return { action: "ignore", reason: `An unpublished problem already covers this story (record ${matched.id}). Review that brief instead of creating a public duplicate. ${matching.reason}`, itemId: null };
+  const candidates = matched ? [matched] : [];
   const evidence = JSON.stringify({ sourceName: source.data!.name, title: article.title, publishedAt: article.published_at, url: page.url, text: page.text.slice(0, 18000) });
-  const choice = await brainStructured(newsChoiceSchema, `Decide whether this actual news story creates a worthwhile civic collaboration opportunity for ${targetPlace(target)} (${target.geo_level}). Ignore sports, celebrity, isolated anecdotes, ads, opinion treated as fact, and stories outside this place. Prefer research_update for a meaningful development in an existing problem. Use idea only for a distinct, small proposed pilot inspired by the reporting. Use new_problem only if the underlying problem is absent from this list. Choose an issueId ONLY from the supplied existing problems. Location means adding one real, explicitly named city or state to coverage, within the source's configured geography. For location, return the place name and a verbatim quote proving it. Otherwise city/state/quote may be null. Do not merely copy the headline into a problem or assert that a reported allegation is proven.\nExisting ${JSON.stringify(candidates.map(p => ({ id: p.id, title: p.title, question: p.question })))}\nArticle data ${evidence}`, signal);
+  let choice = await dependencies.brainStructured(newsChoiceSchema, `Decide whether this verified civic problem deserves a useful contribution. Prefer ignore when the article adds no meaningful information to existing work. Prefer research_update for a meaningful development in an existing problem. Use idea only for a distinct, small proposed pilot inspired by the reporting. new_problem is allowed ONLY if no matching existing problem is supplied. Choose an issueId ONLY from the supplied existing problems. Location means adding one real, explicitly named city or state to coverage, within ${targetPlace(target)} (${target.geo_level}). For location return the place name and a verbatim quote proving it. Otherwise city/state/quote may be null. Do not merely copy the headline into a problem or assert that a reported allegation is proven.\nAssessment ${JSON.stringify(assessment)}\nExisting ${JSON.stringify(candidates)}\nArticle data ${evidence}`, signal);
   const key = `react:${event.id}`;
-  const newsContext = { newsUrl: article.url, newsTargetId: target.id, newsArticleId: article.id, brainReason: choice.reason };
+  const newsContext = { newsUrl: article.url, newsCanonicalUrl: page.url, newsTargetId: target.id, newsArticleId: article.id, newsAssessment: assessment, duplicateCheck: matching, brainReason: choice.reason };
   if (choice.action === "ignore") return { ...choice, itemId: null };
   if (choice.action === "new_problem") {
-    const found = await problemFromSources(target, candidates.map(p => p.title), [page], signal);
-    if (!found) return { action: "ignore", reason: "The proposed news problem did not pass source, place and duplication checks.", itemId: null };
-    return { ...choice, itemId: await commit("problem", key, { ...found.payload, ...newsContext }, found.sources, target.id) };
+    if (matched) choice = { ...choice, action: "research_update", issueId: matched.id, reason: `Update existing problem: ${matching.reason}` };
+    else {
+      const found = await dependencies.problemFromSources(target, snapshot.problems.filter(p => samePlace(p, target)).map(p => p.title), [page], signal);
+      if (!found) return { action: "ignore", reason: "The proposed news problem did not pass source, place and duplication checks.", itemId: null };
+      // Recheck the finished brief, not just the earlier interpretation, against a fresh inventory.
+      snapshot = await reload();
+      if (snapshot.history.some(h => (h.payload.newsUrl === article.url || h.payload.newsCanonicalUrl === page.url) && h.payload.newsTargetId === target.id)) return { action: "ignore", reason: "This article was handled while its brief was being researched.", itemId: null };
+      matching = await dependencies.matchNewsProblem(found.payload, target, snapshot.problems, signal);
+      if (matching.outcome === "uncertain") return { action: "ignore", reason: `The finished brief needs duplicate review: ${matching.reason}`, itemId: null };
+      if (matching.outcome === "distinct") return { ...choice, itemId: await commit("problem", key, { ...found.payload, ...newsContext, duplicateCheck: matching }, found.sources, target.id) };
+      matched = snapshot.problems.find(p => p.id === matching.issueId);
+      if (!matched || !publicProblem(matched)) return { action: "ignore", reason: `The finished brief matches an unpublished problem (record ${matching.issueId}). Review the existing brief.`, itemId: null };
+      choice = { ...choice, action: "research_update", issueId: matched.id, reason: `The finished brief matches existing work: ${matching.reason}` };
+    }
   }
   if (choice.action === "location") {
     const raw = { geoLevel: choice.city ? "city" as const : "state" as const, city: choice.city, state: choice.state || target.state, country: target.country, requested: false };
@@ -124,19 +146,19 @@ async function handleNews(event: BrainEvent, snapshot: Snapshot, db: Db, signal:
     const within = target.geo_level === "country" || (target.geo_level === "state" && geo.state?.toLowerCase() === target.state?.toLowerCase());
     const stateProven = target.geo_level === "state" || !choice.city || (choice.state && choice.quote?.toLowerCase().includes(choice.state.trim().toLowerCase()));
     if (!within || !named?.trim() || !stateProven || !choice.quote?.toLowerCase().includes(named.trim().toLowerCase()) || !verifyQuotes([{ url: page.url, quote: choice.quote }], [page]) || snapshot.targets.some(t => t.id === geo.id)
-      || !(await reviewText(`The source identifies ${targetPlace(geo)} as a real place inside ${targetPlace(target)}.`, evidence, signal))) return { action: "ignore", reason: "No distinct source-supported place could be added within this feed's geography.", itemId: null };
+      || !(await dependencies.reviewText(`The source identifies ${targetPlace(geo)} as a real place inside ${targetPlace(target)}.`, evidence, signal))) return { action: "ignore", reason: "No distinct source-supported place could be added within this feed's geography.", itemId: null };
     return { ...choice, itemId: await commit("location", key, { target: geo, title: `Coverage for ${named}`, ...newsContext }, sourceRefs([page]), geo.id) };
   }
-  const problem = candidates.find(p => p.id === choice.issueId);
+  const problem = matched && matched.id === choice.issueId ? matched : null;
   if (!problem) return { action: "ignore", reason: "The news decision did not reference an eligible existing problem.", itemId: null };
   if (choice.action === "idea") {
-    const idea = await draftIdea({ ...problem, summary: `${problem.summary || problem.question}\nNews context from ${source.data!.name}: ${page.text.slice(0, 7000)}` }, signal);
-    if (!(await reviewText(idea.body, `${JSON.stringify(problem)}\n${evidence}`, signal))) return { action: "ignore", reason: "The news-inspired idea did not pass its source check.", itemId: null };
-    return { ...choice, itemId: await commit("idea", key, { ...idea, body: `${idea.body}\n\nNews context: ${page.url}`, ...newsContext }, sourceRefs([page])) };
+    const idea = await dependencies.draftIdea({ ...problem, summary: `${problem.summary || problem.question}\nNews context from ${source.data!.name}: ${page.text.slice(0, 7000)}` }, signal);
+    if (!(await dependencies.reviewText(idea.body, `${JSON.stringify(problem)}\n${evidence}`, signal))) return { action: "ignore", reason: "The news-inspired idea did not pass its source check.", itemId: null };
+    return { ...choice, itemId: await commit("idea", key, { ...idea, body: `${idea.body}\n\nNews context: ${page.url}`, ...newsContext, brainReason: choice.reason, duplicateCheck: matching }, sourceRefs([page])) };
   }
-  const update = await brainStructured(sourcedUpdateSchema, `Write a short research update for this existing SHP problem using only the reporting below. Paraphrase in your own words, attribute reported claims to ${source.data!.name}, preserve uncertainty and allegations, and connect it to one practical open question. Do not rewrite or erase the original problem. Include one exact source quotation for internal verification, but keep the published body paraphrased.\nProblem ${JSON.stringify(problem)}\nNews ${evidence}`, signal);
-  if (!verifyQuotes([{ url: page.url, quote: update.quote }], [page]) || !(await reviewText(update.body, evidence, signal))) return { action: "ignore", reason: "The proposed research update did not pass verification.", itemId: null };
-  return { ...choice, itemId: await commit("research_update", key, { issueId: problem.id, body: `${update.body}\n\nSource: ${page.url}\nResearch update by SHP AI.`, ...newsContext }, sourceRefs([page])) };
+  const update = await dependencies.brainStructured(sourcedUpdateSchema, `Write a short research update for this existing SHP problem using only the reporting below. Paraphrase in your own words, attribute reported claims to ${source.data!.name}, preserve uncertainty and allegations, and connect it to one practical open question. Do not rewrite or erase the original problem. Include one exact source quotation for internal verification, but keep the published body paraphrased.\nProblem ${JSON.stringify(problem)}\nNews ${evidence}`, signal);
+  if (!verifyQuotes([{ url: page.url, quote: update.quote }], [page]) || !(await dependencies.reviewText(update.body, evidence, signal))) return { action: "ignore", reason: "The proposed research update did not pass verification.", itemId: null };
+  return { ...choice, itemId: await commit("research_update", key, { issueId: problem.id, body: `${update.body}\n\nSource: ${page.url}\nResearch update by SHP AI.`, ...newsContext, brainReason: choice.reason, duplicateCheck: matching }, sourceRefs([page])) };
 }
 
 export async function processBrain(input: { db: Db; runId: string; snapshot: Snapshot; reload: () => Promise<Snapshot>; signal: AbortSignal; commit: Commit; remaining: () => number; deadline: number; notes: string[] }) {
@@ -152,9 +174,15 @@ export async function processBrain(input: { db: Db; runId: string; snapshot: Sna
       const existing = await db.from("automation_items").select("id,kind,payload").eq("content_key", `react:${event.id}`).maybeSingle();
       if (existing.error) throw new Error("Could not reconcile an earlier AI action.");
       const decision = existing.data ? { action: existing.data.kind, reason: String(existing.data.payload.brainReason || "Reconciled a previously committed action."), itemId: existing.data.id }
-        : event.entity_table === "news_articles" ? await handleNews(event, input.snapshot, db, signal, input.commit)
+        : event.entity_table === "news_articles" ? await handleNews(event, input.snapshot, db, signal, input.commit, input.reload)
         : await handleCommunity(event, input.snapshot, db, signal, input.commit);
-      const saved = await db.from("brain_events").update({ status: decision.itemId ? "completed" : "ignored", decision: { action: decision.action, reason: decision.reason }, item_id: decision.itemId,
+      let issueId = event.issue_id;
+      if (decision.itemId) {
+        const item = await db.from("automation_items").select("issue_id").eq("id", decision.itemId).single();
+        if (item.error) throw new Error("Could not link the AI contribution to its problem.");
+        issueId = item.data.issue_id ?? issueId;
+      }
+      const saved = await db.from("brain_events").update({ status: decision.itemId ? "completed" : "ignored", decision: { action: decision.action, reason: decision.reason }, item_id: decision.itemId, issue_id: issueId,
         error: null, finished_at: new Date().toISOString() }).eq("id", event.id).eq("claim_run", runId);
       if (saved.error) throw new Error("Could not record the AI decision.");
       if (decision.itemId) input.snapshot = await input.reload();

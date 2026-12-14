@@ -4,6 +4,7 @@ import { requireAdminApi } from "../guard";
 import { brainDashboard, fetchNewsNow, saveNewsSource } from "@/lib/automation/brain-admin";
 import { automationDb, runContentPipeline } from "@/lib/automation/service";
 import { wakePendingSignals } from "@/lib/automation/wake";
+import { newsReviewReadiness } from "@/lib/automation/news-review";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -33,6 +34,14 @@ export async function POST(request: Request) {
       after(wakePendingSignals);
       return NextResponse.json({ ok: true, notes });
     } else if (body?.action === "react") {
+      const state = await brainDashboard();
+      const reason = newsReviewReadiness({ enabled: state.settings.enabled,
+        locked: Boolean(state.settings.lock_until && Date.parse(state.settings.lock_until) > Date.now()),
+        remaining: state.settings.daily_limit - state.counts.today, pending: state.counts.pending });
+      if (reason) return NextResponse.json({ skipped: true, reason });
+      const eligible = await db.rpc("brain_should_wake");
+      if (eligible.error) throw new Error("Could not check the review queue.");
+      if (!eligible.data) return NextResponse.json({ skipped: true, reason: "No work is eligible right now. Check the news/community switches under Automation; the daily inspection limit may also have been reached." });
       after(async () => { try { await runContentPipeline({ mode: "react" }); } catch { console.error("[SHP AI] Manual reaction failed."); } await wakePendingSignals(); });
       return NextResponse.json({ accepted: true }, { status: 202 });
     } else if (body?.action === "retry") {
