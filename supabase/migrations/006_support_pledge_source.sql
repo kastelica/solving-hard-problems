@@ -13,7 +13,9 @@ begin
     where nsp.nspname = 'shp'
       and rel.relname = 'subscribers'
       and con.contype = 'c'
-      and pg_get_constraintdef(con.oid) ilike '%source in%'
+      -- PostgreSQL deparses IN as = ANY (ARRAY[...]). Match the source column
+      -- rather than the original SQL spelling so fresh installs can upgrade.
+      and con.conkey = array[(select attnum from pg_attribute where attrelid=rel.oid and attname='source')]::smallint[]
   loop
     execute format('alter table shp.subscribers drop constraint %I', cons);
   end loop;

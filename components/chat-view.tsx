@@ -1,4 +1,5 @@
 "use client";
+import { LinkedText } from "./linked-text";
 
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
@@ -185,7 +186,7 @@ export function ChatView() {
                         {meta && meta.type !== "Message" ? <em>{meta.type}{meta.resolved ? " · Resolved" : ""}</em> : null}
                       </div>
                       {messagePlace(meta, catalog, data.locations) ? <div className="msgPlace">{messagePlace(meta, catalog, data.locations)}</div> : null}
-                      <p>{post.body}</p>
+                      <p><LinkedText text={post.body} /></p>
                       <RecordPhoto src={post.imageUrl} alt="" credit={formatPhotoCredit(post)} sourceUrl={post.imageSourceUrl} />
                       <div className="verbs">
                         <button type="button" onClick={() => togglePin(post.id)}>{user.pins.includes(post.id) ? "Unpin" : "Pin"}</button>

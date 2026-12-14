@@ -1,5 +1,7 @@
 # Solving Hard Problems
 
+Central SHP AI observation, news ingestion, content research and meeting promotion are documented in [docs/content-automation.md](docs/content-automation.md). The admin console is at `/admin/ai` and member coverage requests are at `/coverage`. Automated publishing starts paused until migration and connection setup are complete.
+
 Community site for local problems, ideas, meetings, and chat. Next.js App Router, TypeScript, styled as a warm editorial paper. Data lives in the Supabase `shp` schema when configured, and falls back to a small starter set in the browser when it is not.
 
 ## Scripts

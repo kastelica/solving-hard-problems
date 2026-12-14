@@ -108,8 +108,9 @@ export function MeetingsView() {
                 </div>
                 <RecordPhoto src={event.imageUrl} alt={event.title} credit={formatPhotoCredit(event)} sourceUrl={event.imageSourceUrl} />
                 <div>
+                  {event.sourceUrl ? <p className="hint">Hosted by {event.organizerName || "the listed organizer"}<br /><a href={event.sourceUrl} target="_blank" rel="noreferrer">Details & registration ↗</a>{event.aiGenerated ? <><br />Listed by SHP AI</> : null}</p> : null}
                   <button type="button" className={user.rsvp.includes(event.id) ? "primary" : "outline"} onClick={() => toggleRsvp(event.id)}>
-                    {user.rsvp.includes(event.id) ? <><Check aria-hidden /> Going</> : "RSVP"}
+                    {user.rsvp.includes(event.id) ? <><Check aria-hidden /> {event.sourceKind === "public" ? "Interested" : "Going"}</> : event.sourceKind === "public" ? "Track interest" : "RSVP"}
                   </button>
                 </div>
               </article>
@@ -145,6 +146,7 @@ export function MeetingsView() {
           </div>
           <p>● In person <span>● Online</span></p>
           <a href="/map?kind=0">Find meetings on SHP Map</a>
+          <p><a href="/coverage">Request coverage for your area →</a></p>
           <details className="guide">
             <summary>Which format fits?</summary>
             <p>Town halls gather perspectives. Working groups finish a task. Expert panels invite outside knowledge. AI roundtables use a shared brief.</p>

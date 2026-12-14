@@ -8,6 +8,7 @@ const LINKS = [
   { href: "/admin/problems", label: "Problems" },
   { href: "/admin/problems/new", label: "Add problem", sub: true },
   { href: "/admin/sourcing", label: "AI Sourcing" },
+  { href: "/admin/ai", label: "SHP AI" },
 ] as const;
 
 export function AdminNavLinks({
@@ -47,5 +48,6 @@ function current(pathname: string, href: string) {
   if (href === "/admin/problems/new") return pathname === "/admin/problems/new";
   if (href === "/admin/problems") return pathname === "/admin/problems" || /^\/admin\/problems\/\d+\/edit$/.test(pathname);
   if (href === "/admin/sourcing") return pathname.startsWith("/admin/sourcing");
+  if (href === "/admin/ai") return pathname.startsWith("/admin/ai") || pathname.startsWith("/admin/automation");
   return false;
 }

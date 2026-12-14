@@ -35,6 +35,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         <Link href="/admin/subscribers">Subscribers</Link>
         <Link href="/admin/problems">Problems</Link>
         <Link href="/admin/sourcing">AI Sourcing</Link>
+        <Link href="/admin/ai">SHP AI</Link>
         <p className="adminGroup">Promote</p>
         <Link className="sub" href="/admin/promote">
           Outreach

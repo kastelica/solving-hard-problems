@@ -243,6 +243,13 @@ export function normalizeCountryName(value: string | null | undefined): string |
     .join(" ");
 }
 
+/** Canonical US state names keep requested coverage aligned with existing places. */
+export function normalizeStateName(value: string | null | undefined, country: string | null | undefined): string | null {
+  const raw = blank(value);
+  if (!raw) return null;
+  return normalizeCountryName(country) === "United States" ? stateFromToken(raw) ?? raw : raw;
+}
+
 /** Scope stored with a sourced problem, taken from geography level rather than the place name. */
 export function scopeFromGeoLevel(level: GeoLevel): "Local" | "State" | "National" | "Global" {
   if (level === "global") return "Global";

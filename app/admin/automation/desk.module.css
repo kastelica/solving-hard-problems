@@ -1,0 +1,31 @@
+.desk { display: grid; gap: 1.5rem; }
+.heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; }
+.heading h2 { margin-bottom: .5rem; }
+.state { border-bottom: 2px solid currentColor; padding: .5rem 0; white-space: nowrap; }
+.metrics { display: grid; grid-template-columns: repeat(3, 1fr); border-block: 1px solid #b6b9a9; }
+.metrics > div { padding: 1.2rem 0; display: grid; gap: .3rem; }
+.metrics b { font-family: var(--font-serif), Georgia, serif; font-size: 2rem; }
+.metrics span, .record small { color: #59666a; font-size: .85rem; }
+.explainer { max-width: 78ch; line-height: 1.7; }
+.columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; align-items: start; }
+.panel { border-top: 2px solid #143240; padding-top: 1rem; min-width: 0; }
+.panel h2 { font-size: 1.8rem; margin: 0 0 1rem; }
+.panel fieldset { border: 1px solid #b6b9a9; padding: 1rem; }
+.check { display: flex; align-items: flex-start; gap: .7rem; margin: 1rem 0; line-height: 1.5; }
+.check input { width: 1.1rem; height: 1.1rem; flex: 0 0 auto; margin-top: .2rem; }
+.actions { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1rem; }
+.work { padding-left: 1.5rem; }
+.work li { padding: .6rem 0; border-bottom: 1px solid #d2d0c1; }
+.work span { display: block; font-size: .8rem; color: #a34226; text-transform: capitalize; }
+.record { padding: 1rem 0; border-bottom: 1px solid #d2d0c1; overflow-wrap: anywhere; }
+.record small { display: block; margin-top: .4rem; }
+.record p { line-height: 1.6; }
+.record summary { cursor: pointer; }
+.record a { display: inline-block; margin-right: .8rem; margin-top: .5rem; }
+.pre { white-space: pre-line; }
+.confirm { display: grid; gap: .6rem; margin-top: 1.2rem; }
+.coverage { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 2rem; }
+.coverage > div { display: flex; justify-content: space-between; gap: 1rem; border-bottom: 1px solid #d2d0c1; padding: .65rem 0; font-size: .9rem; }
+.coverage strong { white-space: nowrap; }
+@media (max-width: 850px) { .columns, .coverage { grid-template-columns: 1fr; } .heading { flex-direction: column; } .metrics { gap: 1rem; } .metrics b { font-size: 1.6rem; } }
+@media (max-width: 450px) { .metrics { grid-template-columns: 1fr; gap: 0; } .metrics > div { padding: .75rem 0; } .actions > button { flex: 1; } }

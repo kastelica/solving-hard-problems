@@ -484,7 +484,7 @@ function MeetingDetail({ id }: { id: number }) {
       footer={
         <>
           <button type="button" className={going ? "primary" : "outline"} onClick={() => toggleRsvp(event.id)}>
-            {going ? "Going ✓" : "RSVP"}
+            {event.sourceKind === "public" ? (going ? "Interested ✓" : "Track interest") : (going ? "Going ✓" : "RSVP")}
           </button>
           <a className="textLink" href={`/chat?room=${event.issueId}`}>
             Open chat
@@ -496,6 +496,8 @@ function MeetingDetail({ id }: { id: number }) {
       <p>{when.toLocaleString("en-US", { dateStyle: "full", timeStyle: "short" })}</p>
       <p>{pin?.label || (event.online ? "Online" : "Venue pending")}</p>
       {event.illustrative ? <p className="hint">Illustrative meeting · no confirmed venue.</p> : null}
+      {event.sourceUrl ? <p className="hint">Hosted by {event.organizerName || "the listed organizer"}. <a href={event.sourceUrl} target="_blank" rel="noreferrer">Organizer details and registration ↗</a>{event.aiGenerated ? " · Listed by SHP AI." : ""}{event.verifiedAt ? ` Source checked ${new Date(event.verifiedAt).toLocaleDateString()}.` : ""} Check the organizer’s page for changes before attending.</p> : null}
+      {event.sourceKind === "public" ? <p className="hint">Tracking interest on SHP does not register you with the organizer. Use their registration link if required.</p> : null}
       {issue ? (
         <p>
           <a href={`/problems/${issue.id}`}>{issue.title}</a> · {geoBadge(issue)}
