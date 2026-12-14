@@ -24,7 +24,7 @@ export function CoverFrame({
   useEffect(() => setFailed(false), [src]);
   const show = isHttpsPhoto(src) && !failed;
   return (
-    <span className={className}>
+    <span className={className} style={{ position: "relative" }}>
       {show ? (
         <Image src={src} alt={alt?.trim() || ""} fill sizes={sizes} priority={priority} onError={() => setFailed(true)} />
       ) : (
@@ -87,7 +87,7 @@ export function BriefPhoto({
   if (!isHttpsPhoto(src) || failed) return null;
   return (
     <figure className="briefFigure">
-      <button type="button" className="briefBanner" onClick={onOpen} aria-label={alt?.trim() ? `Expand photo: ${alt.trim()}` : "Expand photo"}>
+      <button type="button" className="briefBanner" style={{ position: "relative" }} onClick={onOpen} aria-label={alt?.trim() ? `Expand photo: ${alt.trim()}` : "Expand photo"}>
         <Image src={src} alt={alt?.trim() || ""} fill priority={priority} sizes="(max-width: 767px) 100vw, 420px" onError={() => setFailed(true)} />
       </button>
       <PhotoCredit credit={credit} sourceUrl={sourceUrl} />
@@ -123,7 +123,7 @@ export function ProblemThumb({ issue, variant }: { issue: Issue; variant: "card"
   const show = isHttpsPhoto(issue.imageUrl) && !failed;
   const variantClass = variant === "card" ? "cardPhoto" : variant === "board" ? "boardPhoto" : "compactThumb";
   return (
-    <span className={`problemThumb ${variantClass}`}>
+    <span className={`problemThumb ${variantClass}`} style={{ position: "relative" }}>
       {show ? (
         <Image
           src={issue.imageUrl!}
