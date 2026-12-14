@@ -9,6 +9,7 @@ import { useCommunity } from "@/lib/store";
 import { useViewer } from "@/lib/viewer";
 import { firstName } from "@/lib/member";
 import { CoverFrame, ProblemThumb } from "@/components/problem-photo";
+import { IdeaEventChip } from "@/components/idea-event-chip";
 import { PlaceBadge } from "@/components/browse-links";
 import { formatPhotoCredit } from "@/lib/images/credit";
 import { GeoLabel } from "@/components/geo-label";
@@ -206,20 +207,23 @@ export function HomeView({ initialIssues = [], initialEvents = [] }: { initialIs
               {meetings.map((event) => {
                 const when = eventWhen(event, now);
                 return (
-                  <Link key={event.id} href={`/meetings?event=${event.id}`} className="meeting">
-                    <div className="date">
-                      {formatWhen(when, { month: "short" })}
-                      <strong>{when.getDate()}</strong>
-                    </div>
-                    <div>
-                      <b>{event.title}</b>
-                      <div className="meta">
-                        {["Town hall", "Working group", "Expert panel", "AI roundtable"][event.format]} ·{" "}
-                        {formatWhen(when, { hour: "numeric", minute: "2-digit" })}
-                        {user.rsvp.includes(event.id) ? " · Going" : ""}
+                  <div key={event.id} className="meeting meetingStack">
+                    <Link href={`/meetings?event=${event.id}`} className="meetingLink">
+                      <div className="date">
+                        {formatWhen(when, { month: "short" })}
+                        <strong>{when.getDate()}</strong>
                       </div>
-                    </div>
-                  </Link>
+                      <div>
+                        <b>{event.title}</b>
+                        <div className="meta">
+                          {["Town hall", "Working group", "Expert panel", "AI roundtable"][event.format]} ·{" "}
+                          {formatWhen(when, { hour: "numeric", minute: "2-digit" })}
+                          {user.rsvp.includes(event.id) ? " · Going" : ""}
+                        </div>
+                      </div>
+                    </Link>
+                    <IdeaEventChip postId={event.ideaPostId} />
+                  </div>
                 );
               })}
             </div>

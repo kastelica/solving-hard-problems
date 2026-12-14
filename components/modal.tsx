@@ -13,6 +13,8 @@ export function Modal({
   wide,
   compact,
   sheet,
+  className,
+  focusTitle,
 }: {
   eyebrow?: string;
   title: string;
@@ -23,6 +25,8 @@ export function Modal({
   wide?: boolean;
   compact?: boolean;
   sheet?: boolean;
+  className?: string;
+  focusTitle?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -46,7 +50,7 @@ export function Modal({
   return (
     <dialog
       ref={ref}
-      className={["dossier", wide ? "wide" : "", compact ? "compact" : "", sheet ? "ideaSheet" : ""].filter(Boolean).join(" ")}
+      className={["dossier", wide ? "wide" : "", compact ? "compact" : "", sheet ? "ideaSheet" : "", className ?? ""].filter(Boolean).join(" ")}
       aria-labelledby={titleId}
       onMouseDown={(event) => {
         if (event.target === ref.current) closeRef.current();
@@ -58,7 +62,7 @@ export function Modal({
       <header className="dossierHead">
         {eyebrow ? <p className="eyebrow">{eyebrow}</p> : null}
         <div className="dossierTitle">
-          <h2 id={titleId}>{title}</h2>
+          <h2 id={titleId} tabIndex={focusTitle ? -1 : undefined} data-autofocus={focusTitle ? "" : undefined}>{title}</h2>
           {badge ? <span className="scopeBadge">{badge}</span> : null}
         </div>
       </header>

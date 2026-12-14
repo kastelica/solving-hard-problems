@@ -1,11 +1,11 @@
 import type { GeoLevel } from "./geo";
+import type { VoteChoice, VoteTally } from "./idea-votes";
 
 export type Scope = "Local" | "San Diego" | "California" | "National" | "Global" | "Topic only";
 export type { GeoLevel };
+export type { VoteChoice, VoteTally };
 
 export type MessageType = "Message" | "Question" | "Evidence" | "Concern" | "Action";
-
-export type VoteChoice = "Support" | "Oppose" | "Abstain";
 
 export type LayoutMode = "Cards" | "List" | "Board";
 
@@ -110,6 +110,7 @@ export type EventRec = {
   agenda: string | null;
   online: boolean;
   joinUrl: string | null;
+  ideaPostId?: number | null;
   illustrative: boolean;
   imageUrl?: string | null;
   imageAlt?: string | null;
@@ -146,6 +147,8 @@ export type Community = {
   events: EventRec[];
   locations: Record<string, Pin>;
   chatMeta: Record<number, ChatMeta>;
+  voteTallies: Record<number, VoteTally>;
+  priorities: Record<number, Record<number, number>>;
 };
 
 export type UserState = {
@@ -153,6 +156,8 @@ export type UserState = {
   saved: number[];
   thanks: number[];
   votes: Record<number, VoteChoice>;
+  voteReasons: Record<number, string>;
+  priority: Record<number, number>;
   rsvp: number[];
   read: boolean;
   pins: number[];

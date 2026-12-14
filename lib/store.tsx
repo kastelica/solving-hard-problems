@@ -2,6 +2,8 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { legacyScope, normalizeGeo } from "./geo";
+import { addTally, cleanReason, emptyTally, normalizeVoteChoice } from "./idea-votes";
+import { validateIdeaMeeting } from "./idea-workspace";
 import { emptyCommunity, nextId, presentCommunity, sampleCommunity } from "./model";
 import type { Community, DialogState, EventRec, LayoutMode, MessageType, Pin, Plan, Post, UserState, VoteChoice } from "./types";
 
@@ -17,6 +19,8 @@ const defaultUser = (): UserState => ({
   saved: [],
   thanks: [],
   votes: {},
+  voteReasons: {},
+  priority: {},
   rsvp: [],
   read: false,
   pins: [],
@@ -40,7 +44,8 @@ type Store = {
   setLayout: (which: "problems" | "ideas", layout: LayoutMode) => void;
   setGroup: (which: "problems" | "ideas", group: "stage" | "topic") => void;
   toggleSaved: (id: number) => void;
-  vote: (postId: number, choice: VoteChoice) => void;
+  vote: (postId: number, choice: VoteChoice | null, reason?: string | null) => void;
+  setPriority: (issueId: number, postId: number | null) => void;
   toggleRsvp: (eventId: number) => void;
   toggleThank: (postId: number) => void;
   togglePin: (postId: number) => void;
@@ -104,7 +109,17 @@ type Store = {
     online: boolean;
     joinUrl?: string;
     pin?: Pin | null;
+    ideaPostId?: number | null;
   }) => number;
+  scheduleIdeaMeeting: (input: {
+    postId: number;
+    issueId: number;
+    title: string;
+    startsAt: string;
+    online: boolean;
+    joinUrl?: string | null;
+    agenda?: string | null;
+  }) => Promise<{ id: number } | { error: string }>;
   addPin: (pin: Pin) => void;
   reload: () => Promise<void>;
 };
@@ -126,6 +141,19 @@ function clientKey() {
   if (existing) return existing;
   const next = crypto.randomUUID();
   localStorage.setItem(key, next);
+  return next;
+}
+
+export function getClientKey() {
+  return clientKey();
+}
+
+function mappedVotes(votes: UserState["votes"] | undefined) {
+  const next: UserState["votes"] = {};
+  for (const [id, choice] of Object.entries(votes ?? {})) {
+    const mapped = normalizeVoteChoice(choice);
+    if (mapped) next[Number(id)] = mapped;
+  }
   return next;
 }
 
@@ -156,7 +184,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
     const payload = (await response.json()) as {
       source?: "sample" | "supabase";
       data?: Community;
-      mine?: { votes: UserState["votes"]; rsvps: number[]; pledge: UserState["pledge"] };
+      mine?: { votes: UserState["votes"]; voteReasons?: UserState["voteReasons"]; priority?: UserState["priority"]; rsvps: number[]; pledge: UserState["pledge"] };
     };
     if (!payload.data) return;
     setSource(payload.source === "supabase" ? "supabase" : "sample");
@@ -164,7 +192,9 @@ export function Providers({ children }: { children: React.ReactNode }) {
     if (payload.mine) {
       setUser((current) => ({
         ...current,
-        votes: { ...current.votes, ...payload.mine?.votes },
+        votes: { ...mappedVotes(current.votes), ...payload.mine?.votes },
+        voteReasons: payload.mine?.voteReasons ?? current.voteReasons,
+        priority: payload.mine?.priority ?? current.priority,
         rsvp: payload.mine?.rsvps ?? current.rsvp,
         pledge: payload.mine?.pledge ?? current.pledge,
       }));
@@ -184,13 +214,27 @@ export function Providers({ children }: { children: React.ReactNode }) {
     })();
     (async () => {
       const response = await fetch(`/api/community?client=${encodeURIComponent(key)}`).catch(() => null);
-      const payload = response ? ((await response.json()) as { source: "sample" | "supabase"; data: Community; mine: { votes: UserState["votes"]; rsvps: number[]; pledge: UserState["pledge"] } }) : null;
+      const payload = response ? ((await response.json()) as { source: "sample" | "supabase"; data: Community; mine: { votes: UserState["votes"]; voteReasons?: UserState["voteReasons"]; priority?: UserState["priority"]; rsvps: number[]; pledge: UserState["pledge"] } }) : null;
       if (cancel) return;
-      const baseUser = { ...defaultUser(), ...local?.user, layouts: { ...defaultUser().layouts, ...layouts, ...local?.user?.layouts } };
+      const baseUser = {
+        ...defaultUser(),
+        ...local?.user,
+        votes: mappedVotes(local?.user?.votes),
+        voteReasons: local?.user?.voteReasons ?? {},
+        priority: local?.user?.priority ?? {},
+        layouts: { ...defaultUser().layouts, ...layouts, ...local?.user?.layouts },
+      };
       if (payload?.source === "supabase") {
         setSource("supabase");
         setData(presentCommunity(payload.data));
-        setUser({ ...baseUser, votes: { ...baseUser.votes, ...payload.mine.votes }, rsvp: payload.mine.rsvps, pledge: payload.mine.pledge });
+        setUser({
+          ...baseUser,
+          votes: { ...baseUser.votes, ...payload.mine.votes },
+          voteReasons: payload.mine.voteReasons ?? baseUser.voteReasons,
+          priority: payload.mine.priority ?? {},
+          rsvp: payload.mine.rsvps,
+          pledge: payload.mine.pledge,
+        });
       } else if (payload?.data) {
         setSource("sample");
         setData(presentCommunity(payload.data));
@@ -239,9 +283,49 @@ export function Providers({ children }: { children: React.ReactNode }) {
           ...current,
           saved: current.saved.includes(id) ? current.saved.filter((item) => item !== id) : [...current.saved, id],
         })),
-      vote: (postId, choice) => {
-        patchUser((current) => ({ ...current, votes: { ...current.votes, [postId]: choice } }));
-        void send("/api/votes", { clientKey: localStorage.getItem("shp-client"), postId, choice });
+      vote: (postId, choice, reason) => {
+        const cleaned = cleanReason(reason);
+        const storedReason = choice === "Not yet" && cleaned.ok ? cleaned.reason : null;
+        const previous = normalizeVoteChoice(user.votes[postId] ?? null);
+        patchUser((current) => {
+          const votes = { ...current.votes };
+          const voteReasons = { ...(current.voteReasons ?? {}) };
+          if (choice) votes[postId] = choice;
+          else delete votes[postId];
+          if (storedReason) voteReasons[postId] = storedReason;
+          else delete voteReasons[postId];
+          return { ...current, votes, voteReasons };
+        });
+        if (previous !== choice) {
+          patchData((current) => {
+            let tally = current.voteTallies?.[postId] ?? emptyTally();
+            if (previous) tally = addTally(tally, previous, -1);
+            if (choice) tally = addTally(tally, choice, 1);
+            return { ...current, voteTallies: { ...(current.voteTallies ?? {}), [postId]: tally } };
+          });
+        }
+        void send("/api/votes", { clientKey: getClientKey(), postId, choice, reason: storedReason });
+      },
+      setPriority: (issueId, postId) => {
+        const previous = user.priority?.[issueId] ?? null;
+        if (previous === postId || (postId == null && previous == null)) return;
+        patchUser((current) => {
+          const priority = { ...(current.priority ?? {}) };
+          if (postId == null) delete priority[issueId];
+          else priority[issueId] = postId;
+          return { ...current, priority };
+        });
+        patchData((current) => {
+          const issueCounts = { ...(current.priorities?.[issueId] ?? {}) };
+          if (previous != null) {
+            const left = (issueCounts[previous] ?? 0) - 1;
+            if (left <= 0) delete issueCounts[previous];
+            else issueCounts[previous] = left;
+          }
+          if (postId != null) issueCounts[postId] = (issueCounts[postId] ?? 0) + 1;
+          return { ...current, priorities: { ...(current.priorities ?? {}), [issueId]: issueCounts } };
+        });
+        void send("/api/ideas/priority", { clientKey: getClientKey(), issueId, postId });
       },
       toggleRsvp: (eventId) => {
         let going = false;
@@ -505,6 +589,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
           agenda: input.agenda || null,
           online: input.online,
           joinUrl: input.joinUrl || null,
+          ideaPostId: input.ideaPostId ?? null,
           illustrative: false,
           createdAt: new Date().toISOString(),
         };
@@ -516,6 +601,44 @@ export function Providers({ children }: { children: React.ReactNode }) {
         }));
         void send("/api/events", { event, pin: input.pin ? { ...input.pin, id: input.pin.id || `m${id}` } : null });
         return id;
+      },
+      scheduleIdeaMeeting: async (input) => {
+        const checked = validateIdeaMeeting({
+          title: input.title,
+          startsAt: input.startsAt,
+          online: input.online,
+          joinUrl: input.joinUrl ?? "",
+          agenda: input.agenda ?? "",
+        });
+        if (!checked.ok) return { error: checked.error };
+        const id = nextId(data.events);
+        const when = new Date(checked.meeting.startsAt);
+        const event: EventRec = {
+          id,
+          title: checked.meeting.title,
+          format: 1,
+          dayOffset: 0,
+          hour: when.getHours(),
+          minute: when.getMinutes(),
+          startsAt: checked.meeting.startsAt,
+          issueId: input.issueId,
+          agenda: checked.meeting.agenda,
+          online: checked.meeting.online,
+          joinUrl: checked.meeting.joinUrl,
+          ideaPostId: input.postId,
+          illustrative: false,
+          createdAt: new Date().toISOString(),
+        };
+        const response = await fetch("/api/events", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ event }),
+        }).catch(() => null);
+        const payload = response ? ((await response.json().catch(() => ({}))) as { error?: string }) : {};
+        if (!response || !response.ok) return { error: payload.error || "Could not schedule that meeting." };
+        patchUser((current) => (current.read ? { ...current, read: false } : current));
+        patchData((current) => ({ ...current, events: [...current.events, event] }));
+        return { id };
       },
       addPin: (pin) => {
         patchData((current) => ({ ...current, locations: { ...current.locations, [pin.id]: pin } }));

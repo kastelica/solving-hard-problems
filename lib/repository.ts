@@ -1,7 +1,8 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { isGeoLevel, normalizeGeo } from "./geo";
+import { addTally, emptyTally, normalizeVoteChoice } from "./idea-votes";
 import { sampleCommunity } from "./model";
-import type { ChatMeta, Community, EventRec, Issue, Pin, Plan, Post, VoteChoice } from "./types";
+import type { ChatMeta, Community, EventRec, Issue, Pin, Plan, Post, VoteChoice, VoteTally } from "./types";
 
 export function supabaseAdmin(): SupabaseClient | null {
   const url = process.env.SUPABASE_URL;
@@ -154,11 +155,77 @@ function communityFromRows(rows: {
     events: rows.events.map(eventFromRow),
     locations,
     chatMeta,
+    voteTallies: {},
+    priorities: {},
   };
 }
 
+type Mine = {
+  votes: Record<number, VoteChoice>;
+  voteReasons: Record<number, string>;
+  priority: Record<number, number>;
+  rsvps: number[];
+  pledge: { amount: number; monthly: boolean } | null;
+};
+
+function emptyMine(): Mine {
+  return { votes: {}, voteReasons: {}, priority: {}, rsvps: [], pledge: null };
+}
+
+async function selectPages(shp: ReturnType<typeof db>, table: string, columns: string) {
+  const rows: Row[] = [];
+  const size = 1000;
+  for (let from = 0; from < 20000; from += size) {
+    const { data, error } = await shp.from(table).select(columns).range(from, from + size - 1);
+    if (error || !data?.length) break;
+    rows.push(...(data as unknown as Row[]));
+    if (data.length < size) break;
+  }
+  return rows;
+}
+
+async function attachParticipation(shp: ReturnType<typeof db>, data: Community, clientKey: string | undefined, mine: Mine) {
+  const voteRows = await selectPages(shp, "votes", "post_id,choice");
+  const tallies: Record<number, VoteTally> = {};
+  for (const row of voteRows) {
+    const choice = normalizeVoteChoice(row.choice);
+    const postId = Number(row.post_id);
+    if (!choice || !Number.isInteger(postId)) continue;
+    tallies[postId] = addTally(tallies[postId] ?? emptyTally(), choice, 1);
+  }
+  data.voteTallies = tallies;
+
+  const priorityRows = await selectPages(shp, "idea_priority", "issue_id,post_id,client_key");
+  const priorities: Community["priorities"] = {};
+  for (const row of priorityRows) {
+    const issueId = Number(row.issue_id);
+    const postId = Number(row.post_id);
+    if (!Number.isInteger(issueId) || !Number.isInteger(postId)) continue;
+    const bucket = priorities[issueId] ?? {};
+    bucket[postId] = (bucket[postId] ?? 0) + 1;
+    priorities[issueId] = bucket;
+    if (clientKey && row.client_key === clientKey) mine.priority[issueId] = postId;
+  }
+  data.priorities = priorities;
+
+  if (!clientKey) return;
+  const withReason = await shp.from("votes").select("post_id,choice,reason").eq("client_key", clientKey);
+  const votes = withReason.error && missingColumn(withReason.error.message, "reason")
+    ? await shp.from("votes").select("post_id,choice").eq("client_key", clientKey)
+    : withReason;
+  if (votes.error || !votes.data) return;
+  for (const row of votes.data as { post_id: number; choice: string; reason?: string | null }[]) {
+    const choice = normalizeVoteChoice(row.choice);
+    const postId = Number(row.post_id);
+    if (!choice || !Number.isInteger(postId)) continue;
+    mine.votes[postId] = choice;
+    const reason = typeof row.reason === "string" ? row.reason.trim() : "";
+    if (choice === "Not yet" && reason) mine.voteReasons[postId] = reason;
+  }
+}
+
 export async function loadCommunity(clientKey?: string) {
-  const fallback = { source: "sample" as const, data: sampleCommunity(), mine: { votes: {}, rsvps: [] as number[], pledge: null as { amount: number; monthly: boolean } | null } };
+  const fallback = { source: "sample" as const, data: sampleCommunity(), mine: emptyMine() };
   const client = supabaseAdmin();
   if (!client) return fallback;
   try {
@@ -184,14 +251,13 @@ export async function loadCommunity(clientKey?: string) {
         chat: (chat.data ?? []) as Row[],
       }),
     );
-    const mine = { votes: {} as Record<number, VoteChoice>, rsvps: [] as number[], pledge: null as { amount: number; monthly: boolean } | null };
+    const mine = emptyMine();
+    await attachParticipation(shp, data, clientKey, mine);
     if (clientKey) {
-      const [votes, rsvps, pledges] = await Promise.all([
-        shp.from("votes").select("post_id,choice").eq("client_key", clientKey),
+      const [rsvps, pledges] = await Promise.all([
         shp.from("rsvps").select("event_id").eq("client_key", clientKey),
         shp.from("pledges").select("amount,monthly").eq("client_key", clientKey).order("created_at", { ascending: false }).limit(1),
       ]);
-      for (const row of votes.data ?? []) mine.votes[Number(row.post_id)] = row.choice as VoteChoice;
       mine.rsvps = (rsvps.data ?? []).map((row) => Number(row.event_id));
       const pledge = pledges.data?.[0];
       if (pledge) mine.pledge = { amount: Number(pledge.amount), monthly: Boolean(pledge.monthly) };
@@ -242,6 +308,7 @@ function eventFromRow(row: Row): EventRec {
     agenda: (row.agenda as string | null) ?? null,
     online: Boolean(row.online),
     joinUrl: (row.join_url as string | null) ?? null,
+    ideaPostId: row.idea_post_id == null ? null : Number(row.idea_post_id),
     illustrative: Boolean(row.illustrative),
     imageUrl: text(row.image_url),
     imageAlt: text(row.image_alt),
