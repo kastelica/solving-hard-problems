@@ -13,6 +13,8 @@ test("the console distinguishes a collected queue from an active or completed wo
   assert.equal(consoleState({ ...base, lockUntil: new Date(now + 60_000).toISOString() }).mode, "working");
   assert.equal(consoleState({ ...base, lockUntil: new Date(now - 1).toISOString() }).mode, "ready");
   assert.equal(consoleState({ ...base, remaining: 0 }).mode, "limited");
+  assert.equal(consoleState({ ...base, inspectionRemaining: 0 }).canReview, false);
+  assert.equal(consoleState({ ...base, eligiblePending: 0 }).canReview, false);
   assert.equal(consoleState({ ...base, news: false, community: false }).canReview, false);
   assert.equal(consoleState({ ...base, lastRunStatus: "failed" }).mode, "attention");
   assert.equal(consoleState({ ...base, pending: 0 }).canReview, false);

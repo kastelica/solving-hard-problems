@@ -9,7 +9,7 @@ export async function brainDashboard(options: { status?: ActivityFilter } = {}, 
   const today = new Date().toISOString().slice(0, 10) + "T00:00:00Z";
   let queue = db.from("brain_events").select("id,entity_table,entity_id,event_type,issue_id,status,decision,error,item_id,created_at,last_seen_at,claimed_at,finished_at,attempts", { count: "exact" });
   if (options.status && options.status !== "all") queue = queue.eq("status", options.status);
-  const [settings, events, pending, processing, failed, sources, articles, targets, used, runs, reviewed, skipped, completed, active, outputs] = await Promise.all([
+  const [settings, events, pending, processing, failed, sources, articles, targets, used, runs, reviewed, skipped, completed, active, outputs, inspected] = await Promise.all([
     db.from("automation_settings").select("enabled,daily_limit,reactive_enabled,news_enabled,last_reaction_at,lock_until").eq("id", true).single(),
     queue.order("last_seen_at", { ascending: false }).limit(60),
     db.from("brain_events").select("id", { count: "exact", head: true }).eq("status", "pending"),
@@ -25,8 +25,20 @@ export async function brainDashboard(options: { status?: ActivityFilter } = {}, 
     db.from("brain_events").select("id", { count: "exact", head: true }).eq("status", "completed"),
     db.from("brain_events").select("id,entity_table,entity_id,event_type,issue_id,status,decision,error,item_id,created_at,last_seen_at,claimed_at,finished_at,attempts").eq("status", "processing").order("claimed_at").limit(5),
     db.from("automation_items").select("id,kind,status,issue_id,event_id,payload,sources,created_at").neq("kind", "meeting_search").order("created_at", { ascending: false }).limit(8),
+    db.from("brain_events").select("attempts", { count: "exact" }).gte("claimed_at", today).limit(1000),
   ]);
-  if ([settings, events, pending, processing, failed, sources, articles, targets, used, runs, reviewed, skipped, completed, active, outputs].some(r => r.error)) throw new Error("SHP AI could not load its activity. Check the database connection and AI migrations.");
+  if ([settings, events, pending, processing, failed, sources, articles, targets, used, runs, reviewed, skipped, completed, active, outputs, inspected].some(r => r.error)) throw new Error("SHP AI could not load its activity. Check the database connection and AI migrations.");
+  const cfg = settings.data!;
+  let eligiblePending = pending.count ?? 0;
+  if (!cfg.news_enabled && !cfg.reactive_enabled) eligiblePending = 0;
+  else if (!cfg.news_enabled || !cfg.reactive_enabled) {
+    let eligibleQuery = db.from("brain_events").select("id", { count: "exact", head: true }).eq("status", "pending");
+    eligibleQuery = cfg.news_enabled ? eligibleQuery.eq("entity_table", "news_articles") : eligibleQuery.neq("entity_table", "news_articles");
+    const eligible = await eligibleQuery;
+    if (eligible.error) throw new Error("Could not check which queue inputs are enabled.");
+    eligiblePending = eligible.count ?? 0;
+  }
+  const inspectedToday = (inspected.count ?? 0) > 1000 ? 40 : inspected.data!.reduce((total, row) => total + Number(row.attempts || 0), 0);
   const allEvents = [...events.data!, ...active.data!];
   const articleIds = [...new Set(allEvents.filter(e => e.entity_table === "news_articles").map(e => e.entity_id))];
   const itemIds = [...new Set(allEvents.map(e => e.item_id).filter((id): id is string => Boolean(id)))];
@@ -51,7 +63,7 @@ export async function brainDashboard(options: { status?: ActivityFilter } = {}, 
         href: item.event_id ? `/meetings?event=${item.event_id}` : item.issue_id ? `/problems/${item.issue_id}` : null, status: item.status } : null };
   }
   return { settings: settings.data!, events: events.data!.map(describe), active: active.data!.map(describe), eventTotal: events.count ?? 0, activityFilter: options.status || "all" as ActivityFilter,
-    counts: { pending: pending.count ?? 0, processing: processing.count ?? 0, failed: failed.count ?? 0, today: used.count ?? 0, reviewedToday: reviewed.count ?? 0, skipped: skipped.count ?? 0, completed: completed.count ?? 0 },
+    counts: { pending: pending.count ?? 0, eligiblePending, inspectedToday, processing: processing.count ?? 0, failed: failed.count ?? 0, today: used.count ?? 0, reviewedToday: reviewed.count ?? 0, skipped: skipped.count ?? 0, completed: completed.count ?? 0 },
     outputs: outputs.data!.map(item => ({ ...item, title: String(item.payload.title || item.payload.shortTitle || item.payload.body || contributionLabel(item.kind)).slice(0, 240), label: contributionLabel(item.kind, item.status) })),
     sources: sources.data ?? [], articles: articles.data ?? [], targets: targets.data ?? [], runs: runs.data ?? [],
     reactionEndpointReady: Boolean(process.env.SHP_REACTION_SECRET?.trim()), cronReady: Boolean(process.env.CRON_SECRET?.trim()), refreshedAt: new Date().toISOString() };

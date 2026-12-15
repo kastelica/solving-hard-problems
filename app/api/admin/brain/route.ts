@@ -49,6 +49,8 @@ export async function POST(request: Request) {
         locked: Boolean(state.settings.lock_until && Date.parse(state.settings.lock_until) > Date.now()),
         remaining: state.settings.daily_limit - state.counts.today, pending: state.counts.pending });
       if (reason) return NextResponse.json({ skipped: true, reason });
+      if (state.counts.inspectedToday >= 40) return NextResponse.json({ skipped: true, reason: "The daily queue review limit of 40 checks is used. Pending work is saved until the next UTC day; private previews remain available." });
+      if (!state.counts.eligiblePending) return NextResponse.json({ skipped: true, reason: "The waiting items belong to a paused news or community input. Enable it under Publishing & setup." });
       const eligible = await db.rpc("brain_should_wake");
       if (eligible.error) throw new Error("Could not check the review queue.");
       if (!eligible.data) return NextResponse.json({ skipped: true, reason: "No work is eligible right now. Check the news/community switches under Automation; the daily inspection limit may also have been reached." });
