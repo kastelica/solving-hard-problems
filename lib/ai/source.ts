@@ -153,11 +153,11 @@ export const sourcingOutputSchemas = {
   social: postSchema,
 } as const;
 
-export async function generateStructured<T>(schema: z.ZodType<T>, prompt: string, model?: string): Promise<T> {
-  return structured(schema, prompt, model);
+export async function generateStructured<T>(schema: z.ZodType<T>, prompt: string, model?: string, options?: { signal?: AbortSignal; timeoutMs: number }): Promise<T> {
+  return structured(schema, prompt, model, options);
 }
 
-async function structured<T>(schema: z.ZodType<T>, prompt: string, model?: string): Promise<T> {
+async function structured<T>(schema: z.ZodType<T>, prompt: string, model?: string, options?: { signal?: AbortSignal; timeoutMs: number }): Promise<T> {
   if (!(await gatewayGenerateEnabled())) {
     throw new Error(gatewaySetupMessage());
   }
@@ -165,6 +165,7 @@ async function structured<T>(schema: z.ZodType<T>, prompt: string, model?: strin
     model: resolveGatewayModel(model),
     output: Output.object({ schema }),
     prompt,
+    ...(options ? { abortSignal: options.signal, timeout: options.timeoutMs, maxRetries: 0 } : {}),
   });
   if (output == null) throw new Error("The model returned an empty result. Try again.");
   return output;

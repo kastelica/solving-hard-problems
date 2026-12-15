@@ -4,7 +4,7 @@ import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { MapPin, X } from "lucide-react";
-import { isHttpsPhoto } from "@/lib/photos";
+import { canOptimizePhoto, isHttpsPhoto } from "@/lib/photos";
 import type { Issue } from "@/lib/types";
 
 export function CoverFrame({
@@ -26,7 +26,7 @@ export function CoverFrame({
   return (
     <span className={className} style={{ position: "relative" }}>
       {show ? (
-        <Image src={src} alt={alt?.trim() || ""} fill sizes={sizes} priority={priority} onError={() => setFailed(true)} />
+        <Image src={src} alt={alt?.trim() || ""} fill sizes={sizes} priority={priority} unoptimized={!canOptimizePhoto(src)} onError={() => setFailed(true)} />
       ) : (
         <span className="photoFallback" aria-hidden="true" />
       )}
@@ -88,7 +88,7 @@ export function BriefPhoto({
   return (
     <figure className="briefFigure">
       <button type="button" className="briefBanner" style={{ position: "relative" }} onClick={onOpen} aria-label={alt?.trim() ? `Expand photo: ${alt.trim()}` : "Expand photo"}>
-        <Image src={src} alt={alt?.trim() || ""} fill priority={priority} sizes="(max-width: 767px) 100vw, 420px" onError={() => setFailed(true)} />
+        <Image src={src} alt={alt?.trim() || ""} fill priority={priority} unoptimized={!canOptimizePhoto(src)} sizes="(max-width: 767px) 100vw, 420px" onError={() => setFailed(true)} />
       </button>
       <PhotoCredit credit={credit} sourceUrl={sourceUrl} />
     </figure>
@@ -127,6 +127,7 @@ export function ProblemThumb({ issue, variant }: { issue: Issue; variant: "card"
       {show ? (
         <Image
           src={issue.imageUrl!}
+          unoptimized={!canOptimizePhoto(issue.imageUrl!)}
           alt={issue.imageAlt?.trim() || issue.title}
           fill
           sizes={variant === "row" ? "176px" : "(max-width: 800px) 100vw, 280px"}
