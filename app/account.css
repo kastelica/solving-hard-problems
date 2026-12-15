@@ -73,14 +73,14 @@
 .previewLabel{margin:8px 0 0;font-size:11px;letter-spacing:.08em;text-transform:uppercase;font-weight:750;color:#466264}
 .previewCard,.previewBrief{background:#fffef8;border:1px solid var(--line);padding:12px}
 .previewCard{display:grid;grid-template-columns:88px minmax(0,1fr);gap:10px;align-items:start}
-.previewCover{display:block;aspect-ratio:4/3;overflow:hidden;background:#f3e6d4}
+.previewCover{display:block;position:relative;aspect-ratio:4/3;overflow:hidden;background:#f3e6d4}
 .previewCover img,.previewBriefPhoto img,.editorPhoto img{width:100%;height:100%;object-fit:cover;display:block}
 .previewCard h3,.previewBrief h3{margin:8px 0 4px;font:620 22px/1.15 var(--font-serif),Georgia,serif}
 .previewCard p,.previewBrief p{margin:0;font:430 15px/1.35 var(--font-serif),Georgia,serif}
 .previewCard small{display:block;margin-top:8px;color:#466264;font-size:12px}
 .previewBrief{display:grid;gap:12px}
 .previewBrief.withPhoto{grid-template-columns:minmax(0,1fr) 120px}
-.previewBriefPhoto,.editorPhoto{display:block;aspect-ratio:4/3;overflow:hidden;background:#f3e6d4}
+.previewBriefPhoto,.editorPhoto{display:block;position:relative;aspect-ratio:4/3;overflow:hidden;background:#f3e6d4}
 .editorPhoto{max-width:280px;margin:0 0 12px}
 .editorSection{background:#fffef8;border:1px solid var(--line);padding:14px 16px 6px;margin:0 0 14px}
 .editorSection h2{margin:0 0 12px;font-size:22px}
