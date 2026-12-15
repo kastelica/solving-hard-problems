@@ -5,6 +5,7 @@ import { AI_AUTHOR, DAY, publicProblem, samePlace, targetInput, targetPlace, ver
 import { brainStructured, draftIdea, draftMeeting, findMeeting, problemFromSources, researchProblem, sourceRefs } from "./research";
 import { resolveNewsPage } from "./news-source";
 import { assessNews, matchNewsProblem } from "./news-review";
+import { reviewFailure } from "./console";
 
 type Db = ReturnType<SupabaseClient["schema"]>;
 type Snapshot = Awaited<ReturnType<typeof loadAutomation>>;
@@ -100,7 +101,7 @@ async function handleCommunity(event: BrainEvent, snapshot: Snapshot, db: Db, si
 
 const newsDependencies = { resolveNewsPage, assessNews, matchNewsProblem, brainStructured, problemFromSources, draftIdea, reviewText };
 
-export async function handleNews(event: BrainEvent, snapshot: Snapshot, db: Db, signal: AbortSignal, commit: Commit, reload: () => Promise<Snapshot>, dependencies = newsDependencies) {
+export async function handleNews(event: BrainEvent, snapshot: Snapshot, db: Db, signal: AbortSignal, commit: Commit, reload: () => Promise<Snapshot>, dependencies = newsDependencies, progress: (step: string) => Promise<void> = async () => {}) {
   const result = await db.from("news_articles").select("*").eq("id", event.entity_id).single();
   const article = result.data;
   if (result.error || !article || Date.now() - Date.parse(article.published_at) > 14 * DAY) return { action: "ignore", reason: "This headline is unavailable or no longer recent.", itemId: null };
@@ -108,11 +109,14 @@ export async function handleNews(event: BrainEvent, snapshot: Snapshot, db: Db, 
   const target = snapshot.targets.find(t => t.id === source.data?.target_id && t.enabled);
   if (!target) return { action: "ignore", reason: "The source or its geography is paused.", itemId: null };
   if (snapshot.history.some(h => h.payload.newsUrl === article.url && h.payload.newsTargetId === target.id)) return { action: "ignore", reason: "This article has already informed a contribution in this geography.", itemId: null };
+  await progress("Opening the original publisher’s article.");
   const page = await dependencies.resolveNewsPage(article, source.data!.feed_url || source.data!.url, signal);
   if (!page) return { action: "ignore", reason: "The original publisher article could not be verified. An aggregator headline alone cannot support public content.", itemId: null };
   if (snapshot.history.some(h => h.payload.newsCanonicalUrl === page.url && h.payload.newsTargetId === target.id)) return { action: "ignore", reason: "This publisher article has already informed a contribution in this geography.", itemId: null };
+  await progress("Checking for an ongoing civic problem and exact supporting evidence.");
   const { assessment, supported } = await dependencies.assessNews(page, target, signal);
   if (!supported) return { action: "ignore", reason: `No verified ongoing civic problem: ${assessment.reason}`, itemId: null };
+  await progress("Comparing the underlying problem with existing briefs, including drafts.");
   let matching = await dependencies.matchNewsProblem(assessment, target, snapshot.problems, signal);
   if (matching.outcome === "uncertain") return { action: "ignore", reason: `Duplicate check needs human review: ${matching.reason}`, itemId: null };
   let matched = snapshot.problems.find(p => p.id === matching.issueId);
@@ -126,9 +130,11 @@ export async function handleNews(event: BrainEvent, snapshot: Snapshot, db: Db, 
   if (choice.action === "new_problem") {
     if (matched) choice = { ...choice, action: "research_update", issueId: matched.id, reason: `Update existing problem: ${matching.reason}` };
     else {
+      await progress("Drafting a problem brief and independently checking its factual claims.");
       const found = await dependencies.problemFromSources(target, snapshot.problems.filter(p => samePlace(p, target)).map(p => p.title), [page], signal);
       if (!found) return { action: "ignore", reason: "The proposed news problem did not pass source, place and duplication checks.", itemId: null };
       // Recheck the finished brief, not just the earlier interpretation, against a fresh inventory.
+      await progress("Rechecking the finished brief against fresh database records before publishing.");
       snapshot = await reload();
       if (snapshot.history.some(h => (h.payload.newsUrl === article.url || h.payload.newsCanonicalUrl === page.url) && h.payload.newsTargetId === target.id)) return { action: "ignore", reason: "This article was handled while its brief was being researched.", itemId: null };
       matching = await dependencies.matchNewsProblem(found.payload, target, snapshot.problems, signal);
@@ -152,10 +158,12 @@ export async function handleNews(event: BrainEvent, snapshot: Snapshot, db: Db, 
   const problem = matched && matched.id === choice.issueId ? matched : null;
   if (!problem) return { action: "ignore", reason: "The news decision did not reference an eligible existing problem.", itemId: null };
   if (choice.action === "idea") {
+    await progress("Drafting a proposed idea and checking it against the reporting.");
     const idea = await dependencies.draftIdea({ ...problem, summary: `${problem.summary || problem.question}\nNews context from ${source.data!.name}: ${page.text.slice(0, 7000)}` }, signal);
     if (!(await dependencies.reviewText(idea.body, `${JSON.stringify(problem)}\n${evidence}`, signal))) return { action: "ignore", reason: "The news-inspired idea did not pass its source check.", itemId: null };
     return { ...choice, itemId: await commit("idea", key, { ...idea, body: `${idea.body}\n\nNews context: ${page.url}`, ...newsContext, brainReason: choice.reason, duplicateCheck: matching }, sourceRefs([page])) };
   }
+  await progress("Writing a sourced research update and checking its factual claims.");
   const update = await dependencies.brainStructured(sourcedUpdateSchema, `Write a short research update for this existing SHP problem using only the reporting below. Paraphrase in your own words, attribute reported claims to ${source.data!.name}, preserve uncertainty and allegations, and connect it to one practical open question. Do not rewrite or erase the original problem. Include one exact source quotation for internal verification, but keep the published body paraphrased.\nProblem ${JSON.stringify(problem)}\nNews ${evidence}`, signal);
   if (!verifyQuotes([{ url: page.url, quote: update.quote }], [page]) || !(await dependencies.reviewText(update.body, evidence, signal))) return { action: "ignore", reason: "The proposed research update did not pass verification.", itemId: null };
   return { ...choice, itemId: await commit("research_update", key, { issueId: problem.id, body: `${update.body}\n\nSource: ${page.url}\nResearch update by SHP AI.`, ...newsContext, brainReason: choice.reason, duplicateCheck: matching }, sourceRefs([page])) };
@@ -173,8 +181,13 @@ export async function processBrain(input: { db: Db; runId: string; snapshot: Sna
     try {
       const existing = await db.from("automation_items").select("id,kind,payload").eq("content_key", `react:${event.id}`).maybeSingle();
       if (existing.error) throw new Error("Could not reconcile an earlier AI action.");
+      const progress = async (step: string) => {
+        const saved = await db.from("brain_events").update({ decision: { action: "reviewing", reason: step, at: new Date().toISOString() } }).eq("id", event.id).eq("claim_run", runId).eq("status", "processing");
+        if (saved.error) throw new Error("Could not report review progress.");
+      };
+      if (!existing.data) await progress(event.entity_table === "news_articles" ? "Reading the article’s source and geographic context." : "Reading the current problem, conversation and possible next steps.");
       const decision = existing.data ? { action: existing.data.kind, reason: String(existing.data.payload.brainReason || "Reconciled a previously committed action."), itemId: existing.data.id }
-        : event.entity_table === "news_articles" ? await handleNews(event, input.snapshot, db, signal, input.commit, input.reload)
+        : event.entity_table === "news_articles" ? await handleNews(event, input.snapshot, db, signal, input.commit, input.reload, newsDependencies, progress)
         : await handleCommunity(event, input.snapshot, db, signal, input.commit);
       let issueId = event.issue_id;
       if (decision.itemId) {
@@ -186,8 +199,8 @@ export async function processBrain(input: { db: Db; runId: string; snapshot: Sna
         error: null, finished_at: new Date().toISOString() }).eq("id", event.id).eq("claim_run", runId);
       if (saved.error) throw new Error("Could not record the AI decision.");
       if (decision.itemId) input.snapshot = await input.reload();
-    } catch {
-      await db.from("brain_events").update({ status: event.attempts >= 3 ? "failed" : "pending", claim_run: null, error: "Source or model verification failed. A later run may retry." }).eq("id", event.id).eq("claim_run", runId);
+    } catch (error) {
+      await db.from("brain_events").update({ status: event.attempts >= 3 ? "failed" : "pending", claim_run: null, decision: null, error: reviewFailure(error) }).eq("id", event.id).eq("claim_run", runId);
       notes.push(`AI signal ${event.id} could not be completed.`);
     }
   }
