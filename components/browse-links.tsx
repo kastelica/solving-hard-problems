@@ -1,3 +1,4 @@
+import { categoryName } from "@/lib/categories";
 import Link from "next/link";
 import { placeHref, topicHref } from "@/lib/browse";
 import { geoBadge, type GeoInput } from "@/lib/geo";
@@ -29,7 +30,7 @@ export function CategoryLink({ category }: { category: string }) {
   if (!href || !category.trim()) return <>{category}</>;
   return (
     <Link href={href} className="quietLink">
-      {category}
+      {categoryName(category)}
     </Link>
   );
 }

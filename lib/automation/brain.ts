@@ -128,6 +128,14 @@ export async function handleNews(event: BrainEvent, snapshot: Snapshot, db: Db, 
   const key = `react:${event.id}`;
   const newsContext = { newsUrl: article.url, newsCanonicalUrl: page.url, newsTargetId: target.id, newsArticleId: article.id, newsAssessment: assessment, duplicateCheck: matching, brainReason: choice.reason };
   if (choice.action === "ignore") return { ...choice, itemId: null };
+  // The verified database comparison owns the destination. A second model's
+  // missing/reinvented ID must not discard an otherwise supported contribution.
+  if (!matched && (choice.action === "idea" || choice.action === "research_update")) {
+    choice = { ...choice, action: "new_problem", issueId: null, reason: "No existing brief covers this verified problem. Draft a sourced brief before adding ideas or updates." };
+  } else if (matched && (choice.action === "idea" || choice.action === "research_update")) {
+    choice = { ...choice, issueId: matched.id };
+  }
+  await progress(matched ? `Matched existing brief: ${matched.title}.` : "No matching brief found; checking the proposed contribution next.");
   if (choice.action === "new_problem") {
     if (matched) choice = { ...choice, action: "research_update", issueId: matched.id, reason: `Update existing problem: ${matching.reason}` };
     else {
