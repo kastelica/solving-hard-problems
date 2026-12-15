@@ -105,7 +105,7 @@ export function planWork(input: {
 }
 
 export function verifyQuotes(evidence: { url: string; quote: string }[], pages: { url: string; text: string }[]) {
-  const normalize = (s: string) => s.replace(/\s+/g, " ").trim().toLowerCase();
+  const normalize = (s: string) => s.normalize("NFKC").replace(/[‘’ʼ]/g, "'").replace(/[“”]/g, '\"').replace(/[‐‑‒–—]/g, "-").replace(/\u00ad/g, "").replace(/\s+/g, " ").trim().replace(/^[\"']|[\"']$/g, "").toLowerCase();
   return evidence.length > 0 && evidence.every(e => normalize(e.quote).length >= 35 && pages.some(p => p.url === e.url && normalize(p.text).includes(normalize(e.quote))));
 }
 

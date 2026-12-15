@@ -31,8 +31,20 @@ export function plainText(html: string) {
   return html.replace(/<(script|style|noscript)\b[^>]*>[\s\S]*?<\/\1>/gi, " ")
     .replace(/<[^>]+>/g, " ").replace(/&nbsp;|&#160;/g, " ").replace(/&amp;/g, "&")
     .replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
+    .replace(/&(rsquo|lsquo|rdquo|ldquo|ndash|mdash|hellip);/gi, (_, name: string) => ({ rsquo: "’", lsquo: "‘", rdquo: "”", ldquo: "“", ndash: "–", mdash: "—", hellip: "…" })[name.toLowerCase()] || " ")
+    .replace(/&#x([0-9a-f]+);/gi, (_, n) => parseInt(n, 16) < 0x110000 ? String.fromCodePoint(parseInt(n, 16)) : " ")
     .replace(/&#(\d+);/g, (_, n) => Number(n) < 0x110000 ? String.fromCodePoint(Number(n)) : " ")
     .replace(/\s+/g, " ").trim();
+}
+
+/** Prefer the publisher's article over menus, subscription copy and related headlines. */
+export function readableSourceText(html: string) {
+  const clean = html.replace(/<(nav|aside|footer|form)\b[^>]*>[\s\S]*?<\/\1>/gi, " ");
+  const articles = [...clean.matchAll(/<article\b[^>]*>([\s\S]*?)<\/article>/gi)]
+    .map(match => plainText(match[1])).sort((a, b) => b.length - a.length);
+  if (articles[0]?.length >= 350) return articles[0];
+  const main = clean.match(/<main\b[^>]*>([\s\S]*?)<\/main>/i);
+  return main && plainText(main[1]).length >= 350 ? plainText(main[1]) : plainText(clean);
 }
 
 /** Resolve, validate, then pin the HTTPS connection to the checked public IP.
@@ -73,7 +85,7 @@ export async function readSource(value: string, signal?: AbortSignal, redirects 
     return readSource(new URL(response.location, url).href, signal, redirects + 1);
   }
   if (response.status !== 200) throw new Error(`Source returned HTTP ${response.status}.`);
-  const text = plainText(response.body);
+  const text = /text\/html|xhtml/i.test(response.type) ? readableSourceText(response.body) : plainText(response.body);
   if (text.length < 100) throw new Error("Source has too little readable content.");
   return { url: url.href, title: plainText(response.body.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? url.hostname), text: text.slice(0, 36_000), html: response.body, checkedAt: new Date().toISOString() };
 }

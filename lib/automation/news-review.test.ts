@@ -25,7 +25,7 @@ test("news needs continuing harm, a named affected group and exact publisher evi
   assert.equal((await assessNews(page, target, signal, model)).supported, false);
   assert.match(newsProblemFailure({ ...assessment, ongoing: false }, page)!, /still ongoing/);
   assert.match(newsProblemFailure({ ...assessment, relevant: false }, page)!, /coverage area/);
-  assert.match(newsProblemFailure({ ...assessment, evidence: [] }, page)!, /quotation could not be matched/);
+  assert.match(newsProblemFailure({ ...assessment, evidence: [] }, page)!, /could not verify a supporting passage/);
   assert.doesNotMatch(newsProblemFailure({ ...assessment, evidence: [] }, page)!, /No verified ongoing civic problem/);
 });
 

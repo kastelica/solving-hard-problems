@@ -1,3 +1,4 @@
+import { categoryName } from "./categories";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { isGeoLevel, normalizeGeo } from "./geo";
 import { addTally, emptyTally, normalizeVoteChoice } from "./idea-votes";
@@ -38,7 +39,7 @@ function issueFromRow(row: Row): Issue {
     id: Number(row.id),
     slug: text(row.slug),
     status: text(row.status) ?? undefined,
-    category: String(row.category ?? ""),
+    category: categoryName(row.category),
     title: String(row.title ?? ""),
     subtitle: text(row.subtitle),
     question: String(row.question ?? ""),

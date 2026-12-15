@@ -22,7 +22,7 @@ import {
   type MindNote,
   type SupportRole,
 } from "@/lib/idea-workspace";
-import { VOTE_CHOICES, emptyTally, normalizeVoteChoice, splitTotal, topPickId, turnoutLabel, type VoteChoice } from "@/lib/idea-votes";
+import { VOTE_CHOICES, emptyTally, normalizeVoteChoice, splitTotal, turnoutLabel, type VoteChoice } from "@/lib/idea-votes";
 import { STAGES, eventWhen } from "@/lib/model";
 import { problemHref } from "@/lib/places";
 import { getClientKey, useCommunity, useReloadIfMissing } from "@/lib/store";
@@ -30,7 +30,7 @@ import { getClientKey, useCommunity, useReloadIfMissing } from "@/lib/store";
 const PREVIEW = 5;
 
 export function IdeaWorkspace({ id }: { id: number }) {
-  const { data, user, close, open, vote, toggleRsvp, setPriority, scheduleIdeaMeeting, ready } = useCommunity();
+  const { data, user, close, open, vote, toggleRsvp, scheduleIdeaMeeting, ready } = useCommunity();
   const post = data.posts.find((item) => item.id === id);
   const record = useReloadIfMissing(ready && !post, String(id));
   const [steps, setSteps] = useState<IdeaStep[] | null>(null);
@@ -114,8 +114,6 @@ export function IdeaWorkspace({ id }: { id: number }) {
   const choice = normalizeVoteChoice(user.votes[id] ?? null);
   const tally = data.voteTallies?.[id] ?? emptyTally();
   const split = splitTotal(tally);
-  const picked = issue != null && user.priority?.[issue.id] === id;
-  const top = issue != null && topPickId(data.priorities?.[issue.id]) === id;
   const showingStarters = steps !== null && steps.length === 0;
   const visibleSteps = showingStarters ? starterSteps() : (steps ?? []);
   const shownSteps = showAllSteps ? visibleSteps : visibleSteps.slice(0, PREVIEW);
@@ -302,62 +300,9 @@ export function IdeaWorkspace({ id }: { id: number }) {
           <a href={problemHref(issue)}>{issue.title}</a>
         ) : null}
         {place ? <span>{place}</span> : null}
-        {top ? <span className="topPick">Top pick</span> : null}
       </div>
       <RecordPhoto src={post.imageUrl} alt={post.imageAlt || headline} credit={formatPhotoCredit(post)} sourceUrl={post.imageSourceUrl} />
-      <p className="ideaStageName">{STAGES[stage] ?? "Idea"}</p>
-      <ol className="stageTrack" aria-label="Progress">
-        {STAGES.map((name, index) => (
-          <li key={name} className={index === stage ? "on" : index < stage ? "done" : ""}>
-            {name}
-          </li>
-        ))}
-      </ol>
-
-      <section id="idea-vote" className="ideaVote" aria-labelledby="idea-vote-title">
-        <h3 id="idea-vote-title">Your vote</h3>
-        <div className="voteSeg" role="group" aria-label="Your vote">
-          {VOTE_CHOICES.map((item) => (
-            <button key={item} type="button" aria-pressed={choice === item} onClick={() => chooseVote(item)}>
-              {item}
-            </button>
-          ))}
-        </div>
-        {choice ? <p className="hint">Choose the same one again to clear it.</p> : null}
-        {choice === "Not yet" ? (
-          <label className="field ideaReason" id="idea-reason">
-            <span>What would change your mind?</span>
-            <textarea maxLength={280} value={reasonDraft} onChange={(event) => setReasonDraft(event.target.value)} onBlur={saveReason} />
-            <small className="titleCount">{[...reasonDraft].length}/280</small>
-          </label>
-        ) : null}
-        {split > 0 ? (
-          <>
-            <div className="voteBar" role="img" aria-label={`${tally.support} support, ${tally.notYet} not yet`}>
-              <span className="voteBarSupport" style={{ width: `${supportPct}%` }} />
-              <span className="voteBarLater" style={{ width: `${100 - supportPct}%` }} />
-            </div>
-            <ul className="voteLegend">
-              <li><i className="swatchSupport" /> Support · {tally.support}</li>
-              <li><i className="swatchLater" /> Not yet · {tally.notYet}</li>
-            </ul>
-          </>
-        ) : null}
-        <p className="ideaTurnout">{turnoutLabel(tally)}</p>
-        {reasons.length ? (
-          <details className="ideaNotes">
-            <summary>What would change minds</summary>
-            {shownReasons.map((item) => (
-              <p key={`${item.at}-${item.text}`}>{item.text}</p>
-            ))}
-            {reasons.length > 4 ? (
-              <button type="button" className="textLink" onClick={() => setShowAllReasons((openNotes) => !openNotes)}>
-                {showAllReasons ? "Show fewer" : "Show all"}
-              </button>
-            ) : null}
-          </details>
-        ) : null}
-      </section>
+      <div className="ideaStatusLine"><span>Current status: <strong>{STAGES[stage] ?? "Idea"}</strong></span><button type="button" className="textLink" onClick={() => open({ type: "progress", id })}>Update status</button></div>
 
       <div className="ideaLayout">
         <div className="ideaStory">
@@ -381,6 +326,53 @@ export function IdeaWorkspace({ id }: { id: number }) {
             </div>
           ) : null}
         </div>
+
+      <section id="idea-vote" className="ideaVote" aria-labelledby="idea-vote-title">
+        <div className="ideaVoteHeading"><div><h3 id="idea-vote-title">Is this worth pursuing?</h3><p>Your vote helps the group decide what to explore.</p></div><p className="ideaTurnout" aria-live="polite">{turnoutLabel(tally)}</p></div>
+        <div className="voteSeg" role="group" aria-label="Your vote">
+          {VOTE_CHOICES.map((item) => (
+            <button key={item} type="button" aria-pressed={choice === item} onClick={() => chooseVote(item)}>
+              <span className="voteChoiceTop"><strong>{item === "Not yet" ? "Needs work" : item}</strong><b>{item === "Support" ? tally.support : item === "Not yet" ? tally.notYet : tally.abstain}</b></span>
+              <span className="voteChoiceDetail">{item === "Support" ? "Worth exploring" : item === "Not yet" ? "I have a concern" : "Not enough information"}</span>
+              {choice === item ? <span className="voteChoiceSelected">Your vote ✓</span> : null}
+            </button>
+          ))}
+        </div>
+        {choice ? <button type="button" className="textLink clearVote" onClick={() => chooseVote(choice)}>Clear my vote</button> : null}
+        {choice === "Not yet" ? (
+          <label className="field ideaReason" id="idea-reason">
+            <span>What would change your mind?</span>
+            <textarea maxLength={280} value={reasonDraft} onChange={(event) => setReasonDraft(event.target.value)} onBlur={saveReason} />
+            <small className="titleCount">{[...reasonDraft].length}/280</small>
+          </label>
+        ) : null}
+        {split > 0 ? (
+          <>
+            <div className="voteBar" role="img" aria-label={`${tally.support} support, ${tally.notYet} need work`}>
+              <span className="voteBarSupport" style={{ width: `${supportPct}%` }} />
+              <span className="voteBarLater" style={{ width: `${100 - supportPct}%` }} />
+            </div>
+            <ul className="voteLegend">
+              <li><i className="swatchSupport" /> Support · {tally.support}</li>
+              <li><i className="swatchLater" /> Needs work · {tally.notYet}</li>
+            </ul>
+          </>
+        ) : null}
+        {reasons.length ? (
+          <details className="ideaNotes">
+            <summary>What would change minds</summary>
+            {shownReasons.map((item) => (
+              <p key={`${item.at}-${item.text}`}>{item.text}</p>
+            ))}
+            {reasons.length > 4 ? (
+              <button type="button" className="textLink" onClick={() => setShowAllReasons((openNotes) => !openNotes)}>
+                {showAllReasons ? "Show fewer" : "Show all"}
+              </button>
+            ) : null}
+          </details>
+        ) : null}
+      </section>
+
 
         <section id="idea-needs" className="ideaNeeds" aria-labelledby="idea-needs-title">
           <div className="between">
@@ -421,20 +413,6 @@ export function IdeaWorkspace({ id }: { id: number }) {
         </section>
 
         <div className="ideaSide">
-          <section className="ideaPanel" aria-labelledby="idea-try-title">
-            <h3 id="idea-try-title">Try this first</h3>
-            <p className="hint">One pick for this problem.</p>
-            <button
-              type="button"
-              className="tryFirst"
-              aria-pressed={picked}
-              disabled={!issue}
-              onClick={() => issue && setPriority(issue.id, picked ? null : id)}
-            >
-              {picked ? "Your first try" : "Try this first"}
-            </button>
-          </section>
-
           <section id="idea-join" className="ideaPanel" aria-labelledby="idea-join-title">
             <h3 id="idea-join-title">I'm in</h3>
             {supportCount != null ? <p>{peopleInLabel(supportCount)}</p> : <p className="hint">Loading…</p>}

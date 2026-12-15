@@ -1,3 +1,4 @@
+import { categoryName } from "./categories";
 import rawCommunity from "@/data/community.json";
 import rawScenes from "@/data/scenes.json";
 import { normalizeGeo } from "./geo";
@@ -86,6 +87,7 @@ export function presentIssue(issue: Issue): Issue {
   return {
     ...issue,
     ...geo,
+    category: categoryName(issue.category),
     imageUrl: issue.imageUrl ?? null,
     imageAlt: issue.imageAlt ?? null,
     imageCredit: issue.imageCredit ?? null,

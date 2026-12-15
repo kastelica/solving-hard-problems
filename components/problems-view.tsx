@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
+import { categoryOptions, sameCategory } from "@/lib/categories";
 import { useCommunity } from "@/lib/store";
 import { TRACKING, compareIssues, ideasFor } from "@/lib/model";
 import { CategoryLink, PlaceBadge, PlaceText } from "@/components/browse-links";
@@ -26,11 +27,11 @@ export function ProblemsView({ initialIssues = [] }: { initialIssues?: Issue[] }
   const [sort, setSort] = useState("");
   const layout = user.layouts.problems;
   const place = useMemo(() => findPlace(placeCatalog(issues), placeKey, level), [issues, placeKey, level]);
-  const categories = [...new Set(issues.map((issue) => issue.category))].sort();
+  const categories = categoryOptions(issues.map(issue => issue.category));
   const rows = useMemo(() => {
     let list = issues.filter((issue) => matchesScope(issue, level, place));
     if (savedOnly) list = list.filter((issue) => user.saved.includes(issue.id));
-    if (category) list = list.filter((issue) => issue.category === category);
+    if (category) list = list.filter((issue) => sameCategory(issue.category, category));
     const q = query.trim().toLowerCase();
     if (q) list = list.filter((issue) => [issue.title, issue.question, issue.category, issue.city, issue.state, issue.country, data.locations[`p${issue.id}`]?.label ?? ""].join(" ").toLowerCase().includes(q));
     if (sort === "urgency") list.sort((a, b) => b.urgency - a.urgency || a.id - b.id);

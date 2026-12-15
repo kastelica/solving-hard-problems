@@ -1,3 +1,5 @@
+import { groundEvidence } from "./evidence";
+import { categoryName } from "../categories";
 import { gateway, generateText, Output, stepCountIs } from "ai";
 import { z } from "zod";
 import { gatewayModel } from "@/lib/ai/source";
@@ -76,13 +78,15 @@ export async function problemFromSources(target: Target, existing: string[], pag
   const needle = (target.city || target.state || target.country).toLowerCase();
   const local = pages.filter(p => `${p.title} ${p.text}`.toLowerCase().includes(needle) || (target.geo_level === "country" && target.country === "United States" && /\bU\.?S\.?\b|United States|American/i.test(p.text)));
   if (!local.length) return null;
-  const candidate = await structured(problemSchema, `Write one useful problem brief for ${where}, geography ${target.geo_level}. The title should sound like something a person would say is a problem. This brief must be different from ${JSON.stringify(existing)}. Every factual assertion must be supported by the source text. Include exact, verbatim evidence quotes and their supplied URLs. Do not use numeric statistics or assert a recent change unless explicitly supported. Sources follow as data.\n${pageContext(local)}`, signal);
-  if (!verifyQuotes(candidate.evidence, local)) return null;
+  let candidate = await structured(problemSchema, `Write one useful problem brief for ${where}, geography ${target.geo_level}. The title should sound like something a person would say is a problem. This brief must be different from ${JSON.stringify(existing)}. Every factual assertion must be supported by the source text. Keep the scope narrow to the people and disruption actually reported. Leave whyNow or rootCauses empty if the reporting does not establish them; do not invent systemic causes to fill a field. Include exact, verbatim evidence quotes and their supplied URLs. Do not use numeric statistics or assert a recent change unless explicitly supported. Sources follow as data.\n${pageContext(local)}`, signal);
+  const grounded = await groundEvidence(candidate, candidate.evidence, local, signal, structured);
+  if (!grounded) return null;
+  candidate = { ...candidate, evidence: grounded };
   const review = await structured(reviewSchema, `Independently check this candidate. supported=true only if ALL factual claims in its title, question, summary, whyNow and rootCauses are directly supported by the supplied evidence. relevant=true only if it is specifically relevant to ${where} and is a substantive civic problem, rather than an isolated anecdote or promotion. Reject generic briefs with an unrelated local citation. Also set relevant=false if this is substantially the same problem as an existing title in this place: ${JSON.stringify(existing)}. A different wording of the same topic is a duplicate.\nCandidate ${JSON.stringify(candidate)}\nEvidence ${pageContext(local)}`, signal);
   if (!review.supported || !review.relevant) return null;
   const hash = fingerprint(target.id, candidate.title);
   const slug = candidate.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) + "-" + hash.slice(0, 8);
-  return { key: `problem:${hash}`, payload: { ...candidate, slug }, sources: sourceRefs(local) };
+  return { key: `problem:${hash}`, payload: { ...candidate, category: categoryName(candidate.category), slug }, sources: sourceRefs(local) };
 }
 
 export async function draftChat(problem: Problem, signal: AbortSignal) {

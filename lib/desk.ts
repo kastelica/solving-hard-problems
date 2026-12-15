@@ -1,3 +1,4 @@
+import { CATEGORIES, categoryName, categoryOptions } from "./categories";
 import { applyGeoLevel, geoCaption, isGeoLevel, legacyScope, placeLabelFromGeo, type GeoLevel } from "./geo";
 import { imageColumns } from "./images/credit";
 import { isHttpsPhoto } from "./photos";
@@ -247,7 +248,7 @@ function curationFromRow(row: Record<string, unknown>): IssueCuration {
     state: (row.state as string | null) ?? null,
     country: (row.country as string | null) ?? null,
     question: String(row.question ?? ""),
-    category: String(row.category ?? ""),
+    category: categoryName(row.category),
     summary: (row.summary as string | null) ?? null,
     featured: row.featured === true,
     featuredRank: row.featured_rank == null ? null : Number(row.featured_rank),
@@ -486,13 +487,13 @@ export type EditorProblem = {
 export type FeaturedSlot = { id: number; title: string; rank: number | null };
 
 export async function problemFormOptions() {
-  const empty = { categories: [] as string[], titles: [] as { id: number; title: string }[], featured: [] as FeaturedSlot[] };
+  const empty = { categories: [...CATEGORIES], titles: [] as { id: number; title: string }[], featured: [] as FeaturedSlot[] };
   const db = shp();
   if (!db) return empty;
   const { data } = await db.from("issues").select("id, title, category, featured, featured_rank").order("title");
   const rows = data ?? [];
   return {
-    categories: [...new Set(rows.map((row) => String(row.category ?? "")).filter(Boolean))].sort((a, b) => a.localeCompare(b)),
+    categories: categoryOptions([...CATEGORIES, ...rows.map(row => row.category)]),
     titles: rows.map((row) => ({ id: Number(row.id), title: String(row.title ?? "") })),
     featured: rows
       .filter((row) => row.featured === true)
@@ -518,7 +519,7 @@ export async function loadProblemEditor(id: number): Promise<EditorProblem | nul
     id: Number(row.id),
     slug: (row.slug as string | null) ?? null,
     status: row.status === "draft" ? "draft" : "published",
-    category: textField(row.category),
+    category: categoryName(row.category),
     title: textField(row.title),
     subtitle: textField(row.subtitle),
     question: textField(row.question),
