@@ -1,11 +1,14 @@
 import { generateStructured } from "@/lib/ai/source";
 import { isHttpsPhoto } from "@/lib/photos";
-import { assembleQueries, bulkPrompt, concreteQueries, imageBulkSchema, imageQuerySchema, imageRankSchema, queryPrompt, queryTiers, rankPrompt, type QueryContext } from "@/lib/images/queries";
+import { sourceUrl } from "@/lib/automation/web";
+import { probeImage } from "./probe";
+import { createHash } from "node:crypto";
+import { assembleQueries, imageQuerySchema, imageRankSchema, queryPrompt, queryTiers, rankPrompt, type QueryContext } from "@/lib/images/queries";
 
 export const IMAGE_USER_AGENT = "SolvingHardProblems/1.0 (https://solvinghardproblems.online; admin image finder)";
 const MIN_WIDTH = 1000;
 const MIN_ASPECT = 1.2;
-const SEARCH_BUDGET_MS = 9000;
+const SEARCH_BUDGET_MS = 15000;
 const MAX_BYTES = 15 * 1024 * 1024;
 const ALLOWED_MIME = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
 
@@ -27,11 +30,13 @@ export type ImageCandidate = {
   provider: "wikimedia" | "openverse" | "unsplash" | "pexels" | "url";
   alt: string;
   photoId?: string;
+  title?: string;
+  review?: "ai-reviewed" | "metadata-only";
 };
 
 export type Gathered = Omit<ImageCandidate, "id"> & { title: string; description: string };
 
-type FindContext = QueryContext & { model?: string; attempt?: number; previousQueries?: string[]; query?: string };
+type FindContext = QueryContext & { model?: string; attempt?: number; previousQueries?: string[]; query?: string; excludeUrls?: string[]; signal?: AbortSignal };
 
 function hostOf(value: string) {
   try {
@@ -43,13 +48,7 @@ function hostOf(value: string) {
 
 /** Blocks link-local, loopback, and private targets before a server-side fetch. */
 export function isFetchableHttps(value: string) {
-  if (!isHttpsPhoto(value)) return false;
-  const host = hostOf(value);
-  if (!host || host === "localhost" || host.endsWith(".local") || host.endsWith(".internal")) return false;
-  if (host === "169.254.169.254" || host === "metadata.google.internal") return false;
-  if (/^(10\.|127\.|0\.|192\.168\.|172\.(1[6-9]|2\d|3[0-1])\.)/.test(host)) return false;
-  if (host.includes(":") || host.startsWith("[")) return false;
-  return true;
+  try { sourceUrl(value); return true; } catch { return false; }
 }
 
 export function rejectReason(input: { title: string; description?: string; categories?: string[]; mime?: string; width: number; height: number; url: string; keywords?: string; minWidth?: number }) {
@@ -88,56 +87,47 @@ function metaValue(record: unknown, key: string) {
   return typeof value === "string" ? stripHtml(value) : "";
 }
 
-async function fetchJson(url: string, headers: Record<string, string>, timeoutMs = 4000) {
+const searchCache = new Map<string, { expires: number; value: unknown }>();
+const sourceCooldown = new Map<string, number>();
+async function fetchJson(url: string, headers: Record<string, string>, signal?: AbortSignal, timeoutMs = 4500) {
+  signal?.throwIfAborted();
+  const key = createHash("sha256").update(url + JSON.stringify(headers)).digest("hex");
+  const cached = searchCache.get(key);
+  if (cached && cached.expires > Date.now()) return cached.value;
+  const origin = new URL(url).origin;
+  if ((sourceCooldown.get(origin) || 0) > Date.now()) throw new Error("rate limit cooldown");
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const response = await fetch(url, { headers: { "user-agent": IMAGE_USER_AGENT, accept: "application/json", ...headers }, signal: controller.signal });
+    const response = await fetch(url, { headers: { "user-agent": IMAGE_USER_AGENT, accept: "application/json", ...headers }, signal: signal ? AbortSignal.any([signal, controller.signal]) : controller.signal });
     if (!response.ok) {
+      if (response.status === 429) sourceCooldown.set(origin, Date.now() + 30000);
       const detail = await response.text().catch(() => "");
       throw new Error(`${response.status} ${detail.replace(/\s+/g, " ").slice(0, 100)}`.trim());
     }
-    return (await response.json()) as unknown;
+    const payload = await response.json() as { error?: { code?: string; info?: string }; detail?: string };
+    if (payload.error) {
+      if (/too.busy|rate.?limit/i.test(`${payload.error.code} ${payload.error.info}`)) sourceCooldown.set(origin, Date.now() + 30000);
+      throw new Error(`${payload.error.code || "Provider error"} ${payload.error.info || ""}`);
+    }
+    if (payload.detail) throw new Error(String(payload.detail).slice(0, 140));
+    if (searchCache.size >= 64) searchCache.delete(searchCache.keys().next().value!);
+    searchCache.set(key, { expires: Date.now() + 10 * 60 * 1000, value: payload });
+    return payload;
   } finally {
     clearTimeout(timer);
   }
 }
 
-export async function validateImageUrl(url: string): Promise<{ ok: true } | { ok: false; reason: string }> {
+export async function validateImageUrl(url: string, signal?: AbortSignal): Promise<{ ok: true } | { ok: false; reason: string }> {
   if (!isFetchableHttps(url)) return { ok: false, reason: "url" };
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 8000);
   try {
-    let response = await fetch(url, {
-      method: "HEAD",
-      redirect: "follow",
-      signal: controller.signal,
-      headers: { "user-agent": IMAGE_USER_AGENT, accept: "image/*" },
-    });
-    const headType = (response.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
-    if (response.status === 405 || response.status === 403 || response.status === 501 || !headType.startsWith("image/")) {
-      response = await fetch(url, {
-        method: "GET",
-        redirect: "follow",
-        signal: controller.signal,
-        headers: { "user-agent": IMAGE_USER_AGENT, accept: "image/*", range: "bytes=0-1023" },
-      });
-    }
-    if (!isFetchableHttps(response.url || url)) return { ok: false, reason: "redirect" };
-    if (response.status !== 200 && response.status !== 206) return { ok: false, reason: `status ${response.status}` };
-    const type = (response.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
-    if (!type.startsWith("image/") || type.includes("svg") || !ALLOWED_MIME.has(type)) return { ok: false, reason: type || "type" };
-    const length = Number(response.headers.get("content-length") || "");
-    const total = Number(response.headers.get("content-range")?.match(/\/(\d+)\s*$/)?.[1] || "");
-    const bytes = Number.isFinite(total) && total > 0 ? total : length;
-    if (Number.isFinite(bytes) && bytes > MAX_BYTES) return { ok: false, reason: "size" };
+    const result = await probeImage(url, signal ? AbortSignal.any([signal, AbortSignal.timeout(7000)]) : AbortSignal.timeout(7000));
+    if (result.status !== 200 && result.status !== 206) return { ok: false, reason: `status ${result.status}` };
+    if (!ALLOWED_MIME.has(result.type)) return { ok: false, reason: "type" };
+    if (result.bytes > MAX_BYTES) return { ok: false, reason: "size" };
     return { ok: true };
-  } catch {
-    return { ok: false, reason: "unreachable" };
-  } finally {
-    clearTimeout(timer);
-    void controller.abort();
-  }
+  } catch { if (signal?.aborted) signal.throwIfAborted(); return { ok: false, reason: "unreachable" }; }
 }
 
 function tidyCredit(value: string) {
@@ -151,7 +141,7 @@ function fileLabel(title: string) {
   return title.replace(/^File:/i, "").replace(/\.[a-z0-9]{2,5}$/i, "").replace(/_/g, " ").trim();
 }
 
-export async function searchWikimedia(query: string, keywords = ""): Promise<Gathered[]> {
+export async function searchWikimedia(query: string, keywords = "", signal?: AbortSignal): Promise<Gathered[]> {
   const params = new URLSearchParams({
     action: "query",
     format: "json",
@@ -165,7 +155,7 @@ export async function searchWikimedia(query: string, keywords = ""): Promise<Gat
     iiurlwidth: "1600",
     cllimit: "12",
   });
-  const payload = (await fetchJson(`https://commons.wikimedia.org/w/api.php?${params}`, {})) as {
+  const payload = (await fetchJson(`https://commons.wikimedia.org/w/api.php?${params}`, {}, signal)) as {
     query?: { pages?: unknown };
   };
   const pages = Array.isArray(payload.query?.pages) ? payload.query.pages : [];
@@ -241,15 +231,16 @@ function openverseLicense(license: string, version: string) {
   return `${name} ${version}`;
 }
 
-export async function searchOpenverse(query: string, keywords = ""): Promise<Gathered[]> {
+export async function searchOpenverse(query: string, keywords = "", signal?: AbortSignal): Promise<Gathered[]> {
   const params = new URLSearchParams({
     q: query,
     page_size: "12",
     aspect_ratio: "wide",
     category: "photograph",
     mature: "false",
+    filter_dead: "true",
   });
-  const payload = (await fetchJson(`https://api.openverse.org/v1/images/?${params}`, {})) as { results?: Record<string, unknown>[]; detail?: unknown };
+  const payload = (await fetchJson(`https://api.openverse.org/v1/images/?${params}`, {}, signal)) as { results?: Record<string, unknown>[]; detail?: unknown };
   if (payload.detail) throw new Error(String(payload.detail).replace(/\s+/g, " ").slice(0, 140));
   const found: Gathered[] = [];
   for (const photo of payload.results || []) {
@@ -280,11 +271,11 @@ export async function searchOpenverse(query: string, keywords = ""): Promise<Gat
   return found;
 }
 
-export async function searchUnsplash(query: string, keywords = ""): Promise<Gathered[]> {
+export async function searchUnsplash(query: string, keywords = "", signal?: AbortSignal): Promise<Gathered[]> {
   const key = unsplashKey();
   if (!key) return [];
   const params = new URLSearchParams({ query, per_page: "8", orientation: "landscape", content_filter: "high" });
-  const payload = (await fetchJson(`https://api.unsplash.com/search/photos?${params}`, { authorization: `Client-ID ${key}` })) as {
+  const payload = (await fetchJson(`https://api.unsplash.com/search/photos?${params}`, { authorization: `Client-ID ${key}` }, signal)) as {
     results?: Record<string, unknown>[];
   };
   const found: Gathered[] = [];
@@ -298,7 +289,7 @@ export async function searchUnsplash(query: string, keywords = ""): Promise<Gath
     const thumb = urls.small || urls.thumb || url;
     const title = String(photo.description || photo.alt_description || "");
     if (rejectReason({ title, mime: "image/jpeg", width, height, url, keywords })) continue;
-    if (!isFetchableHttps(url) || !hostOf(url).endsWith("unsplash.com")) continue;
+    if (!isFetchableHttps(url) || !(hostOf(url) === "unsplash.com" || hostOf(url).endsWith(".unsplash.com"))) continue;
     const source = links.html || user.links?.html || "";
     found.push({
       url,
@@ -318,11 +309,11 @@ export async function searchUnsplash(query: string, keywords = ""): Promise<Gath
   return found;
 }
 
-export async function searchPexels(query: string, keywords = ""): Promise<Gathered[]> {
+export async function searchPexels(query: string, keywords = "", signal?: AbortSignal): Promise<Gathered[]> {
   const key = pexelsKey();
   if (!key) return [];
   const params = new URLSearchParams({ query, per_page: "8", orientation: "landscape", size: "large" });
-  const payload = (await fetchJson(`https://api.pexels.com/v1/search?${params}`, { authorization: key })) as {
+  const payload = (await fetchJson(`https://api.pexels.com/v1/search?${params}`, { authorization: key }, signal)) as {
     photos?: Record<string, unknown>[];
   };
   const found: Gathered[] = [];
@@ -334,7 +325,7 @@ export async function searchPexels(query: string, keywords = ""): Promise<Gather
     const thumb = src.medium || src.small || url;
     const title = String(photo.alt || "");
     if (rejectReason({ title, mime: "image/jpeg", width, height, url, keywords })) continue;
-    if (!isFetchableHttps(url) || !hostOf(url).endsWith("pexels.com")) continue;
+    if (!isFetchableHttps(url) || !(hostOf(url) === "pexels.com" || hostOf(url).endsWith(".pexels.com"))) continue;
     const source = String(photo.url || "");
     found.push({
       url,
@@ -368,40 +359,48 @@ async function mapPool<T, R>(items: T[], limit: number, run: (item: T) => Promis
 }
 
 function providerError(error: unknown) {
-  if (error instanceof Error && error.name === "AbortError") return "timed out";
-  return error instanceof Error ? error.message : "search failed";
+  const message = error instanceof Error ? error.message : "";
+  if (/429|rate.?limit|too.busy/i.test(message)) return "busy or rate limited; retry later";
+  if (/abort|timeout|timed out/i.test(message) || (error instanceof Error && error.name === "AbortError")) return "timed out";
+  if (/401|403|unauthori[sz]ed/i.test(message)) return "unavailable or access denied";
+  return "temporarily unavailable";
 }
 
-async function searchProviders(query: string, keywords: string, notes: string[]) {
+export function interleaveProviders(batches: Gathered[][], limit = 24) {
+  const result: Gathered[] = [];
+  for (let i = 0; i < Math.max(0, ...batches.map(b => b.length)); i++) {
+    for (const batch of batches) if (batch[i]) result.push(batch[i]);
+    if (result.length >= limit) break;
+  }
+  return result.slice(0, limit);
+}
+async function searchProviders(query: string, keywords: string, notes: string[], signal?: AbortSignal) {
   const run = async (name: string, search: () => Promise<Gathered[]>) => {
-    try {
-      return await search();
-    } catch (error) {
-      notes.push(`${name}: ${providerError(error)}`);
-      return [] as Gathered[];
-    }
+    try { return await search(); }
+    catch (error) { signal?.throwIfAborted(); notes.push(`${name}: ${providerError(error)}`); return [] as Gathered[]; }
   };
   const batches = await Promise.all([
-    run("Wikimedia", () => searchWikimedia(query, keywords)),
-    run("Openverse", () => searchOpenverse(query, keywords)),
-    run("Unsplash", () => searchUnsplash(query, keywords)),
-    run("Pexels", () => searchPexels(query, keywords)),
+    run("Wikimedia", () => searchWikimedia(query, keywords, signal)),
+    run("Openverse", () => searchOpenverse(query, keywords, signal)),
+    run("Unsplash", () => searchUnsplash(query, keywords, signal)),
+    run("Pexels", () => searchPexels(query, keywords, signal)),
   ]);
-  return batches.flat().slice(0, 8);
+  return interleaveProviders(batches);
 }
 
-function dedupeGathered(items: Gathered[]) {
+export function imageKey(raw: string) {
+  try {
+    const url = new URL(raw); url.search = ""; url.hash = "";
+    if (url.hostname === "thumb.wikimedia.org") url.hostname = "upload.wikimedia.org";
+    if (url.hostname === "upload.wikimedia.org" && url.pathname.includes("/thumb/")) {
+      const parts = url.pathname.replace("/thumb/", "/").split("/"); parts.pop(); url.pathname = parts.join("/");
+    }
+    return url.href;
+  } catch { return raw; }
+}
+export function dedupeGathered(items: Gathered[]) {
   const seen = new Set<string>();
-  const unique: Gathered[] = [];
-  for (const item of items) {
-    const url = item.url.split("?")[0];
-    const title = (item.description || item.title).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().slice(0, 80);
-    if (seen.has(url) || (title && seen.has(`t:${title}`))) continue;
-    seen.add(url);
-    if (title) seen.add(`t:${title}`);
-    unique.push(item);
-  }
-  return unique;
+  return items.filter(item => { const key = imageKey(item.url); if (seen.has(key)) return false; seen.add(key); return true; });
 }
 
 function heuristicScore(item: Gathered, queries: string[]) {
@@ -411,10 +410,10 @@ function heuristicScore(item: Gathered, queries: string[]) {
     const phrase = query.toLowerCase();
     if (phrase && blob.includes(phrase)) score += 6;
     for (const word of phrase.split(" ")) {
-      if (word.length >= 4 && blob.includes(word)) score += 2;
+      if (word.length >= 3 && new RegExp(`\\b${word.replace(/[^a-z0-9]/g, "")}s?\\b`, "i").test(blob)) score += 2;
     }
   }
-  if (item.width >= 1600) score += 1;
+
   return score;
 }
 
@@ -424,44 +423,24 @@ function byHeuristic(items: Gathered[], queries: string[]) {
 
 async function queriesFor(input: FindContext, notes: string[]) {
   const previous = input.previousQueries ?? [];
-  const fallback = () => ({ queries: queryTiers(input, previous).flat(), source: "fallback" as const });
+  const fallback = () => ({ queries: queryTiers(input, previous)[0], source: "fallback" as const });
   try {
-    const output = await Promise.race([
-      generateStructured(imageQuerySchema, queryPrompt(input, input.attempt || 1, previous), input.model),
-      new Promise<never>((_, reject) => setTimeout(() => reject(new Error("query model timed out")), 2500)),
-    ]);
-    const fromModel = output.queries.map((item) => item.query);
-    const queries = assembleQueries(input, fromModel, previous);
-    if (queries.length) return { queries, source: fromModel.length ? ("model" as const) : ("fallback" as const) };
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "";
-    if (message && !/AI Gateway is not connected/i.test(message)) notes.push(message);
-  }
+    const output = await generateStructured(imageQuerySchema, queryPrompt(input, input.attempt || 1, previous), input.model,
+      { signal: input.signal, timeoutMs: 5000 });
+    const queries = assembleQueries(input, output.queries.map(item => item.query), previous);
+    if (queries.length) return { queries, source: "model" as const };
+  } catch { input.signal?.throwIfAborted(); notes.push("AI keyword planning unavailable; used topic-based search terms."); }
   return fallback();
 }
-
-async function rank(items: Gathered[], subject: string, model?: string) {
-  if (!items.length) return null;
+async function rank(items: Gathered[], subject: string, model?: string, signal?: AbortSignal) {
+  if (!items.length) return [];
   try {
-    const labeled = items.map((item, index) => ({
-      id: `c${index + 1}`,
-      title: item.title,
-      description: item.description,
-      provider: item.provider,
-    }));
-    const output = await Promise.race([
-      generateStructured(imageRankSchema, rankPrompt(subject, labeled), model),
-      new Promise<never>((_, reject) => setTimeout(() => reject(new Error("rank timed out")), 3000)),
-    ]);
+    const labeled = items.map((item, index) => ({ id: `c${index + 1}`, title: item.title, description: item.description, provider: item.provider }));
+    const output = await generateStructured(imageRankSchema, rankPrompt(subject, labeled), model, { signal, timeoutMs: 6500 });
     const order = new Map(output.picks.map((pick, index) => [pick.id, { index, keep: pick.keep }]));
-    const kept = items
-      .map((item, index) => ({ item, pick: order.get(`c${index + 1}`) }))
-      .filter((row) => row.pick?.keep === true);
-    kept.sort((a, b) => (a.pick?.index ?? 99) - (b.pick?.index ?? 99));
-    return kept.map((row) => row.item);
-  } catch {
-    return null;
-  }
+    return items.map((item, index) => ({ item, pick: order.get(`c${index + 1}`) })).filter(row => row.pick?.keep === true)
+      .sort((a, b) => (a.pick?.index ?? 99) - (b.pick?.index ?? 99)).map(row => row.item);
+  } catch { signal?.throwIfAborted(); return null; }
 }
 
 function withIds(items: Gathered[]): ImageCandidate[] {
@@ -477,6 +456,7 @@ function withIds(items: Gathered[]): ImageCandidate[] {
     provider: item.provider,
     alt: item.alt,
     photoId: item.photoId,
+    title: item.title,
   }));
 }
 
@@ -485,53 +465,58 @@ function trustedImageHost(url: string) {
   return (
     host === "upload.wikimedia.org" ||
     host === "thumb.wikimedia.org" ||
-    host.endsWith("staticflickr.com") ||
-    host.endsWith("unsplash.com") ||
-    host.endsWith("pexels.com") ||
+    (host === "staticflickr.com" || host.endsWith(".staticflickr.com")) ||
+    (host === "unsplash.com" || host.endsWith(".unsplash.com")) ||
+    (host === "pexels.com" || host.endsWith(".pexels.com")) ||
     host === "api.openverse.org"
   );
 }
 
-async function confirmImages(items: Gathered[]) {
+async function confirmImages(items: Gathered[], signal?: AbortSignal) {
   const checked = await mapPool(items.slice(0, 12), 6, async (item) => {
+    signal?.throwIfAborted();
     if (trustedImageHost(item.url)) return item;
-    const result = await validateImageUrl(item.url);
+    const result = await validateImageUrl(item.url, signal);
     return result.ok ? item : null;
   });
   return checked.filter((item): item is Gathered => item != null);
 }
 
-export async function findImages(input: FindContext) {
+const searchDependencies = { plan: queriesFor, search: searchProviders, confirm: confirmImages, rank, now: Date.now };
+export async function findImages(input: FindContext, dependencies = searchDependencies) {
   const notes: string[] = [];
-  const started = Date.now();
+  const started = dependencies.now();
+  input.signal?.throwIfAborted();
   const exact = (input.query || "").replace(/\s+/g, " ").trim();
   const keywords = (input.keywords || "").trim();
   const tiers = exact ? [[exact]] : queryTiers(input, input.previousQueries ?? []);
   let source: "model" | "fallback" | "query" = exact ? "query" : "fallback";
   if (!exact) {
-    const planned = await queriesFor(input, notes);
-    if (planned.source === "model" && planned.queries.length) {
-      tiers[0] = planned.queries;
-      source = "model";
-    }
+    const planned = await dependencies.plan(input, notes);
+    if (planned.source === "model" && planned.queries.length) { tiers[0] = planned.queries.slice(0, 3); source = "model"; }
   }
   const searched: string[] = [];
   let gathered: Gathered[] = [];
   for (const tier of tiers) {
+    input.signal?.throwIfAborted();
     if (!tier.length) continue;
-    if (gathered.length >= 6 || Date.now() - started > SEARCH_BUDGET_MS) break;
-    const batches = await Promise.all(tier.map((query) => searchProviders(query, keywords, notes)));
-    searched.push(...tier);
-    gathered = dedupeGathered([...gathered, ...batches.flat()]);
+    if (gathered.filter(item => heuristicScore(item, searched) > 0).length >= 12 || dependencies.now() - started > SEARCH_BUDGET_MS) break;
+    const queries = tier.slice(0, 3);
+    const batches = await Promise.all(queries.map(query => dependencies.search(query, keywords, notes, input.signal)));
+    searched.push(...queries); gathered = dedupeGathered([...gathered, ...batches.flat()]);
   }
   if (!searched.length) return { candidates: [] as ImageCandidate[], queries: searched, querySource: source, notes: ["Add a title or keywords to search."] };
-  const confirmed = await confirmImages(gathered);
+  const excluded = new Set((input.excludeUrls || []).map(imageKey));
+  const relevant = gathered.filter(item => heuristicScore(item, searched) > 0 && !excluded.has(imageKey(item.url)));
+  const confirmed = await dependencies.confirm(byHeuristic(relevant, searched), input.signal);
   const ordered = byHeuristic(confirmed, searched);
-  const subject = [input.keywords, input.title, input.question].filter(Boolean).join(". ");
-  const ranked = ordered.length && Date.now() - started < SEARCH_BUDGET_MS ? await rank(ordered.slice(0, 12), subject, input.model) : null;
-  const chosen = ranked && ranked.length ? dedupeGathered([...ranked, ...ordered]).slice(0, 8) : ordered.slice(0, 8);
-  if (!chosen.length) notes.push("Every photo source returned no usable image.");
-  return { candidates: withIds(chosen), queries: searched, querySource: source, notes };
+  const subject = JSON.stringify({ problem: input.title, question: input.question, editorKeywords: input.keywords, visualSubjects: searched });
+  const ranked = ordered.length ? await dependencies.rank(ordered.slice(0, 12), subject, input.model, input.signal) : [];
+  // An explicit rejection is not the same as a failed model call. Never re-add rejected photos.
+  const chosen = (ranked === null ? ordered : ranked).slice(0, 8);
+  if (ranked === null && ordered.length) notes.push("AI relevance review unavailable. These are keyword matches; check each photo before saving.");
+  if (!chosen.length) notes.push(ordered.length ? "Photos were found, but none passed the topic relevance check. Try a different visible subject." : "No usable topic-matched landscape photo found. Try different keywords or retry unavailable sources.");
+  return { candidates: withIds(chosen).map(item => ({ ...item, review: ranked === null ? "metadata-only" as const : "ai-reviewed" as const })), queries: searched, querySource: source, notes: [...new Set(notes)].slice(0, 12) };
 }
 
 export async function validatePastedUrl(raw: string): Promise<{ candidate: ImageCandidate } | { error: string }> {
@@ -574,34 +559,12 @@ export async function trackUnsplashDownload(photoId: string) {
 
 export type BulkProblem = FindContext & { id: string };
 
-export async function findTopImages(problems: BulkProblem[], model?: string) {
-  const slice = problems.slice(0, 4);
-  const notes: string[] = [];
-  let queries = new Map<string, string>();
-  try {
-    const output = await generateStructured(
-      imageBulkSchema,
-      bulkPrompt(
-        slice.map((problem) => ({
-          id: problem.id,
-          title: problem.title || "",
-          place: [problem.city, problem.state, problem.country].filter(Boolean).join(", "),
-          category: problem.category || "",
-        })),
-      ),
-      model,
-    );
-    queries = new Map(output.items.map((item) => [item.id, item.query.replace(/\s+/g, " ").trim()]));
-  } catch (error) {
-    notes.push(error instanceof Error ? error.message : "The model could not write search queries.");
-  }
-  const proposals = await mapPool(slice, 2, async (problem) => {
-    const query = queries.get(problem.id) || concreteQueries(problem)[0] || "";
-    if (!query) return { id: problem.id, candidate: null as ImageCandidate | null };
-    const gathered = await searchProviders(query, problem.keywords || "", notes);
-    const valid = await confirmImages(byHeuristic(dedupeGathered(gathered), [query]));
-    const candidate = valid[0] ? withIds(valid)[0] : null;
-    return { id: problem.id, candidate };
+export async function findTopImages(problems: BulkProblem[], model?: string, search: typeof findImages = findImages) {
+  const proposals = await mapPool(problems.slice(0, 4), 2, async problem => {
+    try {
+      const result = await search({ ...problem, kind: "problem", model: problem.model || model });
+      return { id: problem.id, candidate: result.candidates[0] ?? null, ...result, status: result.candidates.length ? "ready" as const : result.notes.some(note => /^(Wikimedia|Openverse|Unsplash|Pexels):/.test(note)) ? "error" as const : "no_match" as const };
+    } catch { problem.signal?.throwIfAborted(); return { id: problem.id, candidate: null, candidates: [] as ImageCandidate[], queries: [] as string[], notes: ["This search could not finish. Retry this problem; other results are kept."], status: "error" as const }; }
   });
-  return { proposals, notes };
+  return { proposals, notes: [...new Set(proposals.flatMap(p => p.notes))] };
 }

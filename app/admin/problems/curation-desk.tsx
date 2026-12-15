@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ImageFinder } from "@/components/admin/image-finder";
 import { MissingImages } from "@/components/admin/missing-images";
 import { CoverFrame } from "@/components/problem-photo";
@@ -17,6 +17,7 @@ export function CurationDesk({ initial }: { initial: IssueCuration[] }) {
   const [drafts, setDrafts] = useState<Record<number, Pick<IssueCuration, "imageUrl" | "imageAlt" | "imageCredit" | "imageLicense" | "imageSourceUrl" | "imageProvider" | "featuredRank">>>({});
   const [places, setPlaces] = useState<Record<number, { geoLevel: GeoLevel; city: string; state: string; country: string }>>({});
   const [notes, setNotes] = useState<Record<number, string>>({});
+  const savingIds = useRef(new Set<number>());
   const scopes = ["All", "City", "State", "Country", "Global"];
   const shown = rows.filter((row) => {
     if (scope !== "All" && row.geoLevel !== scope.toLowerCase()) return false;
@@ -59,11 +60,15 @@ export function CurationDesk({ initial }: { initial: IssueCuration[] }) {
   }
 
   async function save(id: number, body: Record<string, unknown>, note: string) {
+    if (savingIds.current.has(id)) return;
+    savingIds.current.add(id);
     setNotes((current) => ({ ...current, [id]: "Saving…" }));
+    try {
     const response = await fetch(`/api/admin/issues/${id}`, {
       method: "PATCH",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(body),
+      signal: AbortSignal.timeout(20000),
     });
     const payload = await response.json();
     if (!response.ok || !payload.saved) {
@@ -82,6 +87,8 @@ export function CurationDesk({ initial }: { initial: IssueCuration[] }) {
       return next;
     });
     setNotes((current) => ({ ...current, [id]: note }));
+    } catch { setNotes(current => ({ ...current, [id]: "The save could not finish. Check your connection and retry." })); }
+    finally { savingIds.current.delete(id); }
   }
 
   return (
@@ -109,7 +116,7 @@ export function CurationDesk({ initial }: { initial: IssueCuration[] }) {
           {shown.length} of {rows.length}
         </p>
       </div>
-      <MissingImages rows={rows} onSaved={(issue) => setRows((current) => current.map((row) => (row.id === issue.id ? issue : row)))} />
+      <MissingImages rows={shown} onSaved={(issue) => { setRows((current) => current.map((row) => (row.id === issue.id ? issue : row))); setDrafts(current => { const next = { ...current }; delete next[issue.id]; return next; }); }} />
       <div className="curationList">
         {shown.map((row) => {
           const draft = draftOf(row);
