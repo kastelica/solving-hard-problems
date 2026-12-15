@@ -36,7 +36,8 @@ test("a preview captures the real proposed action while publishing is paused, wi
   const result = await previewNewsArticle("article-id", {
     db: () => db,
     load: async () => { loads++; return { settings: { enabled: false } } as Awaited<ReturnType<PreviewDependencies["load"]>>; },
-    review: async (event, snapshot, actualDb, _signal, commit, reload) => {
+    review: async (event, snapshot, actualDb, _signal, commit, reload, _dependencies, progress) => {
+      await progress!("Checking original publisher evidence.");
       assert.equal(event.entity_id, "article-id"); assert.equal(snapshot.settings.enabled, false); assert.equal(actualDb, db);
       await reload();
       const captured = await commit("problem", "react:-1", { title: "Water is unsafe", summary: "A source-supported continuing water problem." }, [{ url: "https://example.org/report", title: "Original reporting", checkedAt: "now" }]);
@@ -45,6 +46,7 @@ test("a preview captures the real proposed action while publishing is paused, wi
     },
   });
   assert.equal(loads, 2); assert.equal(commits, 1); assert.equal(result.writes, 0);
+  assert.deepEqual(result.checks, ["Checking original publisher evidence."]);
   assert.equal(result.output?.kind, "problem"); assert.equal(result.output?.title, "Water is unsafe");
   assert.equal(result.output?.sources[0].url, "https://example.org/report");
 });

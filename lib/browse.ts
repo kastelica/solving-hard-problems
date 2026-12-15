@@ -1,3 +1,4 @@
+import { categoryName } from "./categories";
 import { normalizeGeo, type GeoInput, type GeoLevel } from "./geo";
 
 /**
@@ -114,7 +115,7 @@ export function countrySlug(name: string) {
 }
 
 export function topicHref(category: string) {
-  const slug = browseSlug(category);
+  const slug = browseSlug(categoryName(category));
   return slug ? `/topics/${slug}` : null;
 }
 
@@ -278,10 +279,10 @@ export function issueInPlace(issue: GeoIssue, place: BrowsePlace, includeCities 
 export function topicTree(issues: Array<{ category: string }>): TopicNode[] {
   const groups = new Map<string, string[]>();
   for (const issue of issues) {
-    const slug = browseSlug(issue.category);
+    const slug = browseSlug(categoryName(issue.category));
     if (!slug) continue;
     const names = groups.get(slug) ?? [];
-    names.push(issue.category);
+    names.push(categoryName(issue.category));
     groups.set(slug, names);
   }
   return [...groups.entries()]
@@ -290,13 +291,13 @@ export function topicTree(issues: Array<{ category: string }>): TopicNode[] {
 }
 
 export function findTopic(issues: Array<{ category: string }>, raw: string) {
-  const slug = browseSlug(raw);
+  const slug = browseSlug(categoryName(raw));
   if (!slug) return null;
   return topicTree(issues).find((topic) => topic.slug === slug) ?? null;
 }
 
 export function issueInTopic(issue: { category: string }, slug: string) {
-  return browseSlug(issue.category) === slug;
+  return browseSlug(categoryName(issue.category)) === browseSlug(categoryName(slug.replace(/-/g, " ")));
 }
 
 function placePhrase(place: BrowsePlace) {

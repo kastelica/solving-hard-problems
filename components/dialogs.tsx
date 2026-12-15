@@ -1,4 +1,5 @@
 "use client";
+import { CATEGORIES } from "@/lib/categories";
 
 import { FormEvent, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -14,7 +15,7 @@ import { FORMATS, STAGES, miles } from "@/lib/model";
 import { GEO_LEVELS, geoBadge, legacyScope, type GeoLevel } from "@/lib/geo";
 import type { FlowIntent } from "@/lib/types";
 
-const CATEGORIES = ["Housing", "Environment", "Health", "Infrastructure", "Economy", "Society"];
+
 
 export function Dialogs() {
   const store = useCommunity();

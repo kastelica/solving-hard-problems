@@ -57,7 +57,7 @@ export function BriefView({ id: rawId, preview, seed }: { id: string; preview?: 
   const params = useSearchParams();
   const pathname = usePathname();
   const router = useRouter();
-  const { data, user, open, addPost, toggleSaved, ready, setPriority } = useCommunity();
+  const { data, user, open, addPost, toggleSaved, ready } = useCommunity();
   const viewer = useViewer();
   const openedShare = useRef(false);
   const stored = data.issues.find((item) => item.slug === rawId || String(item.id) === rawId);
@@ -200,17 +200,7 @@ export function BriefView({ id: rawId, preview, seed }: { id: string; preview?: 
           {tab === 3 ? (
             <>
               <IdeaPrompt onShare={() => shareIdea()} />
-              {ideas.map((idea) => {
-                const picked = user.priority?.[id] === idea.id;
-                return (
-                  <div key={idea.id} className="ideaAttempt">
-                    <IdeaCard idea={ideaCardModel(idea, data.issues, data.plans[idea.id])} layout="brief" problemId={id} />
-                    <button type="button" className="tryFirst" aria-pressed={picked} onClick={() => setPriority(id, picked ? null : idea.id)}>
-                      {picked ? "Your first try" : "Try this first"}
-                    </button>
-                  </div>
-                );
-              })}
+              {ideas.map(idea => <div key={idea.id} className="ideaAttempt"><IdeaCard idea={ideaCardModel(idea, data.issues, data.plans[idea.id])} layout="brief" problemId={id} /></div>)}
             </>
           ) : null}
           {tab !== 0 && tab !== 3 ? (

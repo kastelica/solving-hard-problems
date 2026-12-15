@@ -56,10 +56,10 @@ export function Modal({
         if (event.target === ref.current) closeRef.current();
       }}
     >
-      <button type="button" className="close" aria-label="Close" onClick={() => closeRef.current()}>
-        <X aria-hidden />
-      </button>
       <header className="dossierHead">
+        <button type="button" className="close" aria-label="Close" onClick={() => closeRef.current()}>
+          <X aria-hidden />
+        </button>
         {eyebrow ? <p className="eyebrow">{eyebrow}</p> : null}
         <div className="dossierTitle">
           <h2 id={titleId} tabIndex={focusTitle ? -1 : undefined} data-autofocus={focusTitle ? "" : undefined}>{title}</h2>

@@ -3,7 +3,7 @@ import { automationDb, loadAutomation } from "./service";
 import { contributionLabel } from "./console";
 
 type PreviewOutput = { kind: string; label: string; title: string; body: string | null; issueId: number | null; sources: { url: string; title: string }[] };
-export type NewsPreview = { action: string; reason: string; output: PreviewOutput | null; checkedAt: string; writes: 0 };
+export type NewsPreview = { action: string; reason: string; output: PreviewOutput | null; checkedAt: string; writes: 0; checks?: string[] };
 
 /** Uses the real evidence and duplicate checks, with a capture-only commit.
  * No queue status, ledger, settings or public content is written. */
@@ -11,6 +11,7 @@ export async function previewNewsArticle(articleId: string, dependencies = { db:
   const db = dependencies.db();
   const snapshot = await dependencies.load(db);
   let output: PreviewOutput | null = null;
+  const checks: string[] = [];
   const decision = await dependencies.review({ id: -1, entity_table: "news_articles", entity_id: articleId, issue_id: null, event_type: "preview", status: "pending", attempts: 0 } as BrainEvent,
     snapshot, db, AbortSignal.timeout(210_000), async (kind, _key, payload, sources) => {
       output = { kind, label: contributionLabel(kind), title: String(payload.title || payload.shortTitle || contributionLabel(kind)),
@@ -18,6 +19,6 @@ export async function previewNewsArticle(articleId: string, dependencies = { db:
         issueId: typeof payload.issueId === "number" ? payload.issueId : null,
         sources: (sources as { url: string; title: string }[]).map(s => ({ url: s.url, title: s.title })) };
       return "preview-only";
-    }, () => dependencies.load(db));
-  return { action: decision.action, reason: decision.reason, output, checkedAt: new Date().toISOString(), writes: 0 as const };
+    }, () => dependencies.load(db), undefined, async step => { checks.push(step); });
+  return { action: decision.action, reason: decision.reason, output, checkedAt: new Date().toISOString(), writes: 0 as const, checks };
 }

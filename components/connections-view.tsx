@@ -1,184 +1,85 @@
 "use client";
-
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useCommunity } from "@/lib/store";
 import { issueLinks } from "@/lib/model";
 import { geoBadge } from "@/lib/geo";
 import { problemHref } from "@/lib/places";
+import { connectionComponent, connectionLayers, connectionPath, startingProblem, type ConnectionBox } from "@/lib/connections";
 import type { Issue } from "@/lib/types";
 import { GeoLabel } from "./geo-label";
+import styles from "./connections.module.css";
 
-type Box = { x: number; y: number; w: number; h: number; side: "left" | "right" };
-
-export function ConnectionsBoard({
-  issues,
-  focusId,
-  onFocus,
-  backHref,
-}: {
-  issues: Issue[];
-  focusId: number | null;
-  onFocus: (id: number) => void;
-  backHref?: string;
-}) {
+export function ConnectionsBoard({ issues, focusId, onFocus, backHref }: { issues: Issue[]; focusId: number | null; onFocus: (id: number) => void; backHref?: string }) {
   const { data, open } = useCommunity();
-  const observer = useRef<ResizeObserver | null>(null);
-  const [width, setWidth] = useState(0);
-  const setStage = useCallback((node: HTMLDivElement | null) => {
-    observer.current?.disconnect();
-    if (!node) return;
-    const measure = () => setWidth(node.clientWidth);
+  const current = data.issues.find(issue => issue.id === focusId) ?? issues[0];
+  const [rootId, setRootId] = useState<number | null>(null);
+  const [compact, setCompact] = useState(false);
+  const [paths, setPaths] = useState<{ key: string; d: string; active: boolean }[]>([]);
+  const [size, setSize] = useState({ width: 0, height: 0 });
+  const stage = useRef<HTMLDivElement>(null);
+  const nodeRefs = useRef(new Map<number, HTMLButtonElement>());
+  const component = useMemo(() => connectionComponent(data.issues, data.edges, current?.id ?? -1), [data.issues, data.edges, current?.id]);
+  const root = component.issues.find(issue => issue.id === rootId) ?? startingProblem(component.issues, component.edges);
+  const layers = useMemo(() => connectionLayers(component.issues, component.edges, root?.id ?? -1), [component.issues, component.edges, root?.id]);
+  const filtered = new Set(issues.map(issue => issue.id));
+  const links = current ? issueLinks(component.edges, current.id) : [];
+
+  // Actual boxes after reflow replace the old fixed-height connector assumptions.
+  useLayoutEffect(() => {
+    const container = stage.current;
+    if (!container) return;
+    let disposed = false;
+    const measure = () => {
+      if (disposed) return;
+      const origin = container.getBoundingClientRect(), boxes = new Map<number, ConnectionBox>();
+      nodeRefs.current.forEach((node, id) => {
+        const box = node.getBoundingClientRect();
+        boxes.set(id, { x: box.left - origin.left, y: box.top - origin.top, width: box.width, height: box.height });
+      });
+      setSize({ width: container.clientWidth, height: container.clientHeight });
+      setPaths(component.edges.flatMap(edge => {
+        const from = boxes.get(edge.from), to = boxes.get(edge.to);
+        return from && to ? [{ key: `${edge.from}:${edge.to}`, d: connectionPath(from, to, [...boxes.values()], container.clientWidth), active: edge.from === current?.id || edge.to === current?.id }] : [];
+      }));
+    };
     measure();
-    const next = new ResizeObserver(measure);
-    next.observe(node);
-    observer.current = next;
-  }, []);
-  const current = data.issues.find((issue) => issue.id === focusId) ?? issues[0];
-  const links = useMemo(() => {
-    if (!current) return [];
-    const seen = new Set(issues.map((issue) => issue.id));
-    return issueLinks(data.edges, current.id).filter((link) => seen.has(link.other) || data.issues.some((issue) => issue.id === link.other));
-  }, [current, data.edges, data.issues, issues]);
-  const layout = useMemo(() => arrange(width, links.length), [width, links.length]);
+    const observer = new ResizeObserver(measure);
+    observer.observe(container); nodeRefs.current.forEach(node => observer.observe(node));
+    void document.fonts.ready.then(measure);
+    return () => { disposed = true; observer.disconnect(); };
+  }, [component.edges, layers, current?.id, compact]);
 
-  if (!current) {
-    return <p className="mutedEmpty">No problems match these filters.</p>;
-  }
-
-  return (
-    <div className="mapgrid">
-      <div className="mapbox">
-        <div className="viewport">
-          <div ref={setStage}>
-            {layout.mode === "stack" ? (
-              <div className="graphStack">
-                <button type="button" className="graphCard center">
-                  {current.title}
-                </button>
-                {links.map((link) => {
-                  const other = data.issues.find((issue) => issue.id === link.other);
-                  return (
-                    <button key={link.other} type="button" className="graphCard" onClick={() => onFocus(link.other)}>
-                      <small>{other ? geoBadge(other) : ""}</small>
-                      {other?.title ?? "Missing problem"}
-                    </button>
-                  );
-                })}
-              </div>
-            ) : (
-              <div className="graphStage" style={{ height: layout.height }}>
-                <svg className="graphSvg" viewBox={`0 0 ${layout.width} ${layout.height}`} width={layout.width} height={layout.height} aria-hidden>
-                  {layout.items.map((box, index) => (
-                    <path key={links[index]?.other ?? index} d={curve(layout.center, box)} />
-                  ))}
-                </svg>
-                <button type="button" className="graphCard center" style={{ left: layout.center.x, top: layout.center.y, width: layout.center.w }}>
-                  {current.title}
-                </button>
-                {layout.items.map((box, index) => {
-                  const link = links[index];
-                  const other = data.issues.find((issue) => issue.id === link.other);
-                  return (
-                    <button key={link.other} type="button" className="graphCard" style={{ left: box.x, top: box.y, width: box.w }} onClick={() => onFocus(link.other)}>
-                      <small>{other ? geoBadge(other) : ""}</small>
-                      {other?.title ?? "Missing problem"}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        </div>
-        <p>Select a problem to refocus. Links show possible relationships, not proven causes.</p>
+  if (!current || !root) return <p className="mutedEmpty">No problems match these filters.</p>;
+  function reveal(id: number) { nodeRefs.current.get(id)?.scrollIntoView({ block: "nearest", behavior: "smooth" }); }
+  return <div className={styles.board}>
+    <section className={styles.map} aria-label="Problem connections">
+      <div className={styles.toolbar}>
+        <div><h2>See the bigger picture</h2><p>{component.issues.length} connected {component.issues.length === 1 ? "problem" : "problems"} · {component.edges.length} relationships · all shown below</p></div>
+        <label>Starting problem<select aria-label="Starting problem" value={root.id} onChange={event => setRootId(Number(event.target.value))}>{component.issues.map(issue => <option key={issue.id} value={issue.id}>{issue.title}</option>)}</select></label>
+        <div className={styles.actions}><button className="textLink" onClick={() => setCompact(value => !value)}>{compact ? "Full titles" : "Compact overview"}</button><button className="textLink" onClick={() => reveal(current.id)}>Find selected</button><button className="textLink" onClick={() => reveal(root.id)}>Back to top</button></div>
       </div>
-      <aside id="inspector">
-        <GeoLabel issue={current} />
-        <h3>{current.title}</h3>
-        <InspectorCopy text={current.summary || current.question} />
-        <div className="row">
-          <Link className="primary" href={problemHref(current)}>
-            Open brief
-          </Link>
-          {backHref ? <Link href={backHref}>Back to chat</Link> : null}
-          <button type="button" className="outline" onClick={() => open({ type: "ideaForm", problemId: current.id })}>
-            Share an idea
-          </button>
+      <p className={styles.guide}>Read downward from the starting problem. A broader connected brief starts at the top by default. Lines show possible relationships; their direction does not establish cause.</p>
+      {root.rootCauses?.trim() ? <details className={styles.factors} open><summary>Underlying factors in this brief</summary><p>{root.rootCauses}</p><Link href={problemHref(root)}>Read the evidence →</Link></details> : null}
+      <div className={styles.viewport} tabIndex={0} role="region" aria-label="All connected problems; scroll down for further layers">
+        <div ref={stage} className={styles.stage} data-compact={compact}>
+          {size.width > 0 ? <svg className={styles.lines} width={size.width} height={size.height} aria-hidden="true">{paths.map(path => <path key={path.key} d={path.d} data-active={path.active} />)}</svg> : null}
+          {layers.map((layer, index) => <section key={index} className={styles.layer} aria-label={index === 0 ? "Starting point" : `Connection layer ${index}`}>
+            <p className={styles.layerLabel}>{index === 0 ? "Starting point" : `Layer ${index} · ${layer.length} ${layer.length === 1 ? "problem" : "problems"}`}</p>
+            <div className={styles.nodes}>{layer.map(issue => {
+              const count = component.edges.filter(edge => edge.from === issue.id || edge.to === issue.id).length;
+              return <button ref={node => { if (node) nodeRefs.current.set(issue.id, node); else nodeRefs.current.delete(issue.id); }} key={issue.id} type="button" className={styles.node} aria-pressed={issue.id === current.id} onClick={() => onFocus(issue.id)}><small>{geoBadge(issue)}</small><strong>{issue.title}</strong><span>{count} {count === 1 ? "connection" : "connections"}{!filtered.has(issue.id) ? " · outside filters" : ""}</span></button>;
+            })}</div>
+          </section>)}
         </div>
-        <h4>Possible connections</h4>
-        {links.length ? (
-          links.map((link) => (
-            <p key={link.other}>
-              <button type="button" className="textLink" onClick={() => onFocus(link.other)}>
-                {data.issues.find((issue) => issue.id === link.other)?.title}
-              </button>
-              {link.reason ? ` — ${link.reason}` : ""}
-            </p>
-          ))
-        ) : (
-          <p>No connections yet.</p>
-        )}
-      </aside>
-    </div>
-  );
-}
-
-function InspectorCopy({ text }: { text: string }) {
-  const [more, setMore] = useState(false);
-  return (
-    <>
-      <p className={more ? "inspectorCopy isOpen" : "inspectorCopy"}>{text}</p>
-      <button type="button" className="inspectorToggle" aria-expanded={more} onClick={() => setMore((value) => !value)}>
-        {more ? "Less" : "More"}
-      </button>
-    </>
-  );
-}
-
-function arrange(width: number, count: number) {
-  const cardH = 92;
-  const gap = 18;
-  const pad = 24;
-  const cardW = Math.min(210, Math.max(156, Math.floor((width - pad * 2) * 0.28)));
-  const centerW = Math.min(236, cardW + 20);
-  const leftCount = Math.ceil(count / 2);
-  const rightCount = count - leftCount;
-  const rows = Math.max(leftCount, rightCount, 1);
-  const height = Math.max(260, pad * 2 + rows * cardH + Math.max(0, rows - 1) * gap);
-  const center = { x: Math.max(pad, (width - centerW) / 2), y: (height - cardH) / 2, w: centerW, h: cardH };
-  const rightX = width - cardW - pad;
-  const fits = width >= 720 && count > 0 && rightX > center.x + center.w + 28 && center.x > cardW + pad;
-  if (!width || !fits) {
-    return { mode: "stack" as const, height: 0, width, center, items: [] as Box[] };
-  }
-  const column = (n: number, x: number, side: Box["side"]) => {
-    if (!n) return [] as Box[];
-    const total = n * cardH + (n - 1) * gap;
-    let y = (height - total) / 2;
-    return Array.from({ length: n }, () => {
-      const box = { x, y, w: cardW, h: cardH, side };
-      y += cardH + gap;
-      return box;
-    });
-  };
-  const left = column(leftCount, pad, "left");
-  const right = column(rightCount, rightX, "right");
-  const items: Box[] = [];
-  for (let index = 0; index < count; index += 1) {
-    items.push(index % 2 === 0 ? left[index / 2] : right[(index - 1) / 2]);
-  }
-  if (count === 1 && items[0]) {
-    items[0] = { ...items[0], side: "right", x: rightX };
-    center.x = pad + 12;
-  }
-  return { mode: "spread" as const, height, width, center, items };
-}
-
-function curve(center: { x: number; y: number; w: number; h: number }, box: Box) {
-  const y1 = center.y + center.h / 2;
-  const y2 = box.y + box.h / 2;
-  const x1 = box.side === "left" ? center.x : center.x + center.w;
-  const x2 = box.side === "left" ? box.x + box.w : box.x;
-  const mid = (x1 + x2) / 2;
-  return `M ${x1} ${y1} C ${mid} ${y1}, ${mid} ${y2}, ${x2} ${y2}`;
+      </div>
+      <p className={styles.guide}>Select a card to inspect it without moving the map. Use “Starting problem” to rebuild the overview around a different root. All branches fit the width; additional layers continue downward.</p>
+    </section>
+    <aside className={styles.inspector} aria-label="Selected problem">
+      <GeoLabel issue={current} /><h3>{current.title}</h3><p>{current.summary || current.question}</p>
+      <div className={styles.actions}><Link className="primary" href={problemHref(current)}>Open brief</Link><button type="button" className="outline" onClick={() => setRootId(current.id)}>Start from here</button>{backHref ? <Link href={backHref}>Back to chat</Link> : null}<button className="textLink" onClick={() => open({ type: "ideaForm", problemId: current.id })}>Share an idea</button></div>
+      {current.rootCauses?.trim() ? <section><h4>Underlying factors</h4><p>{current.rootCauses}</p></section> : null}
+      <section><h4>{links.length} possible connections</h4>{links.map(link => <div className={styles.relationship} key={link.other}><button className="textLink" onClick={() => { onFocus(link.other); reveal(link.other); }}>{data.issues.find(issue => issue.id === link.other)?.title}</button>{link.reason ? <p>{link.reason}</p> : null}</div>)}{!links.length ? <p>No relationships are recorded for this problem yet.</p> : null}</section>
+    </aside>
+  </div>;
 }

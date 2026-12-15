@@ -1,3 +1,4 @@
+import { groundEvidence } from "./evidence";
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { loadAutomation } from "./service";
@@ -165,7 +166,7 @@ export async function handleNews(event: BrainEvent, snapshot: Snapshot, db: Db, 
   }
   await progress("Writing a sourced research update and checking its factual claims.");
   const update = await dependencies.brainStructured(sourcedUpdateSchema, `Write a short research update for this existing SHP problem using only the reporting below. Paraphrase in your own words, attribute reported claims to ${source.data!.name}, preserve uncertainty and allegations, and connect it to one practical open question. Do not rewrite or erase the original problem. Include one exact source quotation for internal verification, but keep the published body paraphrased.\nProblem ${JSON.stringify(problem)}\nNews ${evidence}`, signal);
-  if (!verifyQuotes([{ url: page.url, quote: update.quote }], [page]) || !(await dependencies.reviewText(update.body, evidence, signal))) return { action: "ignore", reason: "The proposed research update did not pass verification.", itemId: null };
+  if (!(await groundEvidence({ body: update.body }, [{ url: page.url, quote: update.quote }], [page], signal, dependencies.brainStructured)) || !(await dependencies.reviewText(update.body, evidence, signal))) return { action: "ignore", reason: "The proposed research update did not pass verification.", itemId: null };
   return { ...choice, itemId: await commit("research_update", key, { issueId: problem.id, body: `${update.body}\n\nSource: ${page.url}\nResearch update by SHP AI.`, ...newsContext, brainReason: choice.reason, duplicateCheck: matching }, sourceRefs([page])) };
 }
 

@@ -513,7 +513,7 @@ a.meetingLink { display: flex; align-items: center; gap: 18px; width: 100%; colo
   .ideaWorkspace .ideaLayout {
     display: grid;
     grid-template-columns: minmax(0, 1.4fr) minmax(240px, .76fr);
-    grid-template-areas: "story side" "needs side" "more more";
+    grid-template-areas: "story side" "vote side" "needs side" "more more";
     gap: 22px 32px;
     align-items: start;
   }
@@ -522,3 +522,31 @@ a.meetingLink { display: flex; align-items: center; gap: 18px; width: 100%; colo
   .ideaSide { grid-area: side; }
   .ideaMore { grid-area: more; }
 }
+/* Idea decisions: explicit choices, compact status, a close control above the sticky header. */
+.dossier .dossierHead { position: relative; }
+.dossier .close { z-index: 5; display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; border: 1px solid var(--line); background: var(--stock); color: var(--ink); border-radius: 50%; }
+.dossier .close svg { width: 21px; height: 21px; flex: none; }
+.ideaSheet .dossierHead { position: sticky; }
+.ideaWorkspace .dossierHead { padding-right: 80px; }
+.ideaWorkspace .dossierTitle { padding-right: 0; }
+.ideaStatusLine { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px 20px; align-items: center; padding: 10px 0 16px; border-bottom: 1px solid var(--line); font-size: 13px; color: #526064; }
+.ideaStatusLine .textLink { min-height: 32px; font-size: 13px; }
+.ideaVote { padding: 20px 0 24px; margin: 0 0 12px; border-bottom: 1px solid var(--line); }
+.ideaVoteHeading { display: flex; justify-content: space-between; gap: 10px 24px; align-items: baseline; flex-wrap: wrap; margin-bottom: 14px; }
+.ideaVoteHeading p { font-size: 13px; color: #526064; }
+.ideaWorkspace .voteSeg { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 10px; width: 100%; border: 0; }
+.ideaWorkspace .voteSeg button { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 5px; height: auto; min-height: 93px; padding: 13px; border: 1px solid var(--line); background: #fffef8; color: var(--ink); text-align: left; line-height: 1.5; }
+.voteChoiceTop { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-size: 15px; }
+.voteChoiceTop b { font-size: 17px; }
+.voteChoiceDetail { font-size: 12px; color: #526064; font-weight: 450; }
+.voteChoiceSelected { font-size: 12px; font-weight: 650; }
+.ideaWorkspace .voteSeg button[aria-pressed=true] { background: #e6eee7; border: 2px solid #22533f; padding: 12px; color: #183d30; }
+.ideaWorkspace .clearVote { min-height: 36px; margin-top: 8px; font-size: 13px; }
+@media(max-width:600px) {
+  .ideaWorkspace .voteSeg { grid-template-columns: 1fr; gap: 8px; }
+  .ideaWorkspace .voteSeg button { min-height: 66px; }
+  .ideaWorkspace .dossierHead { padding-right: 70px; }
+  .dossier .close { top: 13px; right: 12px; }
+}
+
+.ideaWorkspace .ideaVote { grid-area: vote; }

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { ListChecks, Scale, Target, ThumbsUp } from "lucide-react";
 import { formatPhotoCredit } from "@/lib/images/credit";
 import type { IdeaCardModel } from "@/lib/idea-card";
-import { emptyTally, normalizeVoteChoice, splitTotal, topPickId } from "@/lib/idea-votes";
+import { emptyTally, normalizeVoteChoice, splitTotal } from "@/lib/idea-votes";
 import { useCommunity } from "@/lib/store";
 import { IdeaTip } from "./idea-tip";
 import { RecordPhoto } from "./problem-photo";
@@ -24,8 +24,6 @@ export function IdeaCard({
   const choice = normalizeVoteChoice(user.votes[idea.id] ?? null);
   const tally = data.voteTallies?.[idea.id] ?? emptyTally();
   const split = splitTotal(tally);
-  const issueId = problemId ?? data.posts.find((item) => item.id === idea.id)?.issueId;
-  const top = issueId != null && topPickId(data.priorities?.[issueId]) === idea.id;
   const compact = layout === "list" || layout === "browse" || layout === "map";
   return (
     <article
@@ -33,9 +31,8 @@ export function IdeaCard({
       draggable={draggable}
       onDragStart={draggable ? (event) => event.dataTransfer.setData("text/plain", String(idea.id)) : undefined}
     >
-      {idea.kicker || top ? (
+      {idea.kicker ? (
         <div className="workMeta ideaKicker">
-          {top ? <span className="topPick">Top pick</span> : null}
           {idea.kicker ? <span>{idea.kicker}</span> : null}
         </div>
       ) : null}

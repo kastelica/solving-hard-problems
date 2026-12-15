@@ -1,3 +1,4 @@
+import { categoryName } from "./categories";
 import { alignedPlaceLabel, applyGeoLevel, isGeoLevel, legacyScope, normalizeCountryName, scopeFromGeoLevel, type GeoFields, type GeoLevel } from "./geo";
 import { imageColumns } from "./images/credit";
 import { isHttpsPhoto } from "./photos";
@@ -142,7 +143,7 @@ export function problemRecord(input: ProblemDraftInput, sourced = false) {
     status: input.status === "draft" ? "draft" : "published",
     scope,
     site_scope: scope,
-    category: nonEmpty(input.category, "Community"),
+    category: categoryName(input.category),
     tags: asList(input.tags).slice(0, 24),
     title,
     subtitle: textOrNull(input.subtitle),
@@ -333,7 +334,7 @@ export function finishProblemDraft(raw: ProblemDraftInput, geoInput: Parameters<
     title: textOrEmpty(raw.title),
     summary: textOrEmpty(raw.summary),
     question: textOrEmpty(raw.question),
-    category: textOrEmpty(raw.category) || "Community",
+    category: categoryName(raw.category),
     stakes: textOrEmpty(raw.stakes),
     rootCauses: textOrEmpty(raw.rootCauses),
     placeLabel: alignedPlaceLabel(geo, textOrNull(raw.placeLabel)),
