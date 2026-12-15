@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { z } from "zod";
 import { brainStructured } from "./research";
 import { handleNews, brainSchemas, type BrainEvent } from "./brain";
-import { assessNews, matchNewsProblem, newsAssessmentSchema, newsMatchSchema, newsReviewReadiness, supportedNewsProblem } from "./news-review";
+import { assessNews, matchNewsProblem, newsAssessmentSchema, newsMatchSchema, newsProblemFailure, newsReviewReadiness, supportedNewsProblem } from "./news-review";
 import { cnnDiscoveryFeed, resolveNewsPage } from "./news-source";
 import type { Problem, Target } from "./policy";
 import type { SourcePage } from "./web";
@@ -23,6 +23,10 @@ test("news needs continuing harm, a named affected group and exact publisher evi
   }
   const model: typeof brainStructured = async schema => schema.parse({ ...assessment, ongoing: false });
   assert.equal((await assessNews(page, target, signal, model)).supported, false);
+  assert.match(newsProblemFailure({ ...assessment, ongoing: false }, page)!, /still ongoing/);
+  assert.match(newsProblemFailure({ ...assessment, relevant: false }, page)!, /coverage area/);
+  assert.match(newsProblemFailure({ ...assessment, evidence: [] }, page)!, /quotation could not be matched/);
+  assert.doesNotMatch(newsProblemFailure({ ...assessment, evidence: [] }, page)!, /No verified ongoing civic problem/);
 });
 
 test("semantic matching reads every database batch, including drafts and broader scopes", async () => {
@@ -132,5 +136,5 @@ test("unverified original articles and rejected harm assessments stop before mat
   const unreadable = harness([], []); unreadable.dependencies.resolveNewsPage = async () => null;
   assert.match((await unreadable.run()).reason, /publisher article/); assert.equal(unreadable.counts().comparisons, 0); assert.equal(unreadable.committed.length, 0);
   const resolved = harness([], []); resolved.dependencies.assessNews = async () => ({ assessment: { ...assessment, ongoing: false }, supported: false });
-  assert.match((await resolved.run()).reason, /No verified ongoing/); assert.equal(resolved.counts().comparisons, 0); assert.equal(resolved.committed.length, 0);
+  assert.match((await resolved.run()).reason, /still ongoing/); assert.equal(resolved.counts().comparisons, 0); assert.equal(resolved.committed.length, 0);
 });

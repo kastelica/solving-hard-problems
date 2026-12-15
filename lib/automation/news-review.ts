@@ -16,10 +16,17 @@ type Model = typeof brainStructured;
 export type NewsAssessment = z.infer<typeof newsAssessmentSchema>;
 export type NewsMatch = { outcome: "existing" | "distinct" | "uncertain"; issueId: number | null; reason: string };
 
+export function newsProblemFailure(assessment: NewsAssessment, page: SourcePage): string | null {
+  if (!assessment.concreteProblem) return "The article did not establish a concrete public harm or unmet need that people could work on.";
+  if (!assessment.ongoing) return "The reporting did not establish that the problem is still ongoing or unresolved.";
+  if (!assessment.relevant) return "The reporting did not establish a problem relevant to this source’s configured coverage area.";
+  if (!assessment.problem.trim() || !assessment.affected.trim() || !assessment.harm.trim()) return "The review could not clearly identify the underlying problem, the people affected and the continuing harm.";
+  if (!verifyQuotes(assessment.evidence, [page])) return "The supporting quotation could not be matched exactly to the original article. This may be a real issue, but the evidence check must pass before it can become public content.";
+  return null;
+}
+
 export function supportedNewsProblem(assessment: NewsAssessment, page: SourcePage) {
-  return assessment.concreteProblem && assessment.ongoing && assessment.relevant
-    && Boolean(assessment.problem.trim() && assessment.affected.trim() && assessment.harm.trim())
-    && verifyQuotes(assessment.evidence, [page]);
+  return newsProblemFailure(assessment, page) === null;
 }
 
 export async function assessNews(page: SourcePage, target: Target, signal: AbortSignal, model: Model = brainStructured) {

@@ -4,7 +4,7 @@ import type { loadAutomation } from "./service";
 import { AI_AUTHOR, DAY, publicProblem, samePlace, targetInput, targetPlace, verifyQuotes } from "./policy";
 import { brainStructured, draftIdea, draftMeeting, findMeeting, problemFromSources, researchProblem, sourceRefs } from "./research";
 import { resolveNewsPage } from "./news-source";
-import { assessNews, matchNewsProblem } from "./news-review";
+import { assessNews, matchNewsProblem, newsProblemFailure } from "./news-review";
 import { reviewFailure } from "./console";
 
 type Db = ReturnType<SupabaseClient["schema"]>;
@@ -115,7 +115,7 @@ export async function handleNews(event: BrainEvent, snapshot: Snapshot, db: Db, 
   if (snapshot.history.some(h => h.payload.newsCanonicalUrl === page.url && h.payload.newsTargetId === target.id)) return { action: "ignore", reason: "This publisher article has already informed a contribution in this geography.", itemId: null };
   await progress("Checking for an ongoing civic problem and exact supporting evidence.");
   const { assessment, supported } = await dependencies.assessNews(page, target, signal);
-  if (!supported) return { action: "ignore", reason: `No verified ongoing civic problem: ${assessment.reason}`, itemId: null };
+  if (!supported) return { action: "ignore", reason: newsProblemFailure(assessment, page) || "The article review did not pass all required evidence and relevance checks.", itemId: null };
   await progress("Comparing the underlying problem with existing briefs, including drafts.");
   let matching = await dependencies.matchNewsProblem(assessment, target, snapshot.problems, signal);
   if (matching.outcome === "uncertain") return { action: "ignore", reason: `Duplicate check needs human review: ${matching.reason}`, itemId: null };
