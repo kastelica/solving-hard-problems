@@ -82,7 +82,7 @@ export function MissingImages({ rows, onSaved }: { rows: IssueCuration[]; onSave
     finally { savingIds.current.delete(row.id); setSaving(current => ({ ...current, [row.id]: false })); }
   }
 
-  if (!missing.length && !visible.length) return null;
+  if (!missing.length && !visible.length && !busy) return null;
   return <section className={styles.bulk} aria-label="Find missing problem photos">
     <div className={styles.heading}><div><h2>Find photos for missing covers</h2><p>{missing.length} {missing.length === 1 ? "problem needs" : "problems need"} a photo in this view. Every search returns suggestions; nothing is saved automatically.</p></div><div className={styles.actions}>
       <button className="outline" disabled={busy || !unsearched.length} onClick={() => void search(unsearched)}>{busy ? "Searching…" : visible.length ? `Search remaining ${unsearched.length}` : `Find photos for all ${unsearched.length}`}</button>
