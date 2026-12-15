@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { categoryOptions, sameCategory } from "@/lib/categories";
 import { useCommunity } from "@/lib/store";
-import { TRACKING, compareIssues, ideasFor } from "@/lib/model";
+import { TRACKING, compareIssues, ideasFor, presentIssue } from "@/lib/model";
 import { CategoryLink, PlaceBadge, PlaceText } from "@/components/browse-links";
 import { geoBadge, readGeoQuery, type GeoLevel } from "@/lib/geo";
 import { findPlace, matchesScope, placeCatalog, problemHref, type PlaceChoice } from "@/lib/places";
@@ -17,7 +17,7 @@ import { CompactToolbar } from "./compact-toolbar";
 export function ProblemsView({ initialIssues = [] }: { initialIssues?: Issue[] }) {
   const params = useSearchParams();
   const { data, user, open, setLayout, setGroup, toggleSaved, moveProblem } = useCommunity();
-  const issues = data.issues.length ? data.issues : initialIssues;
+  const issues = useMemo(() => (data.issues.length ? data.issues : initialIssues).map(presentIssue), [data.issues, initialIssues]);
   const initial = readGeoQuery(params.get("geo"), params.get("place"), params.get("scope"));
   const [level, setLevel] = useState<"all" | GeoLevel>(initial.level);
   const [placeKey, setPlaceKey] = useState(initial.place);

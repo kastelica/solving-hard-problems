@@ -85,7 +85,7 @@ test("news review schemas have strict required structured outputs", async () => 
 
 type Snapshot = Parameters<typeof handleNews>[1];
 type Dependencies = NonNullable<Parameters<typeof handleNews>[6]>;
-function harness(initial: Problem[], fresh: Problem[], outcome: "existing" | "distinct" = "distinct") {
+function harness(initial: Problem[], fresh: Problem[], outcome: "existing" | "distinct" = "distinct", proposedAction = "new_problem", proposedId: number | null = null) {
   const article = { id: "article-1", source_id: "source-1", title: page.title, url: page.url, published_at: new Date().toISOString() };
   const snapshot = (problems: Problem[]) => ({ problems, targets: [target], history: [], posts: [], events: [] }) as unknown as Snapshot;
   const db = { from: (table: string) => { const query = { select: () => query, eq: () => query, single: async () => ({ data: article }), maybeSingle: async () => ({ data: { name: "CNN", target_id: target.id, url: "https://www.cnn.com" } }) }; assert.ok(["news_articles", "news_sources"].includes(table)); return query; } } as unknown as Parameters<typeof handleNews>[2];
@@ -100,7 +100,7 @@ function harness(initial: Problem[], fresh: Problem[], outcome: "existing" | "di
       return { outcome: match && (comparisons > 1 || outcome === "existing") ? "existing" : "distinct", issueId: match && (comparisons > 1 || outcome === "existing") ? match.id : null, reason: "Compared against the supplied current database inventory." };
     },
     brainStructured: async schema => schema.parse(Object.is(schema, brainSchemas.newsChoice)
-      ? { action: "new_problem", issueId: null, reason: "This continuing condition deserves a sourced problem brief.", city: null, state: null, quote: null }
+      ? { action: proposedAction, issueId: proposedId, reason: "This continuing condition deserves a sourced problem brief.", city: null, state: null, quote: null }
       : { body: "CNN reports that residents still face unsafe water while repairs remain unfunded. What practical next step could help?", quote }),
     problemFromSources: async () => ({ key: "test", payload: { title: "Unsafe drinking water", question: "How can residents get safe water?", summary: quote, category: "Environment", whyNow: "Repairs remain unfunded.", rootCauses: "", evidence: [{ url: page.url, quote }], slug: "test" }, sources: [{ url: page.url, title: page.title, checkedAt: page.checkedAt }] }),
     draftIdea: async () => { throw new Error("Unexpected idea"); }, reviewText: async () => true,
@@ -137,4 +137,27 @@ test("unverified original articles and rejected harm assessments stop before mat
   assert.match((await unreadable.run()).reason, /publisher article/); assert.equal(unreadable.counts().comparisons, 0); assert.equal(unreadable.committed.length, 0);
   const resolved = harness([], []); resolved.dependencies.assessNews = async () => ({ assessment: { ...assessment, ongoing: false }, supported: false });
   assert.match((await resolved.run()).reason, /still ongoing/); assert.equal(resolved.counts().comparisons, 0); assert.equal(resolved.committed.length, 0);
+});
+
+
+test("an update or idea with no existing destination drafts a verified new brief instead of silently skipping", async () => {
+  for (const action of ["research_update", "idea"]) {
+    const h = harness([], [], "distinct", action, 999);
+    assert.equal((await h.run()).action, "new_problem");
+    assert.equal(h.committed[0].kind, "problem");
+    assert.deepEqual(h.counts(), { comparisons: 2, reloads: 1 });
+  }
+});
+test("a source update uses the semantic match even if the decision model omits or invents its ID", async () => {
+  for (const id of [null, 999]) {
+    const h = harness([problem(5)], [problem(5)], "existing", "research_update", id);
+    assert.equal((await h.run()).action, "research_update");
+    assert.equal(h.committed[0].payload.issueId, 5);
+    assert.equal(h.committed[0].kind, "research_update");
+  }
+});
+test("an explicit no-contribution decision is still honored after a distinct comparison", async () => {
+  const h = harness([], [], "distinct", "ignore");
+  assert.equal((await h.run()).action,"ignore");
+  assert.equal(h.committed.length,0);
 });
