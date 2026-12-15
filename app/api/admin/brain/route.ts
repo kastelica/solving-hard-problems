@@ -5,13 +5,15 @@ import { brainDashboard, fetchNewsNow, saveNewsSource } from "@/lib/automation/b
 import { automationDb, runContentPipeline } from "@/lib/automation/service";
 import { wakePendingSignals } from "@/lib/automation/wake";
 import { newsReviewReadiness } from "@/lib/automation/news-review";
+import { activityFilters, reviewFailure } from "@/lib/automation/console";
+import { previewNewsArticle } from "@/lib/automation/preview";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 export const maxDuration = 300;
-export async function GET() {
+export async function GET(request: Request) {
   const auth = await requireAdminApi(); if (auth.denied) return auth.denied;
-  try { return NextResponse.json(await brainDashboard()); }
+  try { const status = z.enum(activityFilters).parse(new URL(request.url).searchParams.get("status") || "all"); return NextResponse.json(await brainDashboard({ status })); }
   catch (error) { return NextResponse.json({ error: error instanceof Error ? error.message : "SHP AI is unavailable." }, { status: 503 }); }
 }
 export async function POST(request: Request) {
@@ -20,7 +22,15 @@ export async function POST(request: Request) {
   const body = await request.json().catch(() => null);
   try {
     const db = automationDb();
-    if (body?.action === "source") await saveNewsSource(body.value);
+    if (body?.action === "preview") {
+      const id = z.string().uuid().parse(body.articleId);
+      try { return NextResponse.json({ preview: await previewNewsArticle(id) }); }
+      catch (error) { return NextResponse.json({ error: reviewFailure(error) }, { status: 502 }); }
+    } else if (body?.action === "publishing") {
+      const enabled = z.boolean().parse(body.enabled);
+      const saved = await db.from("automation_settings").update({ enabled, updated_at: new Date().toISOString() }).eq("id", true);
+      if (saved.error) throw new Error("Could not change publishing. Try again.");
+    } else if (body?.action === "source") await saveNewsSource(body.value);
     else if (body?.action === "sourceToggle") {
       const value = z.object({ id: z.string().uuid(), enabled: z.boolean() }).parse(body.value);
       const saved = await db.from("news_sources").update({ enabled: value.enabled }).eq("id", value.id);

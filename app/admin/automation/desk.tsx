@@ -9,7 +9,7 @@ type Dashboard = Awaited<ReturnType<typeof automationDashboard>>;
 const channels = ["x", "reddit", "linkedin", "instagram", "nextdoor"];
 const when = (value: string) => new Date(value).toLocaleString();
 
-export function AutomationDesk({ initial }: { initial: Dashboard }) {
+export function AutomationDesk({ initial, scheduleConfigured = false, onUpdated }: { initial: Dashboard; scheduleConfigured?: boolean; onUpdated?: (next: Dashboard) => void }) {
   const [data, setData] = useState(initial);
   const [enabled, setEnabled] = useState(initial.settings.enabled);
   const [limit, setLimit] = useState(initial.settings.daily_limit);
@@ -29,24 +29,26 @@ export function AutomationDesk({ initial }: { initial: Dashboard }) {
       const next = await refreshed.json();
       if (!refreshed.ok) throw new Error(next.error || "Could not refresh SHP AI.");
       setData(next);
+      setEnabled(next.settings.enabled); setLimit(next.settings.daily_limit); setSocial(next.settings.social_enabled); setPlatforms(next.settings.platforms);
+      onUpdated?.(next);
     } catch (e) { setError(e instanceof Error ? e.message : "Could not complete that action."); }
     finally { setBusy(false); }
   }
   const proposals = data.proposals;
   return <section className={styles.desk} aria-busy={busy}>
-    <div className={styles.heading}><div><h2>Publishing and follow-through</h2><p className="lede">Set the pace, arrange proposed meetings and inspect what SHP AI contributes.</p></div><span className={styles.state}>{data.settings.enabled ? "Daily job enabled" : "Paused"}</span></div>
+    <div className={styles.heading}><div><h2>Limits, meetings and promotion</h2><p className="lede">Set the allowance, arrange proposed meetings and inspect SHP AI contributions.</p></div><span className={styles.state}>{data.settings.enabled ? "Publishing allowed" : "Publishing paused"}</span></div>
     <div className={styles.metrics}><div><b>{data.todayCount} / {data.settings.daily_limit}</b><span>New items today · UTC</span></div><div><b>{data.targets.filter(t => t.count < t.min_problems).length}</b><span>Places needing coverage</span></div><div><b>{proposals.length}</b><span>Meeting proposals to arrange</span></div></div>
-    <p className={styles.explainer}>Runs daily at 15:00 UTC, with a maximum of 10 new items. Published content includes source-supported problems, proposed ideas, SHP AI starter questions and verified public meetings. SHP meeting proposals require confirmed logistics. A run may publish fewer items when evidence is weak or its time budget runs out.</p>
+    <p className={styles.explainer}>{scheduleConfigured ? "The daily scheduling credential is configured. Check run history to confirm execution." : "Automatic daily runs need connection setup above. You can run a manual review when publishing is allowed."} A coverage sweep researches gaps in places and topics, and may also review queued changes. Private meeting proposals need confirmed logistics before they become public.</p>
     {error ? <p className="authNote" role="alert">{error}</p> : null}{notice ? <p role="status">{notice}</p> : null}
     <div className={styles.columns}>
       <form className={styles.panel} onSubmit={e => { e.preventDefault(); void act({ action: "settings", value: { enabled, dailyLimit: limit, socialEnabled: social, platforms } }, "Settings saved."); }}>
         <h2>Publishing controls</h2>
-        <label className={styles.check}><input type="checkbox" checked={enabled} onChange={e => setEnabled(e.target.checked)} /> Enable scheduled publishing</label>
+        <label className={styles.check}><input type="checkbox" checked={enabled} onChange={e => setEnabled(e.target.checked)} /> Allow AI publishing from manual and automatic runs</label>
         <label className="field">Daily limit<input type="number" min={1} max={10} value={limit} onChange={e => setLimit(Number(e.target.value))} /><small>Includes new content, meeting proposals and on-site meeting announcements. Retries do not reset the allowance.</small></label>
         <label className={styles.check}><input type="checkbox" checked={social} onChange={e => setSocial(e.target.checked)} /> Promote confirmed meetings on connected social accounts</label>
         <fieldset><legend>Channels handled by your publishing connection</legend>{channels.map(p => <label className={styles.check} key={p}><input type="checkbox" checked={platforms.includes(p)} onChange={e => setPlatforms(e.target.checked ? [...platforms, p] : platforms.filter(v => v !== p))} />{p === "x" ? "X" : p[0].toUpperCase() + p.slice(1)}</label>)}</fieldset>
         <p className="hint">{data.connection.ready ? `Signed publishing connection configured at ${data.connection.host}. Select only channels that receiver can publish to.` : "Social delivery needs PROMO_WEBHOOK_URL and PROMO_WEBHOOK_SECRET. Selecting a channel alone does not connect an account."}</p>
-        <div className={styles.actions}><button className="primary" disabled={busy}>Save settings</button><button type="button" className="outline" disabled={busy || !data.settings.enabled} onClick={() => void act({ action: "run" }, "Run finished. Results appear below.")}>{busy ? "Working…" : "Run now"}</button></div>
+        <div className={styles.actions}><button className="primary" disabled={busy}>Save settings</button><button type="button" className="outline" disabled={busy || !data.settings.enabled} onClick={() => void act({ action: "run" }, "Coverage sweep finished. Results appear below.")}>{busy ? "Working…" : "Run coverage sweep"}</button></div>
       </form>
       <div className={styles.panel}><h2>Next work</h2><p className="hint">Preview of the gaps the next run will consider. Requested places receive extra priority.</p>{data.tasks.length ? <ol className={styles.work}>{data.tasks.map((task, index) => <li key={index}><span>{task.kind}</span><strong>{task.label}</strong></li>)}</ol> : <p>No eligible gaps right now.</p>}<Link href="/coverage">Request a place →</Link></div>
     </div>

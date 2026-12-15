@@ -96,6 +96,18 @@ An accepted job, empty 200 response, timeout, network failure or error response 
 
 ## Reliability and controls
 
+### Using the SHP AI console
+
+The console separates collecting leads, reviewing them and contributing content. A persistent status panel explains pause state, an active worker, an exhausted allowance or a failed run. It never treats a growing queue as proof of AI review. The Start here view walks an admin through fetching headlines, trying a private article preview and allowing real contributions.
+
+An admin can preview an imported article while publishing is paused. The preview calls the same original-article, evidence, duplication, drafting and factual-check path as news review, but supplies a capture-only commit function. It writes no public content, ledger entry or queue status and does not consume the publishing allowance. It still calls the AI provider. Preview results are private to the current browser session and are not a promise that a later live review will make the same decision. The admin API enforces authentication and same-origin checks for previews and publishing changes.
+
+The publishing button only changes the shared enabled flag; it preserves limits and social settings and does not start a job or configure a connection. Review next 5 requests a bounded publishing review. A coverage sweep also researches gaps and can perform other work. Pausing blocks new commits; an already active review can finish its checks.
+
+Review queue entries identify original headlines, outlets, coverage places and related problems. Status filters query the database rather than filtering only the newest sixty records, and each view reports its returned and total counts. Processing entries show actual worker checkpoints stored in the existing decision JSON: opening the publisher, checking ongoing harm, matching problems, drafting and final verification. No invented percentage is displayed. Skipped items keep the reason; committed outputs link to their actual problem or meeting. Technical table names, attempts and timestamps are folded into Review details.
+
+The console refreshes every fifteen seconds and explicitly warns on a lost connection. Counts distinguish waiting items, decisions finished today and newly created items (including private proposals). Recent contributions and worker run history provide evidence of completed work. A credential-presence flag only means configured, not delivery verified. The last webhook timestamp means a request was received, not that a review completed. Daily delivery must be checked in scheduler logs and run history. None of these usability changes activate publishing or create credentials. No additional migration is required.
+
 - A PostgreSQL row lock and six-minute fenced lease allow one worker at a time across cron and manual runs.
 - Each ledger entry, content record and related plan/chat metadata is written in one transaction.
 - The database enforces the daily cap, even across restarts or repeated manual runs.
