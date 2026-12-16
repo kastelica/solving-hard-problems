@@ -1,40 +1,18 @@
 "use client";
 
-import { HomeGoals } from "./goals/problem-goals";
+import { HomeGoalExplorer, HomeProblems } from "./home-explorers";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { FormEvent, useEffect, useMemo, useState } from "react";
-import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
+import { FormEvent, useMemo, useState } from "react";
+import { ArrowRight } from "lucide-react";
 import { useCommunity } from "@/lib/store";
 import { useViewer } from "@/lib/viewer";
 import { firstName } from "@/lib/member";
-import { CoverFrame, ProblemThumb } from "@/components/problem-photo";
 import { IdeaEventChip } from "@/components/idea-event-chip";
-import { PlaceBadge } from "@/components/browse-links";
-import { formatPhotoCredit } from "@/lib/images/credit";
-import { GeoLabel } from "@/components/geo-label";
 import { normalizeCountryName } from "@/lib/geo";
-import { clip, compareIssues, eventWhen, featuredIssues, formatWhen, upcomingEvents } from "@/lib/model";
-import { problemHref } from "@/lib/places";
+import { clip, eventWhen, formatWhen, upcomingEvents } from "@/lib/model";
 import type { EventRec, Issue } from "@/lib/types";
-
-const EXPLORE_PAGE = 5;
-const EXPLORE_SORTS = [
-  ["featured", "Featured"],
-  ["newest", "Newest"],
-  ["urgent", "Most urgent"],
-] as const;
-const EXPLORE_GEOS = [
-  ["all", "All"],
-  ["city", "City"],
-  ["state", "State"],
-  ["country", "Country"],
-  ["global", "Global"],
-] as const;
-
-type ExploreSort = (typeof EXPLORE_SORTS)[number][0];
-type ExploreGeo = (typeof EXPLORE_GEOS)[number][0];
 
 function isListed(issue: Issue) {
   const status = issue.status?.trim() ?? "";
@@ -55,9 +33,6 @@ export function HomeView({
   const router = useRouter();
   const [query, setQuery] = useState("");
   const [peek, setPeek] = useState<"Latest" | "Unread" | "Questions">("Latest");
-  const [exploreSort, setExploreSort] = useState<ExploreSort>("featured");
-  const [exploreGeo, setExploreGeo] = useState<ExploreGeo>("all");
-  const [explorePage, setExplorePage] = useState(0);
   const now = useMemo(() => new Date(), []);
   const issues = ready && data.issues.length ? data.issues : initialIssues;
   const events = ready && data.events.length ? data.events : initialEvents;
@@ -65,20 +40,6 @@ export function HomeView({
   const ideaCount = ready ? data.posts.filter((post) => post.kind === 3).length : initialIdeaCount;
   const meetingCount = upcomingEvents({ ...data, events }, now).length;
   const listed = useMemo(() => issues.filter(isListed), [issues]);
-  const featured = useMemo(() => featuredIssues(listed), [listed]);
-  const exploreRows = useMemo(() => {
-    const rows = listed.filter((issue) => exploreGeo === "all" || issue.geoLevel === exploreGeo);
-    if (exploreSort === "newest") return rows.sort((a, b) => b.id - a.id);
-    if (exploreSort === "urgent") return rows.sort((a, b) => b.urgency - a.urgency || b.severity - a.severity || a.id - b.id);
-    return rows.sort(compareIssues);
-  }, [listed, exploreGeo, exploreSort]);
-  const explorePages = Math.max(1, Math.ceil(exploreRows.length / EXPLORE_PAGE));
-  const exploreIndex = exploreRows.length ? Math.min(explorePage, explorePages - 1) : 0;
-  const exploreSlice = exploreRows.slice(exploreIndex * EXPLORE_PAGE, exploreIndex * EXPLORE_PAGE + EXPLORE_PAGE);
-  useEffect(() => {
-    setExplorePage(0);
-  }, [exploreSort, exploreGeo]);
-
   function search(event: FormEvent) {
     event.preventDefault();
     router.push(`/problems?q=${encodeURIComponent(query.trim())}`);
@@ -127,81 +88,9 @@ export function HomeView({
           ) : null}
         </div>
       </section>
-      {featured.length ? (
-        <section className="wrap featuredShelf" aria-labelledby="featured-heading">
-          <div className="between featuredHead">
-            <h2 id="featured-heading">Featured problems</h2>
-            <Link href="/problems" className="textLink">
-              Explore all <ArrowRight aria-hidden />
-            </Link>
-          </div>
-          <div className="featuredGrid">
-            {featured.map((issue, index) => {
-              const excerpt = (issue.summary || issue.question || "").replace(/\s+/g, " ").trim();
-              return (
-                <Link key={issue.id} href={problemHref(issue)} className="featuredCard">
-                  <CoverFrame src={issue.imageUrl} alt={issue.imageAlt || issue.title} priority={index === 0} sizes="(max-width: 800px) 100vw, 33vw" />
-                  {formatPhotoCredit(issue) ? <span className="featuredCredit">{formatPhotoCredit(issue)}</span> : null}
-                  <span className="featuredKicker">
-                    <GeoLabel issue={issue} />
-                  </span>
-                  <h3>{issue.title}</h3>
-                  <p className="featuredExcerpt">{excerpt}</p>
-                </Link>
-              );
-            })}
-          </div>
-        </section>
-      ) : null}
-      <HomeGoals />
-      <div className="wrap grid">
-        <section>
-          <div className="between">
-            <h2>Explore problems</h2>
-            <Link href="/problems" className="textLink">
-              Explore all <ArrowRight aria-hidden />
-            </Link>
-          </div>
-          <ExploreControls
-            sort={exploreSort}
-            geo={exploreGeo}
-            onSort={setExploreSort}
-            onGeo={setExploreGeo}
-          />
-          {exploreSlice.length ? (
-            <div className="exploreList" key={`${exploreSort}-${exploreGeo}-${exploreIndex}`}>
-              {exploreSlice.map((issue) => (
-                <article className="exploreRow" key={issue.id}>
-                  <Link href={problemHref(issue)} className="exploreThumb" aria-label={issue.title}>
-                    <ProblemThumb issue={issue} variant="row" />
-                  </Link>
-                  <div>
-                    <PlaceBadge issue={issue} />
-                    <h3>
-                      <Link href={problemHref(issue)}>{issue.title}</Link>
-                    </h3>
-                    <p>{clip(issue.question, 140)}</p>
-                  </div>
-                </article>
-              ))}
-            </div>
-          ) : (
-            <p className="mutedEmpty">No problems in this view.</p>
-          )}
-          {exploreRows.length ? (
-            <nav className="explorePager" aria-label="Explore pages">
-              <button type="button" aria-label="Previous page" disabled={exploreIndex === 0} onClick={() => setExplorePage(exploreIndex - 1)}>
-                <ChevronLeft aria-hidden />
-              </button>
-              <span>
-                {exploreIndex + 1} of {explorePages}
-              </span>
-              <button type="button" aria-label="Next page" disabled={exploreIndex >= explorePages - 1} onClick={() => setExplorePage(exploreIndex + 1)}>
-                <ChevronRight aria-hidden />
-              </button>
-            </nav>
-          ) : null}
-        </section>
+      <HomeProblems issues={listed} />
+      <div className="wrap grid homeWorkGrid">
+        <HomeGoalExplorer issues={listed} />
         <aside>
           <div className="between">
             <h2>Upcoming meetings</h2>
@@ -275,40 +164,6 @@ export function HomeView({
         </aside>
       </div>
     </>
-  );
-}
-
-function ExploreControls({
-  sort,
-  geo,
-  onSort,
-  onGeo,
-}: {
-  sort: ExploreSort;
-  geo: ExploreGeo;
-  onSort: (sort: ExploreSort) => void;
-  onGeo: (geo: ExploreGeo) => void;
-}) {
-  return (
-    <div className="exploreSwitch">
-      <div className="exploreTabs" role="tablist" aria-label="Sort problems">
-        {EXPLORE_SORTS.map(([value, label]) => (
-          <button key={value} type="button" role="tab" aria-selected={sort === value} onClick={() => onSort(value)}>
-            {label}
-          </button>
-        ))}
-      </div>
-      <div className="exploreGeo" role="group" aria-label="Geography">
-        {EXPLORE_GEOS.map(([value, label], index) => (
-          <span key={value} className="exploreGeoItem">
-            {index > 0 ? <span aria-hidden="true">·</span> : null}
-            <button type="button" aria-pressed={geo === value} onClick={() => onGeo(value)}>
-              {label}
-            </button>
-          </span>
-        ))}
-      </div>
-    </div>
   );
 }
 
