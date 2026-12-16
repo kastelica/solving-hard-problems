@@ -89,8 +89,10 @@ test("AI observer queues approved goal activity and excludes unapproved proposal
 });
 test("database and UI suggestions agree on specific outcomes",async()=>{
  const {suggestedGoal}=await import("./goals");
- for(const title of ["Healthcare access","Plastic packaging waste","Edible food going to waste","Climate resilience"]){
+ for(const title of ["Healthcare access","Plastic packaging waste","Edible food going to waste","Climate resilience","Aging bridges","Small business fees","Renters need legal support","Disaster recovery delays"]){
   const result=(await db.query<{title:string;outcome:string;metric:string}>("select shp.goal_suggest_title($1) title,shp.goal_suggest_outcome($1) outcome,shp.goal_suggest_metric($1) metric",[title])).rows[0];
   assert.deepEqual(result,suggestedGoal({title,category:"Society"}));
+  if(title==="Aging bridges")assert.match(result.title,/public services/);
+  if(title==="Renters need legal support")assert.match(result.title,/homes/);
  }
 });

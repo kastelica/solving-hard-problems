@@ -1,5 +1,11 @@
 [
   {
+    "pattern": "disaster|hurricane|tornado|earthquake",
+    "title": "Help people recover safely after disasters",
+    "outcome": "People affected by disasters can regain safe housing and essential services with fewer avoidable delays.",
+    "metric": "Time to restore housing and essential services, recovery access and unresolved assistance needs."
+  },
+  {
     "pattern": "child\\s*care|childcare",
     "title": "Make reliable child care easier to afford and use",
     "outcome": "Families can find dependable care that fits their work schedules and household budgets.",
@@ -36,7 +42,7 @@
     "metric": "Accessible routes completed, reported hazards and safety outcomes."
   },
   {
-    "pattern": "transit|trolley|bus|rail|airport|getting around|\\bcar\\b",
+    "pattern": "transit|trolley|\\bbus(es)?\\b|\\brail\\b|airport|getting around|\\bcar\\b",
     "title": "Make everyday trips reliable and accessible",
     "outcome": "People can reach the places they need to go with dependable, accessible travel options.",
     "metric": "Door-to-door travel time, service reliability and accessible trips completed."
@@ -54,7 +60,7 @@
     "metric": "Flood-related closures, affected homes and time to restore safe access."
   },
   {
-    "pattern": "health|hospital|medical|doctor|medi-cal|aca|caregiver|\\baging\\b|\\bageing\\b|care workforce",
+    "pattern": "health|hospital|medical|doctor|medi-cal|aca|caregiver|elder|senior|aging population|ageing population|care workforce",
     "title": "Make needed care easier to reach and afford",
     "outcome": "People can obtain appropriate care without unmanageable costs or avoidable delays.",
     "metric": "Wait time, travel burden, out-of-pocket costs and successful care access."
@@ -114,7 +120,7 @@
     "metric": "Water use, service reliability and verified supply or conservation outcomes."
   },
   {
-    "pattern": "pollution|air quality|dust|freight|warehouse|port|toxic",
+    "pattern": "pollution|air quality|dust|freight|warehouse|\\bports?\\b|toxic",
     "title": "Reduce harmful pollution in everyday life",
     "outcome": "People living or working in affected areas experience less harmful pollution exposure.",
     "metric": "Verified pollution readings, exposure locations and access to protective measures."
@@ -126,7 +132,7 @@
     "metric": "Reliable access, total household cost and essential tasks completed."
   },
   {
-    "pattern": "lonel|isolation|social|gathering|arts|community",
+    "pattern": "lonel|isolation|social|gathering|\\barts\\b|community",
     "title": "Make meaningful community connections easier",
     "outcome": "People can find welcoming, accessible opportunities to connect and participate in community life.",
     "metric": "Access barriers, repeat participation and participants' reported connection."
