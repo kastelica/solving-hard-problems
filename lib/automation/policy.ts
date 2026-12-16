@@ -28,6 +28,7 @@ export type Target = {
   min_problems: number; last_checked_at: string | null;
 };
 export type Problem = {
+  approvedGoal?: { id:number; title:string; outcome:string; metric:string };
   id: number; title: string; slug: string | null; status: string | null; summary: string | null;
   question: string; category: string; geo_level: string; city: string | null;
   state: string | null; country: string | null; source_urls: string[]; illustrative: boolean;

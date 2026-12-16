@@ -61,7 +61,7 @@ export function sourceRefs(pages: SourcePage[]) {
 }
 function context(problem: Problem) {
   return JSON.stringify({ title: problem.title, question: problem.question, summary: problem.summary,
-    place: [problem.city, problem.state, problem.country].filter(Boolean).join(", "), sourceUrls: problem.source_urls });
+    place: [problem.city, problem.state, problem.country].filter(Boolean).join(", "), approvedGoal: problem.approvedGoal??null, sourceUrls: problem.source_urls });
 }
 function pageContext(pages: SourcePage[]) {
   return JSON.stringify(pages.map(p => ({ url: p.url, title: p.title, text: p.text.slice(0, 16_000) })));
@@ -96,7 +96,7 @@ export async function draftChat(problem: Problem, signal: AbortSignal) {
   return { ...output, issueId: problem.id, placeLabel: [problem.city, problem.state, problem.country].filter(Boolean).join(", ") };
 }
 export async function draftIdea(problem: Problem, signal: AbortSignal) {
-  const output = await structured(ideaSchema, `Draft one modest, testable solution IDEA for this problem. Begin the body with "Proposed by SHP AI:". Include a small pilot people could choose to run, an honest measurable outcome and a real risk. Avoid factual claims beyond the context, invented partners, costs or guarantees.\n${context(problem)}`, signal);
+  const output = await structured(ideaSchema, `Draft one modest, testable IDEA: a practical approach to the approved goal in the context, when one exists. Keep the goal outcome distinct from the tactic. If no approved goal is recorded, this approach will await goal review; do not claim that a goal has already been approved. Begin the body with "Proposed by SHP AI:". Include a small pilot people could choose to run, an honest measurable outcome and a real risk. Avoid factual claims beyond the context, invented partners, costs or guarantees.\n${context(problem)}`, signal);
   return { ...output, body: output.body.startsWith("Proposed by SHP AI:") ? output.body : `Proposed by SHP AI: ${output.body}`, issueId: problem.id };
 }
 export async function draftMeeting(problem: Problem, signal: AbortSignal) {

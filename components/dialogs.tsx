@@ -1,7 +1,8 @@
 "use client";
+import { useGoals, goalCommand } from "@/lib/goals-client";
 import { CATEGORIES } from "@/lib/categories";
 
-import { FormEvent, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Field, Modal, Section, Segmented } from "./modal";
 import { RecordPhoto } from "./problem-photo";
@@ -295,7 +296,13 @@ function ProblemFields({
 
 function IdeaForm() {
   const dialog = useCommunity().dialog;
-  const { data, user, close, addIdea } = useCommunity();
+  const { data, user, close, reload, open:showDialog } = useCommunity();
+  const catalog = useGoals();
+  const router = useRouter();
+  const [goalId,setGoalId]=useState<number>(dialog?.type==="ideaForm"?dialog.goalId??0:0);
+  const [busy,setBusy]=useState(false),[error,setError]=useState("");
+  const eligible=catalog.goals.filter(goal=>goal.approval==="approved" && dialog?.type==="ideaForm" && (goal.primaryIssueId===dialog.problemId||goal.relatedIssueIds.includes(dialog.problemId)));
+  useEffect(()=>{if(!goalId&&eligible[0])setGoalId((dialog?.type==="ideaForm"&&dialog.parentId!=null?eligible.find(g=>g.ideaIds.includes(dialog.parentId!))?.id:undefined)??eligible[0].id);},[goalId,eligible]);
   const viewer = useViewer();
   const draft = dialog?.type === "ideaForm" ? dialog.draft ?? "" : "";
   const [title, setTitle] = useState(() => (draft ? deriveIdeaTitle(draft) : ""));
@@ -306,24 +313,13 @@ function IdeaForm() {
   const form = dialog;
   const issue = data.issues.find((item) => item.id === form.problemId);
   const parent = form.parentId != null ? data.posts.find((item) => item.id === form.parentId) : null;
-  function save(event: FormEvent) {
-    event.preventDefault();
-    const headline = title.trim();
-    const body = details.trim() || headline;
-    if (!headline || headline.length > IDEA_TITLE_LIMIT) return;
-    const id = addIdea({
-      problemId: form.problemId,
-      body,
-      shortTitle: headline,
-      metric,
-      risk,
-      targets: [form.problemId],
-      parentId: form.parentId,
-      author: viewer?.displayName || user.name,
-    });
-    close();
-    location.href = `/ideas?idea=${id}`;
+  async function save(event: FormEvent) {
+    event.preventDefault(); if(busy||!goalId)return; setBusy(true);setError("");
+    try { const saved=await goalCommand(goalId,"add-idea",{title:title.trim(),body:details.trim(),metric,risk,parentId:form.parentId??null,sources:form.sources??[]});
+      await Promise.all([reload(),catalog.refresh()]);close();router.push(`/goals/${goalId}?idea=${saved.id}`); if(saved.id!==null)openIdea(saved.id);
+    } catch(e){setError(e instanceof Error?e.message:"Could not save your idea.");} finally {setBusy(false);}
   }
+  function openIdea(id:number){ showDialog({type:"idea",id}); }
   return (
     <Modal
       eyebrow={parent ? "Build on an idea" : issue ? geoBadge(issue) : "Idea"}
@@ -335,14 +331,19 @@ function IdeaForm() {
           <button type="button" className="outline" onClick={close}>
             Cancel
           </button>
-          <button className="primary" type="submit" form="idea-form">
-            Share idea
+          <button className="primary" type="submit" form="idea-form" disabled={busy||!viewer||!eligible.length||!goalId}>
+            {busy?"Saving…":"Share idea"}
           </button>
         </>
       }
     >
       {parent ? <p className="hint">Original · {ideaHeadline(parent)}</p> : null}
+      {!viewer?<p><a href={`/login?next=${encodeURIComponent('/goals?problem='+form.problemId)}`}>Sign in to share an idea →</a></p>:null}
+      {!eligible.length&&catalog.ready?<p>Choose an approved goal before adding an approach. <a href={`/goals?propose=1&problem=${form.problemId}`}>Propose a goal for review →</a></p>:null}
+      {error?<p role="alert">{error}</p>:null}
       <form id="idea-form" onSubmit={save}>
+        <Field label="Which goal does this approach support?"><select required value={goalId} onChange={e=>setGoalId(Number(e.target.value))} disabled={Boolean(parent)}><option value={0}>Choose an approved goal</option>{eligible.map(goal=><option key={goal.id} value={goal.id}>{goal.title}</option>)}</select></Field>
+
         <Section title="What should we try?" hint="Name who it would help and the smallest test.">
           <label className="field">
             <span className="fieldLabel">
@@ -363,7 +364,7 @@ function IdeaForm() {
             <textarea required value={details} onChange={(event) => setDetails(event.target.value)} placeholder="The full idea: who it helps, and the smallest test." />
           </Field>
         </Section>
-        <Section title="How we would know">
+        <Section title="What would we learn from the test?" hint="Measure this approach’s small test separately from the goal’s overall success measure.">
           <div className="two">
             <Field label="Measure">
               <input required value={metric} maxLength={240} onChange={(event) => setMetric(event.target.value)} />

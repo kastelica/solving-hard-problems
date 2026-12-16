@@ -1,4 +1,5 @@
 "use client";
+import { ProblemGoals } from "./goals/problem-goals";
 import { LinkedText } from "./linked-text";
 
 import Link from "next/link";
@@ -19,7 +20,7 @@ import type { Issue } from "@/lib/types";
 
 const TABS = [
   [0, "Overview"],
-  [3, "Ideas"],
+  [3, "Goals"],
   [1, "Research"],
   [2, "Debate"],
   [4, "Actions"],
@@ -185,24 +186,8 @@ export function BriefView({ id: rawId, preview, seed }: { id: string; preview?: 
       </div>
       <div className="briefBody">
         <div id={`brief-panel-${tab}`} role="tabpanel" aria-labelledby={`brief-tab-${tab}`}>
-          {tab === 0 ? (
-            lead ? (
-              <section className="pilot">
-                <IdeaCard idea={ideaCardModel(lead, data.issues, plan)} layout="brief" problemId={id} />
-                <button type="button" className="primary briefFollow" onClick={() => shareIdea(lead.id)}>
-                  Build on this idea
-                </button>
-              </section>
-            ) : (
-              <IdeaPrompt onShare={() => shareIdea()} />
-            )
-          ) : null}
-          {tab === 3 ? (
-            <>
-              <IdeaPrompt onShare={() => shareIdea()} />
-              {ideas.map(idea => <div key={idea.id} className="ideaAttempt"><IdeaCard idea={ideaCardModel(idea, data.issues, data.plans[idea.id])} layout="brief" problemId={id} /></div>)}
-            </>
-          ) : null}
+          {tab === 0 ? <ProblemGoals problemId={id} preview /> : null}
+          {tab === 3 ? <ProblemGoals problemId={id} /> : null}
           {tab !== 0 && tab !== 3 ? (
             <NotePrompt prompt={NOTE_PROMPTS[tab as 1 | 2 | 4 | 5]} body={body} onBody={setBody} onSubmit={publish} empty={!posts.length} />
           ) : null}

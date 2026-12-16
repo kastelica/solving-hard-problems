@@ -137,6 +137,7 @@ function communityFromRows(rows: {
       author: (row.author as string | null) ?? null,
       body: String(row.body),
       example: Boolean(row.example),
+      goalId: row.goal_id == null ? null : Number(row.goal_id),
       shortTitle: text(row.short_title),
       imageUrl: text(row.image_url),
       imageAlt: text(row.image_alt),
@@ -186,12 +187,13 @@ async function selectPages(shp: ReturnType<typeof db>, table: string, columns: s
 }
 
 async function attachParticipation(shp: ReturnType<typeof db>, data: Community, clientKey: string | undefined, mine: Mine) {
+  const publicPostIds=new Set(data.posts.map(post=>post.id));
   const voteRows = await selectPages(shp, "votes", "post_id,choice");
   const tallies: Record<number, VoteTally> = {};
   for (const row of voteRows) {
     const choice = normalizeVoteChoice(row.choice);
     const postId = Number(row.post_id);
-    if (!choice || !Number.isInteger(postId)) continue;
+    if (!choice || !Number.isInteger(postId)||!publicPostIds.has(postId)) continue;
     tallies[postId] = addTally(tallies[postId] ?? emptyTally(), choice, 1);
   }
   data.voteTallies = tallies;
@@ -218,7 +220,7 @@ async function attachParticipation(shp: ReturnType<typeof db>, data: Community, 
   for (const row of votes.data as { post_id: number; choice: string; reason?: string | null }[]) {
     const choice = normalizeVoteChoice(row.choice);
     const postId = Number(row.post_id);
-    if (!choice || !Number.isInteger(postId)) continue;
+    if (!choice || !Number.isInteger(postId)||!publicPostIds.has(postId)) continue;
     mine.votes[postId] = choice;
     const reason = typeof row.reason === "string" ? row.reason.trim() : "";
     if (choice === "Not yet" && reason) mine.voteReasons[postId] = reason;
@@ -231,7 +233,7 @@ export async function loadCommunity(clientKey?: string) {
   if (!client) return fallback;
   try {
     const shp = db(client);
-    const [issues, posts, plans, edges, events, locations, chat] = await Promise.all([
+    const [issues, posts, plans, edges, events, locations, chat, goals] = await Promise.all([
       shp.from("issues").select("*").order("id"),
       shp.from("posts").select("*").order("id"),
       shp.from("plans").select("*"),
@@ -239,12 +241,13 @@ export async function loadCommunity(clientKey?: string) {
       shp.from("events").select("*").order("id"),
       shp.from("locations").select("*"),
       shp.from("chat_meta").select("*"),
+      shp.from("goals").select("id").eq("approval_status","approved"),
     ]);
     if (issues.error || !issues.data?.length) return fallback;
     const data = communityFromRows(
       publicProblemRows({
         issues: issues.data as Row[],
-        posts: (posts.data ?? []) as Row[],
+        posts: ((posts.data ?? []) as Row[]).filter(row=>Number(row.kind)!==3||row.goal_id==null||(!goals.error&&(goals.data??[]).some(goal=>Number(goal.id)===Number(row.goal_id)))),
         plans: (plans.data ?? []) as Row[],
         edges: (edges.data ?? []) as Row[],
         events: (events.data ?? []) as Row[],
@@ -310,6 +313,7 @@ function eventFromRow(row: Row): EventRec {
     online: Boolean(row.online),
     joinUrl: (row.join_url as string | null) ?? null,
     ideaPostId: row.idea_post_id == null ? null : Number(row.idea_post_id),
+    goalId: row.goal_id == null ? null : Number(row.goal_id),
     illustrative: Boolean(row.illustrative),
     sourceUrl: text(row.source_url),
     organizerName: text(row.organizer_name),
@@ -373,4 +377,16 @@ export function eventStarts(event: Pick<EventRec, "dayOffset" | "hour" | "minute
   date.setDate(date.getDate() + event.dayOffset);
   date.setHours(event.hour, event.minute ?? 0, 0, 0);
   return date.toISOString();
+}
+
+
+export async function publicIdea(postId:number){
+ const client=supabaseAdmin();if(!client)return true;
+ const db=client.schema("shp"),post=await db.from("posts").select("id,kind,issue_id,goal_id").eq("id",postId).maybeSingle();
+ if(post.error||!post.data||Number(post.data.kind)!==3)return false;
+ const issue=await db.from("issues").select("status").eq("id",post.data.issue_id).maybeSingle();
+ if(issue.error||!issue.data||!isPublicProblem(issue.data.status))return false;
+ if(post.data.goal_id==null)return true;
+ const goal=await db.from("goals").select("approval_status").eq("id",post.data.goal_id).maybeSingle();
+ return !goal.error&&goal.data?.approval_status==='approved';
 }

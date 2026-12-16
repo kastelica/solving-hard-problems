@@ -6,6 +6,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 const LINKS = [
   { href: "/admin", label: "Overview" },
   { href: "/admin/problems", label: "Problems" },
+  { href: "/admin/goals", label: "Goal proposals" },
   { href: "/admin/problems/new", label: "Add problem", sub: true },
   { href: "/admin/sourcing", label: "AI Sourcing" },
   { href: "/admin/ai", label: "SHP AI" },
@@ -47,6 +48,7 @@ function current(pathname: string, href: string) {
   if (href === "/admin") return pathname === "/admin";
   if (href === "/admin/problems/new") return pathname === "/admin/problems/new";
   if (href === "/admin/problems") return pathname === "/admin/problems" || /^\/admin\/problems\/\d+\/edit$/.test(pathname);
+  if (href === "/admin/goals") return pathname.startsWith("/admin/goals");
   if (href === "/admin/sourcing") return pathname.startsWith("/admin/sourcing");
   if (href === "/admin/ai") return pathname.startsWith("/admin/ai") || pathname.startsWith("/admin/automation");
   return false;

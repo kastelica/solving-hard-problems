@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import type { LayerGroup, Map as LeafletMap, Marker as LeafletMarker } from "leaflet";
 import "leaflet/dist/leaflet.css";
+import { useGoals } from "@/lib/goals-client";
 import { Globe, Plus, SlidersHorizontal } from "lucide-react";
 import { useCommunity } from "@/lib/store";
 import { readGeoQuery, type GeoLevel } from "@/lib/geo";
@@ -24,7 +25,7 @@ const KINDS = [
   { value: "", label: "All" },
   { value: "0", label: "Meetings" },
   { value: "1", label: "Problems" },
-  { value: "2", label: "Ideas" },
+  { value: "2", label: "Goals" },
 ];
 
 const VIEWS = [
@@ -35,15 +36,15 @@ const VIEWS = [
 function parseKind(value: string | null): MapKind {
   if (value === "0" || value === "meetings") return 0;
   if (value === "1" || value === "problems") return 1;
-  if (value === "2" || value === "ideas") return 2;
+  if (value === "2" || value === "ideas" || value === "goals") return 2;
   return -1;
 }
 
 function popupHtml(item: MapItem) {
-  const kind = ["Meeting", "Problem", "Idea"][item.kind];
+  const kind = ["Meeting", "Problem", item.goalId ? "Goal" : "Idea"][item.kind];
   const title = esc(item.name);
   const link = item.href ? `<a href="${esc(item.href)}">${title}</a>` : title;
-  const brief = item.href ? `<br><a href="${esc(item.href)}">Open brief</a>` : "";
+  const brief = item.href ? `<br><a href="${esc(item.href)}">${item.goalId?"Open goal":"Open brief"}</a>` : "";
   return `<div class="pinContent"><strong>${link}</strong><br><span>${esc(kind)} · ${esc(item.place)}</span>${brief}</div>`;
 }
 
@@ -110,6 +111,8 @@ export function MapView() {
   const pathname = usePathname();
   const router = useRouter();
   const { data, open } = useCommunity();
+  const goalCatalog=useGoals();
+  const goals=useMemo(()=>goalCatalog.goals.filter(goal=>goal.approval==="approved"),[goalCatalog.goals]);
   const initialGeo = readGeoQuery(params.get("geo"), null, params.get("scope"));
   const [view, setView] = useState<"geography" | "connections">(pathname === "/map/connections" || params.get("view") === "connections" ? "connections" : "geography");
   const [level, setLevel] = useState<"all" | GeoLevel>(initialGeo.level);
@@ -150,10 +153,10 @@ export function MapView() {
 
   const catalog = useMemo(() => placeCatalog(data.issues), [data.issues]);
   const place = useMemo(() => findPlace(catalog, placeKey, level), [catalog, placeKey, level]);
-  const filters = useMemo(() => ({ level: place ? place.level : level, place, kind, query }), [level, place, kind, query]);
+  const filters = useMemo(() => ({ level: place ? place.level : level, place, kind, query,goals }), [level, place, kind, query,goals]);
   const items = useMemo(() => collectMapItems(data, filters), [data, filters]);
   const listedItems = useMemo(() => collectListedItems(data, filters), [data, filters]);
-  const worldwideItems = useMemo(() => collectWorldwideItems(data, { kind, query }), [data, kind, query]);
+  const worldwideItems = useMemo(() => collectWorldwideItems(data, { kind, query,goals }), [data, kind, query,goals]);
   const worldwideActive = level === "global" || worldwideOn;
   const listItems: MapEntry[] = worldwideActive ? worldwideItems : listedItems;
   const connected = useMemo(() => data.issues.filter((issue) => issueInMapFilters(issue, data, { ...filters, kind: kind === 1 ? -1 : kind })), [data, filters, kind]);
@@ -165,11 +168,11 @@ export function MapView() {
     for (const choice of catalog) {
       counts[choice.key] =
         choice.level === "global"
-          ? collectWorldwideItems(data, { kind, query }).length
-          : collectListedItems(data, { level: choice.level, place: choice, kind, query }).length;
+          ? collectWorldwideItems(data, { kind, query,goals }).length
+          : collectListedItems(data, { level: choice.level, place: choice, kind, query,goals }).length;
     }
     return counts;
-  }, [catalog, data, kind, query]);
+  }, [catalog, data, kind, query,goals]);
 
   function chooseLevel(next: "all" | GeoLevel) {
     setLevel(next);
@@ -227,7 +230,7 @@ export function MapView() {
   useEffect(() => {
     const at = params.get("at");
     if (!at || didAt.current || !data.issues.length) return;
-    const anywhere = collectMapItems(data, { level: "all", place: null, kind: -1, query: "" });
+    const anywhere = collectMapItems(data, { level: "all", place: null, kind: -1, query: "",goals });
     if (!anywhere.some((item) => item.key === at)) {
       didAt.current = true;
       return;
@@ -574,6 +577,7 @@ export function MapView() {
             const active = items.find((item) => item.key === activeKey);
             return active?.kind === 2 ? active.name : undefined;
           })()}
+          goalHref={items.find(item=>item.key===activeKey)?.goalId?items.find(item=>item.key===activeKey)?.href??undefined:undefined}
           expanded={sheetOpen}
           onExpanded={setSheetOpen}
           fromChat={fromChat}
@@ -587,6 +591,7 @@ export function MapView() {
 function FocusSheet({
   issue,
   ideaTitle,
+  goalHref,
   expanded,
   onExpanded,
   fromChat,
@@ -594,6 +599,7 @@ function FocusSheet({
 }: {
   issue: Issue;
   ideaTitle?: string;
+  goalHref?: string;
   expanded: boolean;
   onExpanded: (open: boolean) => void;
   fromChat: boolean;
@@ -639,8 +645,8 @@ function FocusSheet({
         {expanded && issue.summary && issue.summary.trim() && issue.summary.trim() !== issue.question.trim() ? <p className="mapSheetText">{issue.summary}</p> : null}
       </div>
       <div className="mapSheetActions">
-        <Link className="primary" href={problemHref(issue)}>
-          Open brief
+        <Link className="primary" href={goalHref||problemHref(issue)}>
+          {goalHref?"Open goal":"Open brief"}
         </Link>
         {fromChat ? <Link href={`/chat?room=${issue.id}`}>Back to chat</Link> : null}
       </div>
@@ -700,7 +706,7 @@ function MapRow({
       role="button"
       tabIndex={0}
     >
-      <span className={`kindTag kind${item.kind}`}>{["Meeting", "Problem", "Idea"][item.kind]}</span>
+      <span className={`kindTag kind${item.kind}`}>{["Meeting", "Problem", item.goalId ? "Goal" : "Idea"][item.kind]}</span>
       <span>
         {item.href ? (
           <Link href={item.href} onClick={(event) => event.stopPropagation()}>

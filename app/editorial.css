@@ -550,3 +550,5 @@ a.meetingLink { display: flex; align-items: center; gap: 18px; width: 100%; colo
 }
 
 .ideaWorkspace .ideaVote { grid-area: vote; }
+.ideaGoalContext { margin: 0 0 12px; padding: 12px 14px; background: #eef2e8; border-left: 3px solid #315b46; font-size: 14px; line-height: 1.6; }
+.ideaGoalContext a { color: var(--accent); font-weight: 650; }

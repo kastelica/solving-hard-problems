@@ -64,6 +64,7 @@ export type Issue = {
 };
 
 export type Post = {
+  goalId?: number | null;
   id: number;
   issueId: number;
   kind: number;
@@ -111,6 +112,7 @@ export type EventRec = {
   online: boolean;
   joinUrl: string | null;
   ideaPostId?: number | null;
+  goalId?: number | null;
   illustrative: boolean;
   sourceUrl?: string | null;
   organizerName?: string | null;
@@ -188,7 +190,7 @@ export type DialogState =
   | { type: "progress"; id: number }
   | { type: "problem"; lat?: number; lng?: number; label?: string; next?: FlowIntent | null; draftTitle?: string }
   | { type: "pick"; intent: FlowIntent; lat?: number; lng?: number; label?: string }
-  | { type: "ideaForm"; problemId: number; parentId?: number; sources?: number[]; draft?: string; lat?: number; lng?: number; label?: string }
+  | { type: "ideaForm"; goalId?: number; problemId: number; parentId?: number; sources?: number[]; draft?: string; lat?: number; lng?: number; label?: string }
   | { type: "meeting"; issueId?: number; agenda?: string; lat?: number; lng?: number; label?: string }
   | { type: "meetingDetail"; id: number }
   | { type: "profile" }

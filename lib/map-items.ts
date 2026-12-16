@@ -1,3 +1,4 @@
+import type { Goal } from "./goals";
 import { ideaHeadline } from "./idea-title";
 import type { Community, Issue } from "./types";
 import type { GeoLevel } from "./geo";
@@ -8,6 +9,7 @@ export type MapKind = -1 | 0 | 1 | 2;
 
 export type MapEntry = {
   key: string;
+  goalId?: number;
   name: string;
   kind: 0 | 1 | 2;
   issueId: number | null;
@@ -28,6 +30,7 @@ export type PinGroup = {
 };
 
 export type MapFilters = {
+  goals?: Goal[];
   level: "all" | GeoLevel;
   place: PlaceChoice | null;
   kind: MapKind;
@@ -124,6 +127,14 @@ function collectDrafts(data: Community, filters: MapFilters): MapDraft[] {
     }
   }
   if (filters.kind === -1 || filters.kind === 2) {
+    if(filters.goals !== undefined) {
+      for(const goal of filters.goals) {
+        const issue=data.issues.find(row=>row.id===goal.primaryIssueId);
+        if(goal.approval!=='approved'||!issue||issue.geoLevel==='global'||!matchesScope(issue,filters.level,filters.place))continue;
+        if(!textHit(filters.query,[goal.title,goal.outcome,goal.metric,issue.title,issue.city,issue.state,issue.country]))continue;
+        drafts.push({point:issueMapPoint(issue,data.locations),entry:{key:`g${goal.id}`,goalId:goal.id,name:goal.title,kind:2,issueId:issue.id,href:`/goals/${goal.id}`,place:issue.city||issue.state||issue.country||'Goal area'}});
+      }
+    } else
     for (const post of data.posts) {
       if (post.kind !== 3) continue;
       const target = data.plans[post.id]?.targets?.[0] ?? post.issueId;
@@ -158,7 +169,7 @@ export function collectListedItems(data: Community, filters: MapFilters): MapEnt
 }
 
 /** Global problems, plus the meetings and ideas on them. They are not drawn as pins. */
-export function collectWorldwideItems(data: Community, filters: Pick<MapFilters, "kind" | "query">): MapEntry[] {
+export function collectWorldwideItems(data: Community, filters: Pick<MapFilters, "kind" | "query" | "goals">): MapEntry[] {
   const items: MapEntry[] = [];
   const globals = data.issues.filter((issue) => issue.geoLevel === "global");
   const problemHit = (issue: Issue) =>
@@ -190,6 +201,13 @@ export function collectWorldwideItems(data: Community, filters: Pick<MapFilters,
       }
     }
     if (filters.kind === -1 || filters.kind === 2) {
+      if(filters.goals!==undefined) {
+        for(const goal of filters.goals) {
+          if(goal.approval!=='approved'||goal.primaryIssueId!==issue.id)continue;
+          if(!showProblem&&!textHit(filters.query,[goal.title,goal.outcome,'Goal',issue.title]))continue;
+          items.push({key:`world-g-${goal.id}`,goalId:goal.id,name:goal.title,kind:2,issueId:issue.id,href:`/goals/${goal.id}`,place:'Global'});
+        }
+      } else
       for (const post of data.posts) {
         if (post.kind !== 3) continue;
         const target = data.plans[post.id]?.targets?.[0] ?? post.issueId;
@@ -213,6 +231,7 @@ export function collectWorldwideItems(data: Community, filters: Pick<MapFilters,
 export function issueInMapFilters(issue: Community["issues"][number], data: Community, filters: MapFilters) {
   if (!matchesScope(issue, filters.level, filters.place)) return false;
   if (filters.kind === 0 && !data.events.some((event) => event.issueId === issue.id)) return false;
+  if(filters.kind===2&&filters.goals!==undefined)return filters.goals.some(goal=>goal.approval==='approved'&&(goal.primaryIssueId===issue.id||goal.relatedIssueIds.includes(issue.id))&&textHit(filters.query,[goal.title,goal.outcome,issue.title,issue.city,issue.state,issue.country]));
   if (filters.kind === 2 && !data.posts.some((post) => post.kind === 3 && ((data.plans[post.id]?.targets ?? [post.issueId]).includes(issue.id)))) return false;
   return textHit(filters.query, [issue.title, issue.question, issue.category, issue.summary, issue.city, issue.state, issue.country]);
 }

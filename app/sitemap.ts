@@ -1,3 +1,4 @@
+import { loadGoals } from "@/lib/goals-server";
 import type { MetadataRoute } from "next";
 import { placeTree, topicTree } from "@/lib/browse";
 import { isGeoLevel, normalizeGeo } from "@/lib/geo";
@@ -23,7 +24,7 @@ type IndexRow = {
 const STATIC_PATHS: Array<{ path: string; priority: number; changeFrequency: MetadataRoute.Sitemap[number]["changeFrequency"] }> = [
   { path: "/", priority: 1, changeFrequency: "daily" },
   { path: "/problems", priority: 0.9, changeFrequency: "daily" },
-  { path: "/ideas", priority: 0.7, changeFrequency: "daily" },
+  { path: "/goals", priority: 0.7, changeFrequency: "daily" },
   { path: "/meetings", priority: 0.7, changeFrequency: "daily" },
   { path: "/map", priority: 0.6, changeFrequency: "daily" },
   { path: "/topics", priority: 0.6, changeFrequency: "weekly" },
@@ -92,5 +93,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       ...(modified ? { lastModified: modified } : {}),
     });
   }
+  try { const catalog=await loadGoals(null); if(catalog.configured)for(const goal of catalog.goals)entries.push({url:absoluteUrl(`/goals/${goal.id}`),changeFrequency:"daily",priority:0.7}); } catch { /* Goals may still be preparing during an additive rollout. */ }
   return entries;
 }

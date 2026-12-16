@@ -1,0 +1,158 @@
+[
+  {
+    "pattern": "disaster|hurricane|tornado|earthquake",
+    "title": "Help people recover safely after disasters",
+    "outcome": "People affected by disasters can regain safe housing and essential services with fewer avoidable delays.",
+    "metric": "Time to restore housing and essential services, recovery access and unresolved assistance needs."
+  },
+  {
+    "pattern": "child\\s*care|childcare",
+    "title": "Make reliable child care easier to afford and use",
+    "outcome": "Families can find dependable care that fits their work schedules and household budgets.",
+    "metric": "Availability, household cost and hours of suitable child care."
+  },
+  {
+    "pattern": "mental|behavioral|overdose|fentanyl",
+    "title": "Help people get timely mental health and recovery support",
+    "outcome": "People who need support can reach appropriate care with fewer delays and gaps between services.",
+    "metric": "Wait time, successful care connections and continuity of support."
+  },
+  {
+    "pattern": "food.*waste|food scraps|surplus food",
+    "title": "Get usable food to people before it is wasted",
+    "outcome": "More edible surplus food reaches people who can use it through dependable, practical recovery options.",
+    "metric": "Edible food recovered, timely handoffs and reliable access for recipients."
+  },
+  {
+    "pattern": "grocery|groceries|food|hunger",
+    "title": "Make a healthy grocery budget go further",
+    "outcome": "Households can obtain the food they need at a manageable total cost, including the time and travel involved.",
+    "metric": "Cost of a consistent grocery basket, travel burden and reliable access to food."
+  },
+  {
+    "pattern": "homeless|shelter|temporary housing",
+    "title": "Help more people move into lasting homes",
+    "outcome": "People seeking housing can move from temporary support into stable homes and remain housed.",
+    "metric": "Time to a stable home and households still housed at agreed follow-up dates."
+  },
+  {
+    "pattern": "crossing|pedestrian|traffic death|vision zero|sidewalk|walking|bike",
+    "title": "Make everyday walking and cycling routes safer",
+    "outcome": "People can complete everyday journeys with fewer dangerous crossings, barriers and missing connections.",
+    "metric": "Accessible routes completed, reported hazards and safety outcomes."
+  },
+  {
+    "pattern": "transit|trolley|\\bbus(es)?\\b|\\brail\\b|airport|getting around|\\bcar\\b",
+    "title": "Make everyday trips reliable and accessible",
+    "outcome": "People can reach the places they need to go with dependable, accessible travel options.",
+    "metric": "Door-to-door travel time, service reliability and accessible trips completed."
+  },
+  {
+    "pattern": "sewage|wastewater|tijuana river|safe tap|drinking water|lead pipe|lead service|pfas|forever chemicals",
+    "title": "Reduce exposure to unsafe water",
+    "outcome": "People affected by contamination can use water and nearby public spaces with less exposure to harmful pollution.",
+    "metric": "Verified water-quality readings, exposure reports and safe access to affected places."
+  },
+  {
+    "pattern": "flood|stormwater|drainage|high tide",
+    "title": "Keep homes and everyday routes usable during floods",
+    "outcome": "People face less disruption and damage when heavy rain or high water reaches their neighborhood.",
+    "metric": "Flood-related closures, affected homes and time to restore safe access."
+  },
+  {
+    "pattern": "health|hospital|medical|doctor|medi-cal|aca|caregiver|elder|senior|aging population|ageing population|care workforce",
+    "title": "Make needed care easier to reach and afford",
+    "outcome": "People can obtain appropriate care without unmanageable costs or avoidable delays.",
+    "metric": "Wait time, travel burden, out-of-pocket costs and successful care access."
+  },
+  {
+    "pattern": "energy|electric|power|utility|utilities|sdg&e|grid",
+    "title": "Keep essential energy dependable and affordable",
+    "outcome": "Households can maintain essential power and comfort without unaffordable bills or avoidable outages.",
+    "metric": "Household energy burden, outage duration and access to assistance."
+  },
+  {
+    "pattern": "gas price|gas cost|fuel|refiner",
+    "title": "Reduce the burden of everyday fuel costs",
+    "outcome": "People can meet essential travel needs while spending less of their household budget on fuel.",
+    "metric": "Fuel spending and the cost of practical alternatives for essential trips."
+  },
+  {
+    "pattern": "insurance",
+    "title": "Keep essential insurance within reach",
+    "outcome": "People can obtain appropriate coverage at a manageable cost and maintain it over time.",
+    "metric": "Coverage availability, premiums and gaps in essential protection."
+  },
+  {
+    "pattern": "school|education|literacy|college|student|apprentice",
+    "title": "Make learning and training easier to complete",
+    "outcome": "Learners can participate consistently and finish useful education or training with fewer financial and practical barriers.",
+    "metric": "Attendance, completion, learner costs and access barriers removed."
+  },
+  {
+    "pattern": "job|paycheck|paying|wage|workforce|employment|mobility",
+    "title": "Help household earnings cover essential costs",
+    "outcome": "People can reach dependable work and earn enough to meet essential household needs.",
+    "metric": "Access to paid work, dependable earnings and essential cost burden."
+  },
+  {
+    "pattern": "shade|heat|cool|temperature",
+    "title": "Make hot-weather routes and public places safer",
+    "outcome": "People can reach cooler spaces and complete essential outdoor trips with less harmful heat exposure.",
+    "metric": "Shade coverage, access to cooling and measured heat exposure."
+  },
+  {
+    "pattern": "wildfire|forest|fire-prone|fire insurance",
+    "title": "Reduce wildfire harm and improve readiness",
+    "outcome": "Residents and communities are better able to prepare for wildfire and recover from its effects.",
+    "metric": "Readiness gaps addressed, protection available and recovery delays."
+  },
+  {
+    "pattern": "climate|resilien|coast|erosion|sea level",
+    "title": "Help communities withstand a changing climate",
+    "outcome": "People face less disruption from changing climate conditions and can recover more reliably when hazards occur.",
+    "metric": "Exposure to local hazards, preparedness gaps addressed and time to restore essential services."
+  },
+  {
+    "pattern": "water|aquifer|groundwater|drought",
+    "title": "Make water supplies more dependable",
+    "outcome": "People can rely on essential water services while reducing avoidable waste and pressure on limited supplies.",
+    "metric": "Water use, service reliability and verified supply or conservation outcomes."
+  },
+  {
+    "pattern": "pollution|air quality|dust|freight|warehouse|\\bports?\\b|toxic",
+    "title": "Reduce harmful pollution in everyday life",
+    "outcome": "People living or working in affected areas experience less harmful pollution exposure.",
+    "metric": "Verified pollution readings, exposure locations and access to protective measures."
+  },
+  {
+    "pattern": "internet|broadband|digital|device",
+    "title": "Help people reliably use essential digital services",
+    "outcome": "People can obtain a usable connection, suitable devices and support for important online tasks.",
+    "metric": "Reliable access, total household cost and essential tasks completed."
+  },
+  {
+    "pattern": "lonel|isolation|social|gathering|\\barts\\b|community",
+    "title": "Make meaningful community connections easier",
+    "outcome": "People can find welcoming, accessible opportunities to connect and participate in community life.",
+    "metric": "Access barriers, repeat participation and participants' reported connection."
+  },
+  {
+    "pattern": "waste|recycl|landfill|plastic",
+    "title": "Keep more useful materials out of the waste stream",
+    "outcome": "People can prevent avoidable waste and reliably reuse or recover more materials.",
+    "metric": "Waste prevented, materials recovered and contamination rates."
+  },
+  {
+    "pattern": "rent|housing|homes|homeownership|zoning|density",
+    "title": "Put stable, suitable homes within reach",
+    "outcome": "More households can find and keep a suitable home at a cost they can manage.",
+    "metric": "Housing cost burden, suitable homes available and housing stability."
+  },
+  {
+    "pattern": "budget|debt|fees|tax|repair|bridge|infrastructure|permitting|cyber|hack|police|911",
+    "title": "Make essential public services more dependable",
+    "outcome": "People can use essential services with fewer avoidable delays, disruptions and access barriers.",
+    "metric": "Service reliability, time to resolve priority gaps and access to essential services."
+  }
+]

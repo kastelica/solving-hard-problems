@@ -1,5 +1,6 @@
 "use client";
 
+import { HomeGoals } from "./goals/problem-goals";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -104,7 +105,7 @@ export function HomeView({
         <div className="welcome heroWelcome">
           {viewer ? <p className="heroGreeting">Welcome back, {firstName(viewer.displayName, viewer.email)}</p> : null}
           <h1>Less outrage. More fixes.</h1>
-          <p className="lede">Search real local and national problems, compare ideas, and organize what works.</p>
+          <p className="lede">Find real problems, choose shared goals, and work out how to reach them.</p>
           <form className="heroSearch" onSubmit={search}>
             <label className="sr" htmlFor="hero-search">
               Search problems
@@ -152,6 +153,7 @@ export function HomeView({
           </div>
         </section>
       ) : null}
+      <HomeGoals />
       <div className="wrap grid">
         <section>
           <div className="between">
