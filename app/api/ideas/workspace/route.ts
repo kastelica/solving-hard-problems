@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getViewer } from "@/lib/auth";
 import { STARTER_STEPS, cleanStepLabel, cleanUserId, missingRelation, starterSteps, supportRole, validClientKey, wholeId, type IdeaStep, type MindNote, type SupportRole } from "@/lib/idea-workspace";
 import { normalizeVoteChoice } from "@/lib/idea-votes";
-import { supabaseAdmin } from "@/lib/repository";
+import { supabaseAdmin, publicIdea } from "@/lib/repository";
 import { rateLimited } from "@/lib/subscribers";
 
 export const dynamic = "force-dynamic";
@@ -50,6 +50,7 @@ export async function GET(request: Request) {
   if (postId == null) return NextResponse.json({ steps: [], supportCount: 0, role: null, reasons: [] });
   const client = supabaseAdmin();
   if (!client) return NextResponse.json({ steps: [], supportCount: 0, role: null, reasons: [], configured: false });
+  if(!(await publicIdea(postId)))return NextResponse.json({error:"That idea is not public."},{status:404});
   const shp = client.schema("shp");
   const stepsQuery = await shp.from("idea_steps").select("id,post_id,label,done,position,suggested").eq("post_id", postId).order("position").order("id");
   const steps = stepsQuery.error ? [] : ((stepsQuery.data ?? []) as Record<string, unknown>[]).map(mapStep);
@@ -81,6 +82,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Please wait a moment and try again." }, { status: 429 });
   }
 
+  if(!(await publicIdea(postId)))return NextResponse.json({error:"That idea is not public."},{status:404});
   const idea = await ideaExists(postId);
   if (!idea.ok) return NextResponse.json({ error: "That idea is missing." }, { status: 404 });
   const client = supabaseAdmin();

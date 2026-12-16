@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { DM_Sans, Source_Serif_4 } from "next/font/google";
 import { getViewer } from "@/lib/auth";
 import { viewerIsSubscribed } from "@/lib/subscribers";
+import { GoalProvider } from "@/lib/goals-client";
 import { Providers } from "@/lib/store";
 import { ViewerProvider } from "@/lib/viewer";
 import { Shell } from "@/components/shell";
@@ -48,14 +49,14 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang="en" className={`${sans.variable} ${serif.variable}`}>
       <body className={sans.className}>
         <ViewerProvider viewer={viewer}>
-          <Providers>
+          <Providers><GoalProvider>
             <JsonLd data={siteJsonLd()} />
             <Shell viewer={viewer}>{children}</Shell>
             <SiteChrome subscribed={subscribed} />
             <Suspense fallback={null}>
               <Analytics />
             </Suspense>
-          </Providers>
+          </GoalProvider></Providers>
         </ViewerProvider>
       </body>
     </html>

@@ -1,4 +1,5 @@
 "use client";
+import { useGoals } from "@/lib/goals-client";
 import { LinkedText } from "./linked-text";
 
 import Link from "next/link";
@@ -31,6 +32,8 @@ const PREVIEW = 5;
 
 export function IdeaWorkspace({ id }: { id: number }) {
   const { data, user, close, open, vote, toggleRsvp, scheduleIdeaMeeting, ready } = useCommunity();
+  const catalog=useGoals();
+  const goal=catalog.goals.find(goal=>goal.ideaIds.includes(id));
   const post = data.posts.find((item) => item.id === id);
   const record = useReloadIfMissing(ready && !post, String(id));
   const [steps, setSteps] = useState<IdeaStep[] | null>(null);
@@ -295,6 +298,7 @@ export function IdeaWorkspace({ id }: { id: number }) {
 
   return (
     <Modal sheet className="ideaWorkspace" focusTitle eyebrow={plan?.sample ? "Example idea" : "Idea"} title={headline} onClose={close}>
+      {goal?<p className="ideaGoalContext">Working toward <Link href={`/goals/${goal.id}`} onClick={close}>{goal.title} →</Link></p>:null}
       <div className="ideaMeta">
         {issue ? (
           <a href={problemHref(issue)}>{issue.title}</a>
@@ -328,7 +332,7 @@ export function IdeaWorkspace({ id }: { id: number }) {
         </div>
 
       <section id="idea-vote" className="ideaVote" aria-labelledby="idea-vote-title">
-        <div className="ideaVoteHeading"><div><h3 id="idea-vote-title">Is this worth pursuing?</h3><p>Your vote helps the group decide what to explore.</p></div><p className="ideaTurnout" aria-live="polite">{turnoutLabel(tally)}</p></div>
+        <div className="ideaVoteHeading"><div><h3 id="idea-vote-title">Should we try this approach?</h3><p>Vote on this approach. The goal has a separate vote.</p></div><p className="ideaTurnout" aria-live="polite">{turnoutLabel(tally)}</p></div>
         <div className="voteSeg" role="group" aria-label="Your vote">
           {VOTE_CHOICES.map((item) => (
             <button key={item} type="button" aria-pressed={choice === item} onClick={() => chooseVote(item)}>
@@ -541,7 +545,7 @@ export function IdeaWorkspace({ id }: { id: number }) {
             <div className="quietLinks">
               <button type="button" className="textLink" onClick={copyLink}>{copied ? "Link copied" : "Copy link"}</button>
               <button type="button" className="textLink" onClick={() => open({ type: "progress", id })}>Update progress</button>
-              <button type="button" className="textLink" onClick={() => open({ type: "ideaForm", problemId: post.issueId, parentId: id })}>Build on this idea</button>
+              <button type="button" className="textLink" onClick={() => open({ type: "ideaForm", goalId: goal?.id, problemId: post.issueId, parentId: id })}>Build on this idea</button>
             </div>
           </div>
         </details>

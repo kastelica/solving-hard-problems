@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { validClientKey, wholeId } from "@/lib/idea-workspace";
 import { cleanReason, normalizeVoteChoice } from "@/lib/idea-votes";
-import { missingColumn, supabaseAdmin } from "@/lib/repository";
+import { missingColumn, supabaseAdmin, publicIdea } from "@/lib/repository";
 import { rateLimited } from "@/lib/subscribers";
 
 export const dynamic = "force-dynamic";
@@ -31,6 +31,7 @@ export async function POST(request: Request) {
 
   const client = supabaseAdmin();
   if (!client) return NextResponse.json({ persisted: false, choice, reason });
+  if(!(await publicIdea(postId)))return NextResponse.json({error:"That idea is not public."},{status:404});
   const table = client.schema("shp").from("votes");
   if (!choice) {
     const deleted = await table.delete().eq("client_key", clientKey).eq("post_id", postId);

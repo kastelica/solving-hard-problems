@@ -14,7 +14,7 @@ export function consoleState(input: { enabled: boolean; lockUntil: string | null
   return { mode: "ready", title: input.pending ? "Ready for a review" : "No queued work to review", description: input.pending ? `${input.pending} items are waiting. Review up to five now, or let a configured automatic connection pick them up. Enabling publishing alone does not start a run.` : "Fetch the latest headlines or wait for a new community change. A coverage sweep can also research gaps in places and topics.", canReview: input.pending > 0 };
 }
 
-const inputs: Record<string, string> = { news_articles: "News article", issues: "Problem changed", posts: "Community message", plans: "Idea updated", events: "Meeting changed", locations: "Map location changed", idea_steps: "Idea step changed", votes: "A vote changed", idea_supporters: "Idea support changed", idea_priority: "Idea priorities changed", automation_place_requests: "Coverage requested" };
+const inputs: Record<string, string> = { goals:"Goal changed",goal_steps:"Goal action changed",goal_updates:"Goal result or conversation",goal_votes:"Goal vote changed",goal_members:"Goal participation changed", news_articles: "News article", issues: "Problem changed", posts: "Community message", plans: "Idea updated", events: "Meeting changed", locations: "Map location changed", idea_steps: "Idea step changed", votes: "A vote changed", idea_supporters: "Idea support changed", idea_priority: "Idea priorities changed", automation_place_requests: "Coverage requested" };
 export function activityInput(table: string) { return inputs[table] || "Community change"; }
 export function contributionLabel(kind: string, status?: string) {
   if (status === "rejected") return "Dismissed proposal";

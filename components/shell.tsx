@@ -14,7 +14,7 @@ const NAV = [
   ["/", "Home"],
   ["/map", "SHP Map"],
   ["/problems", "Problems"],
-  ["/ideas", "Ideas"],
+  ["/goals", "Goals"],
   ["/meetings", "Meetings"],
   ["/chat", "Chat"],
 ];

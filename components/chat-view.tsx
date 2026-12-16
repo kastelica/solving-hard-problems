@@ -1,4 +1,5 @@
 "use client";
+import { ProblemGoalsLink } from "./goals/problem-goals";
 import { LinkedText } from "./linked-text";
 
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
@@ -221,6 +222,7 @@ export function ChatView() {
             {pin ? <MiniMap lat={pin.lat} lng={pin.lng} label={placeChoiceFromGeo(issue)?.label || pin.label} /> : <p className="scopeNote">This room has no single point. Linked meetings and chapters still appear on SHP Map.</p>}
             <a className="textLink" href={pin ? `/map?at=${pin.id}&focus=${issue.id}&from=chat` : `/map?geo=${issue.geoLevel}&focus=${issue.id}&from=chat`}>Open in SHP Map</a>
             <a className="textLink" href={`/map?drop=1&issue=${issue.id}`}>Drop a pin for this room</a>
+            <h4>Shared goals</h4><p>See the outcomes this room is working toward, with ideas and actions inside each goal.</p><ProblemGoalsLink problemId={issue.id} />
             <h4>Pinned for discussion</h4>
             {user.pins.length ? data.posts.filter((post) => user.pins.includes(post.id) && post.issueId === issue.id).map((post) => <p key={post.id}>{post.kind === 3 ? ideaHeadline(post) : clip(post.body, 90)}</p>) : <p>Pin a message to put it on the next agenda.</p>}
             <button type="button" className="textLink" onClick={() => open({ type: "agenda", issueId: issue.id })}>Review agenda</button>

@@ -1,5 +1,6 @@
 "use client";
 
+import { ProblemGoalsLink } from "./goals/problem-goals";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
@@ -159,9 +160,7 @@ function ProblemRow({ issue, layout, saved, onSave, column, onMove }: { issue: I
     const tools = (
       <div className="miniTools">
         <Link href={`/chat?room=${issue.id}`}>Chat</Link>
-        <Link href={`${problemHref(issue)}?tab=3`}>
-          {ideas.length} {ideas.length === 1 ? "idea" : "ideas"}
-        </Link>
+        <ProblemGoalsLink problemId={issue.id} />
         <button type="button" className={saved ? "marked" : ""} onClick={onSave}>
           {saved ? "Saved" : "Save"}
         </button>
@@ -229,7 +228,7 @@ function ProblemRow({ issue, layout, saved, onSave, column, onMove }: { issue: I
         </div>
         <div className="problemCardLinks">
           <Link href={`/chat?room=${issue.id}`}>Chat · {chatCount}</Link>
-          <Link href={`${problemHref(issue)}?tab=3`}>Share idea</Link>
+          <ProblemGoalsLink problemId={issue.id} />
           <Link href={mapHref}>View on SHP Map</Link>
         </div>
       </div>

@@ -31,6 +31,9 @@ export async function loadAutomation(db = automationDb()) {
     inventory<Target>(db, "automation_targets"), inventory<Problem>(db, "issues", "id,title,slug,status,summary,question,category,geo_level,city,state,country,source_urls,illustrative"),
     inventory<PostRow>(db, "posts", "id,issue_id,kind,author,created_at,example"), inventory<Meeting>(db, "events"), inventory<AutomationItem>(db, "automation_items"),
   ]);
+  const goalRows=await db.from("goals").select("id,primary_issue_id,title,outcome,metric,legacy_key").eq("approval_status","approved").order("legacy_key",{ascending:false,nullsFirst:false}).order("id");
+  if(goalRows.error&&!['42P01','PGRST205'].includes(goalRows.error.code))throw new Error("Could not read approved goal context.");
+  for(const problem of problems){const goal=goalRows.data?.find(goal=>Number(goal.primary_issue_id)===problem.id);if(goal)problem.approvedGoal={id:Number(goal.id),title:goal.title,outcome:goal.outcome,metric:goal.metric};}
   return { settings: settings.data as SettingsRow, targets, problems, posts, events, history };
 }
 export async function automationDashboard() {
