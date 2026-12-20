@@ -7,7 +7,8 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { FormEvent, type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { ArrowLeft, Bookmark, Waypoints } from "lucide-react";
 import { BriefPhoto, PhotoLightbox } from "@/components/problem-photo";
-import { CategoryLink, PlaceText } from "@/components/browse-links";
+import { CategoryLink } from "@/components/browse-links";
+import { geoCaption } from "@/lib/geo";
 import { formatPhotoCredit } from "@/lib/images/credit";
 import { GeoLabel } from "@/components/geo-label";
 import { isHttpsPhoto } from "@/lib/photos";
@@ -15,7 +16,8 @@ import { useCommunity, useReloadIfMissing } from "@/lib/store";
 import { useViewer } from "@/lib/viewer";
 import { ideaCardModel } from "@/lib/idea-card";
 import { IdeaCard } from "./idea-card";
-import { eventWhen, formatWhen, ideasFor, issueLinks, openQuestions, roomPosts } from "@/lib/model";
+import { GoalForm } from "./goals/goal-form";
+import { eventWhen, formatWhen, ideasFor, issueLinks } from "@/lib/model";
 import type { Issue } from "@/lib/types";
 
 const TABS = [
@@ -67,6 +69,7 @@ export function BriefView({ id: rawId, preview, seed }: { id: string; preview?: 
   const [tab, setTab] = useState(Number(params.get("tab") ?? 0));
   const [body, setBody] = useState("");
   const [lightbox, setLightbox] = useState(false);
+  const [goalOpen, setGoalOpen] = useState(false);
   const issueId = issue?.id;
   useEffect(() => {
     if (issueId == null || openedShare.current || !viewer || params.get("share") !== "1") return;
@@ -88,7 +91,6 @@ export function BriefView({ id: rawId, preview, seed }: { id: string; preview?: 
   const plan = lead ? data.plans[lead.id] : undefined;
   const pin = data.locations[`p${id}`];
   const meetings = data.events.filter((event) => event.issueId === id);
-  const questions = openQuestions(data, id);
   const related = issueLinks(data.edges, id);
   const kind = tab === 1 ? 1 : tab === 2 ? 2 : tab === 4 ? 4 : tab === 5 ? 5 : 0;
   const posts = data.posts.filter((post) => post.issueId === id && post.kind === kind);
@@ -137,20 +139,12 @@ export function BriefView({ id: rawId, preview, seed }: { id: string; preview?: 
       {preview && preview.status === "draft" ? <p className="draftBanner" role="status">Draft</p> : null}
       <div className={hasPhoto ? "briefTop withPhoto" : "briefTop"}>
         <div className="briefStack">
-          <div className="briefKicker">
-            <GeoLabel issue={issue} linked />
-          </div>
           <h1>{issue.title}</h1>
           <p className="briefQuestion">{issue.question}</p>
           {issue.summary && issue.summary.trim() && issue.summary.trim() !== issue.question.trim() ? <BriefSummary text={issue.summary.trim()} /> : null}
           <div className="briefActions">
             <Link className="primary" href={`/chat?room=${id}`}>Join chat</Link>
-            <Link className="briefPill" href={`/map?view=connections&focus=${id}`}>
-              <Waypoints aria-hidden /> Connections
-            </Link>
-            <button type="button" className={saved ? "briefPill marked" : "briefPill"} aria-pressed={saved} onClick={() => toggleSaved(id)}>
-              <Bookmark aria-hidden /> {saved ? "Saved" : "Save"}
-            </button>
+            {viewer ? <button type="button" className="outline" onClick={() => setGoalOpen(true)}>Propose goal</button> : <Link className="outline" href={`/login?next=${encodeURIComponent(`/goals?propose=1&problem=${id}`)}`}>Propose goal</Link>}
           </div>
         </div>
         {hasPhoto ? (
@@ -164,6 +158,7 @@ export function BriefView({ id: rawId, preview, seed }: { id: string; preview?: 
           />
         ) : null}
       </div>
+      {goalOpen ? <GoalForm problemId={id} onClose={() => setGoalOpen(false)} onSaved={(goalId) => { setGoalOpen(false); router.push(`/goals/${goalId}`); }} /> : null}
       {lightbox && hasPhoto && issue.imageUrl ? (
         <PhotoLightbox src={issue.imageUrl} alt={issue.imageAlt || issue.title} credit={formatPhotoCredit(issue)} onClose={() => setLightbox(false)} />
       ) : null}
@@ -191,20 +186,30 @@ export function BriefView({ id: rawId, preview, seed }: { id: string; preview?: 
           {tab !== 0 && tab !== 3 ? (
             <NotePrompt prompt={NOTE_PROMPTS[tab as 1 | 2 | 4 | 5]} body={body} onBody={setBody} onSubmit={publish} empty={!posts.length} />
           ) : null}
-          {tab !== 3 && posts.slice(0, 4).map((post) => (
+          {tab !== 0 && tab !== 3 ? posts.slice(0, 4).map((post) => (
             <p key={post.id}><b>{post.author || user.name}</b> — <LinkedText text={post.body} /></p>
-          ))}
+          )) : null}
         </div>
         <aside>
           <section>
             <h2>About this problem</h2>
-            <p>
-              <CategoryLink category={issue.category} />
-              {" · "}
-              <PlaceText issue={issue} />
-            </p>
+            <GeoLabel issue={issue} linked caption={false} />
+            <dl className="aboutFacts">
+              <div><dt>Topic</dt><dd><CategoryLink category={issue.category} /></dd></div>
+              {geoCaption(issue) ? <div><dt>Where</dt><dd>{geoCaption(issue)}</dd></div> : null}
+              {issue.status && issue.status !== "published" ? <div><dt>Status</dt><dd>{issue.status}</dd></div> : null}
+              {issue.lastReviewed ? <div><dt>Updated</dt><dd>{formatReviewed(issue.lastReviewed)}</dd></div> : null}
+              {issue.sourceUrls?.length ? <div><dt>Sources</dt><dd>{issue.sourceUrls.length}</dd></div> : null}
+            </dl>
+            <div className="aboutTools">
+              <Link className="briefPill" href={`/map?view=connections&focus=${id}`}>
+                <Waypoints aria-hidden /> Connections
+              </Link>
+              <button type="button" className={saved ? "briefPill marked" : "briefPill"} aria-pressed={saved} onClick={() => toggleSaved(id)}>
+                <Bookmark aria-hidden /> {saved ? "Saved" : "Save"}
+              </button>
+            </div>
             <Link href={pin ? `/map?at=${pin.id}&focus=${id}` : `/map?geo=${issue.geoLevel}&focus=${id}`}>View on SHP Map</Link>
-            {!pin ? <p>Urgency {issue.urgency}/5 · Severity {issue.severity}/5 · Impact {issue.impact}/5</p> : null}
             {issue.backgroundUrl ? <p><a href={issue.backgroundUrl} target="_blank" rel="noreferrer">Background ↗</a></p> : null}
           </section>
           <section>
@@ -220,14 +225,6 @@ export function BriefView({ id: rawId, preview, seed }: { id: string; preview?: 
               Suggest a meeting
             </button>
           </section>
-          {questions.length ? (
-            <section>
-              <h2>Open questions</h2>
-              {questions.map((post) => (
-                <Link key={post.id} className="openQuery" href={`/chat?room=${id}&jump=${post.id}`}>{post.body}</Link>
-              ))}
-            </section>
-          ) : null}
           <section>
             <h2>Related problems</h2>
             {related.slice(0, 4).map((link) => (
@@ -239,15 +236,18 @@ export function BriefView({ id: rawId, preview, seed }: { id: string; preview?: 
           </section>
           <section className="roomBrief">
             <h2>Chat</h2>
-            {roomPosts(data, id).slice(-2).map((post) => (
-              <p key={post.id}><b>{post.author || user.name}</b> <LinkedText text={post.body} /></p>
-            ))}
             <Link href={`/chat?room=${id}`}>Open room</Link>
           </section>
         </aside>
       </div>
     </article>
   );
+}
+
+function formatReviewed(value: string) {
+  const parsed = Date.parse(value);
+  if (!Number.isFinite(parsed)) return value;
+  return new Date(parsed).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "America/Los_Angeles" });
 }
 
 function BriefSummary({ text }: { text: string }) {

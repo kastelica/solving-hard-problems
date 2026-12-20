@@ -19,6 +19,12 @@
 .briefBody aside h2{font-size:24px}
 .briefBody aside section+section{border-top:1px solid var(--line);margin-top:22px;padding-top:17px}
 .briefBody p{margin:8px 0 12px;font-size:15px}
+.briefBody aside .geoLabel{display:flex;margin:0 0 12px;min-width:0}
+.aboutFacts{display:grid;gap:8px;margin:0 0 14px}
+.aboutFacts div{display:grid;grid-template-columns:5.5rem minmax(0,1fr);gap:8px;align-items:baseline}
+.aboutFacts dt{margin:0;font-size:12px;font-weight:750;color:#526064}
+.aboutFacts dd{margin:0;min-width:0;overflow-wrap:anywhere}
+.aboutTools{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
 .briefBody .textLink{text-align:left;overflow-wrap:anywhere}
 .pilot{background:#e6ede2;border-top:3px solid #386c63;padding:23px 25px}
 .pilot em{color:#23564e;font:600 italic 20px var(--serif)}
@@ -44,9 +50,8 @@
 .briefBody aside{border-left:none;padding:0}
 .briefTabs{display:flex;flex-wrap:nowrap;gap:0;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .briefTabs button{flex:0 0 auto;min-height:44px;padding:12px 14px;font-size:15px;white-space:nowrap}
-.briefActions{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%}
-.briefActions a.primary{grid-column:1 / -1}
-.briefActions .briefPill,.briefActions a.primary,.briefActions button{height:auto;min-height:44px;width:100%;justify-content:center;white-space:nowrap;padding:0 12px;font-size:14px}
+.briefActions{display:flex;flex-wrap:wrap;gap:8px;width:100%}
+.briefActions .primary,.briefActions .outline{flex:1 1 9.5rem;height:auto;min-height:44px;width:auto;justify-content:center;white-space:nowrap;padding:0 12px;font-size:14px}
 .briefTabs::-webkit-scrollbar{display:none}
 .pilot{padding:15px}
 .pilot dl{grid-template-columns:1fr;gap:10px}
