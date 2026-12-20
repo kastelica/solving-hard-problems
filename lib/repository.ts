@@ -66,6 +66,8 @@ function issueFromRow(row: Row): Issue {
     placeLabel: text(row.place_label),
     latitude: row.latitude == null ? null : Number(row.latitude),
     longitude: row.longitude == null ? null : Number(row.longitude),
+    sourceUrls: Array.isArray(row.source_urls) ? row.source_urls.map(String).filter(Boolean) : [],
+    lastReviewed: text(row.last_reviewed),
     backgroundUrl: text(row.background_url),
     illustrative: Boolean(row.illustrative),
     imageUrl: text(row.image_url),

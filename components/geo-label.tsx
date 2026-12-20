@@ -2,8 +2,8 @@ import Link from "next/link";
 import { placeHref } from "@/lib/browse";
 import { geoBadge, geoCaption, type GeoInput } from "@/lib/geo";
 
-export function GeoLabel({ issue, linked = false }: { issue: GeoInput; linked?: boolean }) {
-  const caption = geoCaption(issue);
+export function GeoLabel({ issue, linked = false, caption = true }: { issue: GeoInput; linked?: boolean; caption?: boolean }) {
+  const place = geoCaption(issue);
   const label = geoBadge(issue);
   const href = linked ? placeHref(issue) : null;
   return (
@@ -15,7 +15,7 @@ export function GeoLabel({ issue, linked = false }: { issue: GeoInput; linked?: 
       ) : (
         <span className="scopeBadge">{label}</span>
       )}
-      {caption ? <span className="geoCaption">{caption}</span> : null}
+      {caption && place ? <span className="geoCaption">{place}</span> : null}
     </span>
   );
 }
