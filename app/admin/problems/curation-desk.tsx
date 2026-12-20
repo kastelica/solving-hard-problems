@@ -8,7 +8,7 @@ import { CoverFrame } from "@/components/problem-photo";
 import { GEO_LEVELS, geoBadge, type GeoLevel } from "@/lib/geo";
 import type { IssueCuration } from "@/lib/desk";
 
-export function CurationDesk({ initial }: { initial: IssueCuration[] }) {
+export function CurationDesk({ initial, usedUrls = [] }: { initial: IssueCuration[]; usedUrls?: string[] }) {
   const [rows, setRows] = useState(initial);
   const [query, setQuery] = useState("");
   const [scope, setScope] = useState("All");
@@ -116,7 +116,7 @@ export function CurationDesk({ initial }: { initial: IssueCuration[] }) {
           {shown.length} of {rows.length}
         </p>
       </div>
-      <MissingImages rows={shown} onSaved={(issue) => { setRows((current) => current.map((row) => (row.id === issue.id ? issue : row))); setDrafts(current => { const next = { ...current }; delete next[issue.id]; return next; }); }} />
+      <MissingImages rows={shown} usedUrls={usedUrls} onSaved={(issue) => { setRows((current) => current.map((row) => (row.id === issue.id ? issue : row))); setDrafts(current => { const next = { ...current }; delete next[issue.id]; return next; }); }} />
       <div className="curationList">
         {shown.map((row) => {
           const draft = draftOf(row);

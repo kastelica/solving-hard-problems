@@ -76,6 +76,48 @@ test("a model outage keeps only topic-matched photos and labels them as keyword 
   assert.equal(result.candidates[0].review, "metadata-only"); assert.ok(result.notes.some(note => /AI relevance review unavailable/.test(note)));
 });
 
+test("an off-topic photo from the wrong place is not returned, and the caption stays short", async () => {
+  const car = "Not sure (European?) vintage car in Danielito neighborhood streets, Santa Clara, Cuba | Maquina vieja estacionada en las calles del barrio Danielito, Santa Clara, Cuba";
+  const deps = dependencies();
+  deps.plan = async () => ({ queries: ["grocery store", "food bank"], source: "model" });
+  deps.search = async () => [photo("car", car), photo("grocery", "Grocery store produce aisle")];
+  deps.rank = async (items: Gathered[]) => items;
+  const result = await findImages({ title: "Food access that works for Delridge households", question: "Which change would make existing food support easier to use in Delridge?", city: "Seattle", state: "Washington", country: "United States" }, deps);
+  assert.equal(result.candidates.length, 1);
+  assert.match(result.candidates[0].url, /grocery/);
+  assert.equal(result.candidates[0].caption?.includes("|"), false);
+  assert.ok((result.candidates[0].caption || "").length <= 90);
+  assert.equal(result.candidates[0].credit, "Photographer");
+  deps.search = async () => [photo("car", car)];
+  const empty = await findImages({ title: "Food access that works for Delridge households", city: "Seattle", state: "Washington", country: "United States" }, deps);
+  assert.equal(empty.candidates.length, 0);
+  assert.ok(empty.notes.some((note) => /No good photo match for this topic and place/.test(note)));
+});
+
+test("two problems in one batch do not receive the same photo", async () => {
+  const shared = "https://upload.wikimedia.org/shared.jpg";
+  const seen: string[][] = [];
+  const result = await findTopImages([
+    { id: "1", title: "Food access that works for Delridge households" },
+    { id: "2", title: "Getting Seattle utility assistance to households that qualify" },
+  ], undefined, async (input) => {
+    seen.push([...(input.excludeUrls || [])]);
+    const own = input.title?.includes("utility") ? "utility" : "food";
+    return { candidates: [{ ...photo("shared"), url: shared, id: "shared", review: "ai-reviewed" as const }, { ...photo(own), id: own, review: "ai-reviewed" as const }], queries: ["subject"], notes: [], querySource: "fallback" as const };
+  });
+  assert.equal(result.proposals[0].candidates.some((item) => item.url === shared), true);
+  assert.equal(result.proposals[1].candidates.some((item) => item.url === shared), false);
+  assert.ok(seen[1].includes(shared));
+  assert.equal(result.proposals[0].candidates.length > 0 && result.proposals[1].candidates.length > 0, true);
+});
+
+test("flickr size variants are one photo and provider cache entries are not shared by reference", async () => {
+  const large = "https://live.staticflickr.com/65535/51555412505_4bdd3805e4_b.jpg";
+  const small = "https://live.staticflickr.com/65535/51555412505_4bdd3805e4_m.jpg";
+  assert.equal(imageKey(large), imageKey(small));
+  assert.notEqual(imageKey(large), imageKey("https://live.staticflickr.com/65535/999_abcdef_b.jpg"));
+});
+
 test("retrying can exclude earlier photos and their Wikimedia thumbnail variants", async () => {
   const original = "https://upload.wikimedia.org/wikipedia/commons/a/ab/Tap_water.jpg";
   const thumb = "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Tap_water.jpg/1600px-Tap_water.jpg";

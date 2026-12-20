@@ -3,7 +3,13 @@ import { isHttpsPhoto } from "@/lib/photos";
 import { sourceUrl } from "@/lib/automation/web";
 import { probeImage } from "./probe";
 import { createHash } from "node:crypto";
-import { assembleQueries, imageQuerySchema, imageRankSchema, queryPrompt, queryTiers, rankPrompt, type QueryContext } from "@/lib/images/queries";
+import { assembleQueries, imageQuerySchema, imageRankSchema, queryPrompt, queryTiers, rankPrompt, recordLocality, recordPlace, type QueryContext } from "@/lib/images/queries";
+import { conflictingPlace, matchesTopic, shortCaption, topicTerms } from "@/lib/images/relevance";
+import type { ImageCandidate } from "./candidate";
+import { imageKey } from "./image-key";
+
+export type { ImageCandidate } from "./candidate";
+export { imageKey } from "./image-key";
 
 export const IMAGE_USER_AGENT = "SolvingHardProblems/1.0 (https://solvinghardproblems.online; admin image finder)";
 const MIN_WIDTH = 1000;
@@ -17,22 +23,6 @@ const REJECT =
 
 const ARCHIVAL =
   /\b(postcard|postcards|modis|landsat|engraving|engravings|lithograph|lithographs|daguerreotype|stereograph|stereographs|manuscript|manuscripts|policy levers|impact pathway|time points)\b|\bsatellite\b|\bscans?\b|\bhistorical documents?\b|\be\.g\./i;
-
-export type ImageCandidate = {
-  id: string;
-  url: string;
-  thumb: string;
-  width: number;
-  height: number;
-  credit: string;
-  license: string;
-  sourceUrl: string;
-  provider: "wikimedia" | "openverse" | "unsplash" | "pexels" | "url";
-  alt: string;
-  photoId?: string;
-  title?: string;
-  review?: "ai-reviewed" | "metadata-only";
-};
 
 export type Gathered = Omit<ImageCandidate, "id"> & { title: string; description: string };
 
@@ -89,11 +79,15 @@ function metaValue(record: unknown, key: string) {
 
 const searchCache = new Map<string, { expires: number; value: unknown }>();
 const sourceCooldown = new Map<string, number>();
+function cloneJson<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value)) as T;
+}
+
 async function fetchJson(url: string, headers: Record<string, string>, signal?: AbortSignal, timeoutMs = 4500) {
   signal?.throwIfAborted();
   const key = createHash("sha256").update(url + JSON.stringify(headers)).digest("hex");
   const cached = searchCache.get(key);
-  if (cached && cached.expires > Date.now()) return cached.value;
+  if (cached && cached.expires > Date.now()) return cloneJson(cached.value);
   const origin = new URL(url).origin;
   if ((sourceCooldown.get(origin) || 0) > Date.now()) throw new Error("rate limit cooldown");
   const controller = new AbortController();
@@ -112,8 +106,9 @@ async function fetchJson(url: string, headers: Record<string, string>, signal?: 
     }
     if (payload.detail) throw new Error(String(payload.detail).slice(0, 140));
     if (searchCache.size >= 64) searchCache.delete(searchCache.keys().next().value!);
-    searchCache.set(key, { expires: Date.now() + 10 * 60 * 1000, value: payload });
-    return payload;
+    const stored = cloneJson(payload);
+    searchCache.set(key, { expires: Date.now() + 10 * 60 * 1000, value: stored });
+    return cloneJson(stored);
   } finally {
     clearTimeout(timer);
   }
@@ -388,16 +383,6 @@ async function searchProviders(query: string, keywords: string, notes: string[],
   return interleaveProviders(batches);
 }
 
-export function imageKey(raw: string) {
-  try {
-    const url = new URL(raw); url.search = ""; url.hash = "";
-    if (url.hostname === "thumb.wikimedia.org") url.hostname = "upload.wikimedia.org";
-    if (url.hostname === "upload.wikimedia.org" && url.pathname.includes("/thumb/")) {
-      const parts = url.pathname.replace("/thumb/", "/").split("/"); parts.pop(); url.pathname = parts.join("/");
-    }
-    return url.href;
-  } catch { return raw; }
-}
 export function dedupeGathered(items: Gathered[]) {
   const seen = new Set<string>();
   return items.filter(item => { const key = imageKey(item.url); if (seen.has(key)) return false; seen.add(key); return true; });
@@ -417,8 +402,13 @@ function heuristicScore(item: Gathered, queries: string[]) {
   return score;
 }
 
-function byHeuristic(items: Gathered[], queries: string[]) {
-  return [...items].sort((a, b) => heuristicScore(b, queries) - heuristicScore(a, queries) || b.width - a.width);
+function byHeuristic(items: Gathered[], queries: string[], place = "") {
+  const score = (item: Gathered) => {
+    const base = heuristicScore(item, queries);
+    const blob = `${item.title} ${item.description}`.toLowerCase();
+    return base + (place && blob.includes(place.toLowerCase()) ? 5 : 0);
+  };
+  return [...items].sort((a, b) => score(b) - score(a) || b.width - a.width);
 }
 
 async function queriesFor(input: FindContext, notes: string[]) {
@@ -444,20 +434,24 @@ async function rank(items: Gathered[], subject: string, model?: string, signal?:
 }
 
 function withIds(items: Gathered[]): ImageCandidate[] {
-  return items.map((item, index) => ({
-    id: `c${index + 1}`,
-    url: item.url,
-    thumb: item.thumb,
-    width: item.width,
-    height: item.height,
-    credit: item.credit,
-    license: item.license,
-    sourceUrl: item.sourceUrl,
-    provider: item.provider,
-    alt: item.alt,
-    photoId: item.photoId,
-    title: item.title,
-  }));
+  return items.map((item, index) => {
+    const caption = shortCaption(item.title, item.description) || shortCaption(item.description, item.title);
+    return {
+      id: `c${index + 1}`,
+      url: item.url,
+      thumb: item.thumb,
+      width: item.width,
+      height: item.height,
+      credit: item.credit,
+      license: item.license,
+      sourceUrl: item.sourceUrl,
+      provider: item.provider,
+      alt: caption || item.title.slice(0, 90),
+      photoId: item.photoId,
+      title: caption || item.title.slice(0, 90),
+      caption: caption || item.title.slice(0, 90),
+    };
+  });
 }
 
 function trustedImageHost(url: string) {
@@ -495,27 +489,34 @@ export async function findImages(input: FindContext, dependencies = searchDepend
     const planned = await dependencies.plan(input, notes);
     if (planned.source === "model" && planned.queries.length) { tiers[0] = planned.queries.slice(0, 3); source = "model"; }
   }
+  const locality = recordLocality(input);
+  const placeContext = { ...input, locality };
+  const onTopic = (item: Gathered, queries: string[]) => {
+    const text = `${item.title}\n${item.description}`;
+    return matchesTopic(text, queries, placeContext) && !conflictingPlace(text, placeContext);
+  };
   const searched: string[] = [];
   let gathered: Gathered[] = [];
   for (const tier of tiers) {
     input.signal?.throwIfAborted();
     if (!tier.length) continue;
-    if (gathered.filter(item => heuristicScore(item, searched) > 0).length >= 12 || dependencies.now() - started > SEARCH_BUDGET_MS) break;
-    const queries = tier.slice(0, 3);
+    if (gathered.filter(item => onTopic(item, searched)).length >= 8 || dependencies.now() - started > SEARCH_BUDGET_MS) break;
+    const queries = tier.filter(query => topicTerms([query], placeContext).length > 0).slice(0, 3);
+    if (!queries.length) continue;
     const batches = await Promise.all(queries.map(query => dependencies.search(query, keywords, notes, input.signal)));
     searched.push(...queries); gathered = dedupeGathered([...gathered, ...batches.flat()]);
   }
-  if (!searched.length) return { candidates: [] as ImageCandidate[], queries: searched, querySource: source, notes: ["Add a title or keywords to search."] };
+  if (!searched.length) return { candidates: [] as ImageCandidate[], queries: searched, querySource: source, notes: ["No good photo match for this topic and place."] };
   const excluded = new Set((input.excludeUrls || []).map(imageKey));
-  const relevant = gathered.filter(item => heuristicScore(item, searched) > 0 && !excluded.has(imageKey(item.url)));
-  const confirmed = await dependencies.confirm(byHeuristic(relevant, searched), input.signal);
-  const ordered = byHeuristic(confirmed, searched);
-  const subject = JSON.stringify({ problem: input.title, question: input.question, editorKeywords: input.keywords, visualSubjects: searched });
+  const relevant = gathered.filter(item => onTopic(item, searched) && !excluded.has(imageKey(item.url)));
+  const confirmed = await dependencies.confirm(byHeuristic(relevant, searched, recordPlace(input)), input.signal);
+  const ordered = byHeuristic(confirmed, searched, recordPlace(input));
+  const subject = JSON.stringify({ problem: input.title, question: input.question, place: [input.city, input.state, input.country].filter(Boolean).join(", "), editorKeywords: input.keywords, visualSubjects: searched });
   const ranked = ordered.length ? await dependencies.rank(ordered.slice(0, 12), subject, input.model, input.signal) : [];
   // An explicit rejection is not the same as a failed model call. Never re-add rejected photos.
   const chosen = (ranked === null ? ordered : ranked).slice(0, 8);
   if (ranked === null && ordered.length) notes.push("AI relevance review unavailable. These are keyword matches; check each photo before saving.");
-  if (!chosen.length) notes.push(ordered.length ? "Photos were found, but none passed the topic relevance check. Try a different visible subject." : "No usable topic-matched landscape photo found. Try different keywords or retry unavailable sources.");
+  if (!chosen.length) notes.push(ordered.length ? "Photos were found, but none passed the topic relevance check." : "No good photo match for this topic and place.");
   return { candidates: withIds(chosen).map(item => ({ ...item, review: ranked === null ? "metadata-only" as const : "ai-reviewed" as const })), queries: searched, querySource: source, notes: [...new Set(notes)].slice(0, 12) };
 }
 
@@ -560,11 +561,28 @@ export async function trackUnsplashDownload(photoId: string) {
 export type BulkProblem = FindContext & { id: string };
 
 export async function findTopImages(problems: BulkProblem[], model?: string, search: typeof findImages = findImages) {
-  const proposals = await mapPool(problems.slice(0, 4), 2, async problem => {
+  const proposals: { id: string; candidate: ImageCandidate | null; candidates: ImageCandidate[]; queries: string[]; notes: string[]; querySource?: "model" | "fallback" | "query"; status: "ready" | "no_match" | "error" }[] = [];
+  const claimed: string[] = [];
+  for (const problem of problems.slice(0, 4)) {
     try {
-      const result = await search({ ...problem, kind: "problem", model: problem.model || model });
-      return { id: problem.id, candidate: result.candidates[0] ?? null, ...result, status: result.candidates.length ? "ready" as const : result.notes.some(note => /^(Wikimedia|Openverse|Unsplash|Pexels):/.test(note)) ? "error" as const : "no_match" as const };
-    } catch { problem.signal?.throwIfAborted(); return { id: problem.id, candidate: null, candidates: [] as ImageCandidate[], queries: [] as string[], notes: ["This search could not finish. Retry this problem; other results are kept."], status: "error" as const }; }
-  });
+      const result = await search({ ...problem, kind: "problem", model: problem.model || model, excludeUrls: [...(problem.excludeUrls || []), ...claimed] });
+      for (const candidate of result.candidates) claimed.push(candidate.url);
+      proposals.push({ id: problem.id, candidate: result.candidates[0] ?? null, ...result, status: result.candidates.length ? "ready" as const : result.notes.some(note => /^(Wikimedia|Openverse|Unsplash|Pexels):/.test(note)) ? "error" as const : "no_match" as const });
+    } catch { problem.signal?.throwIfAborted(); proposals.push({ id: problem.id, candidate: null, candidates: [] as ImageCandidate[], queries: [] as string[], notes: ["This search could not finish. Retry this problem; other results are kept."], status: "error" as const }); }
+  }
+  const seen = new Set<string>();
+  for (const proposal of proposals) {
+    proposal.candidates = proposal.candidates.filter(candidate => {
+      const key = imageKey(candidate.url);
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+    proposal.candidate = proposal.candidates[0] ?? null;
+    if (!proposal.candidates.length && proposal.status === "ready") {
+      proposal.status = "no_match";
+      proposal.notes = [...proposal.notes, "No good photo match for this topic and place."];
+    }
+  }
   return { proposals, notes: [...new Set(proposals.flatMap(p => p.notes))] };
 }

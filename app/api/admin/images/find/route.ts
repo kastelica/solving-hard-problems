@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { aiError, requireAdminApi } from "@/app/api/admin/guard";
 import { findImages, findTopImages, stockProviders, trackUnsplashDownload, validatePastedUrl, type BulkProblem } from "@/lib/images/search";
+import { listSavedImageUrls } from "@/lib/images/used";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
@@ -25,7 +26,7 @@ function context(body: Record<string, unknown>) {
     attempt: Number(body.attempt) || 1,
     previousQueries: Array.isArray(body.previousQueries) ? body.previousQueries.map(text).map((query) => query.slice(0, 120)).filter(Boolean).slice(0, 12) : [],
     query: text(body.query).slice(0, 120),
-    excludeUrls: Array.isArray(body.excludeUrls) ? body.excludeUrls.filter((url): url is string => typeof url === "string").slice(0, 40) : [],
+    excludeUrls: Array.isArray(body.excludeUrls) ? body.excludeUrls.filter((url): url is string => typeof url === "string").slice(0, 200) : [],
   };
 }
 
@@ -47,18 +48,24 @@ export async function POST(request: Request) {
       if (text(body.provider) === "unsplash") await trackUnsplashDownload(text(body.photoId));
       return NextResponse.json({ ok: true });
     }
+    const savedUrls = mode === "bulk" || mode === "find" ? await listSavedImageUrls() : [];
     if (mode === "bulk") {
       const rows = Array.isArray(body.problems) ? (body.problems as Record<string, unknown>[]) : [];
-      const problems: BulkProblem[] = rows.slice(0, 4).map((row, index) => ({
-        ...context(row), signal: request.signal,
-        kind: "problem",
-        id: text(row.id) || String(index + 1),
-      }));
+      const problems: BulkProblem[] = rows.slice(0, 4).map((row, index) => {
+        const item = context(row);
+        return {
+          ...item, signal: request.signal,
+          kind: "problem",
+          id: text(row.id) || String(index + 1),
+          excludeUrls: [...savedUrls, ...item.excludeUrls].slice(0, 200),
+        };
+      });
       if (!problems.length) return NextResponse.json({ error: "No problems to search." }, { status: 400 });
       const result = await findTopImages(problems, typeof body.model === "string" ? body.model : undefined);
       return NextResponse.json({ ...result, providers: stockProviders() });
     }
-    const result = await findImages({ ...context(body), signal: request.signal, excludeUrls: Array.isArray(body.excludeUrls) ? body.excludeUrls.filter((url): url is string => typeof url === "string").slice(0, 40) : [] });
+    const single = context(body);
+    const result = await findImages({ ...single, signal: request.signal, excludeUrls: [...savedUrls, ...single.excludeUrls].slice(0, 200) });
     return NextResponse.json({ ...result, providers: stockProviders() });
   } catch (error) {
     return aiError(error);

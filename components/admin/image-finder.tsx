@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { CoverFrame } from "@/components/problem-photo";
 import { formatPhotoCredit, type StoredImage } from "@/lib/images/credit";
-import type { ImageCandidate } from "@/lib/images/search";
+import { shortCaption } from "@/lib/images/relevance";
+import type { ImageCandidate } from "@/lib/images/candidate";
 import { imageRequest } from "@/lib/images/client";
 import { CandidatePhoto } from "./candidate-photo";
 import styles from "./image-tools.module.css";
@@ -21,9 +22,14 @@ type Props = {
   model?: string;
   value: StoredImage;
   onChange: (image: StoredImage) => void;
+  excludeUrls?: string[];
 };
 
-export function ImageFinder({ kind, title, question, summary, category, geoLevel, city, state, country, model, value, onChange }: Props) {
+function suggestionCaption(candidate: ImageCandidate, fallback: string) {
+  return candidate.caption || shortCaption(candidate.title || "", candidate.alt || "") || fallback;
+}
+
+export function ImageFinder({ kind, title, question, summary, category, geoLevel, city, state, country, model, value, onChange, excludeUrls = [] }: Props) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -50,20 +56,20 @@ export function ImageFinder({ kind, title, question, summary, category, geoLevel
     try {
       const payload = await imageRequest<{ candidates: ImageCandidate[]; queries: string[]; notes: string[]; providers: { unsplash: boolean; pexels: boolean } }>({
         mode: "find", kind, title, question, summary, category, geoLevel, city, state, country, keywords, model,
-        attempt: nextAttempt, previousQueries: options.more ? queries : [], query: options.query || "", excludeUrls: options.more ? seenUrls.current : [],
+        attempt: nextAttempt, previousQueries: options.more ? queries : [], query: options.query || "", excludeUrls: [...excludeUrls, ...(options.more ? seenUrls.current : [])].slice(0, 200),
       }, AbortSignal.any([active.signal, AbortSignal.timeout(65000)]));
       setQueries(Array.isArray(payload.queries) ? payload.queries : []);
       const photos = Array.isArray(payload.candidates) ? payload.candidates : [];
       setCandidates(current => photos.length || !options.more ? photos : current); seenUrls.current = [...new Set([...seenUrls.current, ...photos.map(photo => photo.url)])].slice(-40);
       setNotes(Array.isArray(payload.notes) ? payload.notes : []); setProviders(payload.providers);
-      if (!photos.length) setError(options.more ? "No new suitable suggestions. Earlier options are kept. Change the visible subject or check the source notes below." : "No suitable suggestion from this search. Change the visible subject or try more options; source details are below.");
+      if (!photos.length) setError(options.more ? "No new suitable suggestions. Earlier options are kept." : "No good photo match for this topic and place.");
     } catch (e) {
       if (active.signal.aborted) setNotes(["Search stopped. Earlier suggestions are kept."]);
       else setError(e instanceof Error && e.name === "TimeoutError" ? "The search timed out. Earlier suggestions are kept; try again." : e instanceof Error ? e.message : "The search could not finish. Try again.");
     } finally { if (controller.current === active) { controller.current = null; setBusy(false); } }
   }
   function choose(candidate: ImageCandidate) {
-    onChange({ imageUrl: candidate.url, imageAlt: candidate.alt || title, imageCredit: candidate.credit, imageLicense: candidate.license, imageSourceUrl: candidate.sourceUrl, imageProvider: candidate.provider });
+    onChange({ imageUrl: candidate.url, imageAlt: suggestionCaption(candidate, title), imageCredit: candidate.credit, imageLicense: candidate.license, imageSourceUrl: candidate.sourceUrl, imageProvider: candidate.provider });
     if (candidate.provider === "unsplash" && candidate.photoId) void imageRequest({ mode: "track", provider: "unsplash", photoId: candidate.photoId }).catch(() => {});
   }
   async function usePasted() {
@@ -87,7 +93,7 @@ export function ImageFinder({ kind, title, question, summary, category, geoLevel
       <div className={styles.candidateGrid}>{candidates.map(candidate => {
         const selected = value.imageUrl === candidate.url;
         return <article className={styles.candidateCard} key={candidate.url} data-selected={selected}>
-          <button type="button" className={styles.selectPhoto} aria-pressed={selected} disabled={broken[candidate.url]} onClick={() => choose(candidate)} aria-label={`Select photo: ${candidate.title || candidate.alt || title}`}><CandidatePhoto candidate={candidate} onUnavailable={() => setBroken(current => ({ ...current, [candidate.url]: true }))} /><span className={styles.caption}>{candidate.title || candidate.alt || "Photo suggestion"}</span><span className={styles.selection}>{selected ? "Selected" : broken[candidate.url] ? "Image unavailable" : "Select this photo"}</span></button>
+          <button type="button" className={styles.selectPhoto} aria-pressed={selected} disabled={broken[candidate.url]} onClick={() => choose(candidate)} aria-label={`Select photo: ${suggestionCaption(candidate, title)}`}><CandidatePhoto candidate={candidate} onUnavailable={() => setBroken(current => ({ ...current, [candidate.url]: true }))} /><span className={styles.caption}>{suggestionCaption(candidate, "Photo suggestion")}</span><span className={styles.selection}>{selected ? "Selected" : broken[candidate.url] ? "Image unavailable" : "Select this photo"}</span></button>
           <p className={styles.credit}>{formatPhotoCredit({ imageCredit: candidate.credit, imageLicense: candidate.license, imageProvider: candidate.provider })}</p><a href={candidate.sourceUrl} target="_blank" rel="noreferrer">Source & license ↗</a>{candidate.review === "metadata-only" ? <p className={styles.help}>Keyword match; check the photo’s subject.</p> : null}
         </article>;
       })}</div>

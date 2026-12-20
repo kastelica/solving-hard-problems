@@ -1,6 +1,9 @@
 import Link from "next/link";
+import { SharedPhotos } from "@/components/admin/shared-photos";
 import { listIssueCuration } from "@/lib/desk";
 import { draftLinks, type DraftProblem } from "@/lib/draft-problems";
+import { sharedCoverReport } from "@/lib/images/shared-covers";
+import { listOtherImageUrls } from "@/lib/images/used";
 import { CurationDesk } from "./curation-desk";
 import { DraftProblems } from "./drafts";
 
@@ -10,6 +13,8 @@ export default async function ProblemsAdminPage({ searchParams }: { searchParams
   const query = await searchParams;
   const draftsView = query.view === "drafts";
   const curation = await listIssueCuration();
+  const otherUrls = curation.configured ? await listOtherImageUrls() : [];
+  const usedUrls = [...curation.issues.map((issue) => issue.imageUrl || ""), ...otherUrls].filter(Boolean);
   const drafts = curation.issues.filter((issue) => issue.status === "draft").map(toDraft);
   const published = curation.issues.filter((issue) => issue.status !== "draft");
   return (
@@ -30,7 +35,10 @@ export default async function ProblemsAdminPage({ searchParams }: { searchParams
       {draftsView ? <p className="lede">These problems are hidden. Preview one, edit it, then publish it when it should appear on the site.</p> : <p className="lede">Feature up to six problems for the home page, set city, state, country, or global geography, and attach a cover photo. Ranks run from 1 to 6. Saving writes straight to shp.issues.</p>}
       {!curation.configured ? <p className="authNote">Supabase is not configured, so this page cannot load problems.</p> : null}
       {curation.error ? <p className="authNote">{curation.error}</p> : null}
-      {draftsView ? <DraftProblems initial={drafts} /> : <CurationDesk initial={published} />}
+      {draftsView ? <DraftProblems initial={drafts} /> : <>
+        <SharedPhotos report={sharedCoverReport(curation.issues, otherUrls)} usedUrls={usedUrls} />
+        <CurationDesk initial={published} usedUrls={usedUrls} />
+      </>}
     </section>
   );
 }
