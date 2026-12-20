@@ -16,7 +16,8 @@ export function AutoPanel({ enabled, ready, runs, busy, onToggle, onRun }: {
   return (
     <section className={styles.publishing} aria-label="Auto">
       <h2>Auto</h2>
-      <p>When this is on, SHP AI checks for new articles every 6 hours. It skips weak stories, attaches clear duplicates, and saves new problems as drafts. It also fills empty fields on older problems. It does not publish.</p>
+      <p>When this is on, SHP AI checks new articles on a schedule, skips weak stories, attaches clear duplicates, fills empty fields, and saves new problems as drafts.</p>
+      <p className={styles.small}>Schedule: every 6 hours, at 00:00, 06:00, 12:00, and 18:00 UTC.</p>
       {ready ? <label className={styles.switch}><input type="checkbox" checked={enabled} disabled={busy} onChange={(event) => onToggle(event.target.checked)} /> Auto {enabled ? "on" : "off"}</label> : <p className={styles.error}>Apply migration shp_013_auto_mode.sql before using Auto.</p>}
       <div className={styles.actions}><button type="button" className="primary" disabled={!ready || !enabled || busy} onClick={onRun}>{busy ? "Running…" : "Run now"}</button></div>
       {last ? <div className={styles.runLog}>

@@ -133,9 +133,10 @@ export async function runContentPipeline(options: { mode?: "sweep" | "react" | "
       try {
         if (task.kind === "problem" && task.target) {
           const target = task.target;
+          if (!autoEnabled) { notes.push(`Auto is off, so no problem was created for ${target.city || target.state || target.country}.`); continue; }
           const titles = snapshot.problems.filter(p => samePlace(p, target)).map(p => p.title);
           const result = await researchProblem(target, titles, signal);
-          if (result && !titles.some(t => fingerprint(t) === fingerprint(result.payload.title))) await commit("problem", result.key, coverageDraft(result.payload, autoEnabled, { geoLevel: target.geo_level, city: target.city, state: target.state, country: target.country }), result.sources, target.id);
+          if (result && !titles.some(t => fingerprint(t) === fingerprint(result.payload.title))) await commit("problem", result.key, coverageDraft(result.payload, true, { geoLevel: target.geo_level, city: target.city, state: target.state, country: target.country }), result.sources, target.id);
           else notes.push(`No source-supported new problem for ${target.city || target.state || target.country}.`);
           const checked = await db.from("automation_targets").update({ last_checked_at: new Date().toISOString() }).eq("id", target.id);
           if (checked.error) throw new Error("Could not advance the coverage cursor.");

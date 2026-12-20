@@ -9,9 +9,8 @@ type Dashboard = Awaited<ReturnType<typeof automationDashboard>>;
 const channels = ["x", "reddit", "linkedin", "instagram", "nextdoor"];
 const when = (value: string) => new Date(value).toLocaleString();
 
-export function AutomationDesk({ initial, scheduleConfigured = false, onUpdated }: { initial: Dashboard; scheduleConfigured?: boolean; onUpdated?: (next: Dashboard) => void }) {
+export function AutomationDesk({ initial, onUpdated }: { initial: Dashboard; onUpdated?: (next: Dashboard) => void }) {
   const [data, setData] = useState(initial);
-  const [enabled, setEnabled] = useState(initial.settings.enabled);
   const [limit, setLimit] = useState(initial.settings.daily_limit);
   const [social, setSocial] = useState(initial.settings.social_enabled);
   const [platforms, setPlatforms] = useState(initial.settings.platforms);
@@ -29,34 +28,33 @@ export function AutomationDesk({ initial, scheduleConfigured = false, onUpdated 
       const next = await refreshed.json();
       if (!refreshed.ok) throw new Error(next.error || "Could not refresh SHP AI.");
       setData(next);
-      setEnabled(next.settings.enabled); setLimit(next.settings.daily_limit); setSocial(next.settings.social_enabled); setPlatforms(next.settings.platforms);
+      setLimit(next.settings.daily_limit); setSocial(next.settings.social_enabled); setPlatforms(next.settings.platforms);
       onUpdated?.(next);
     } catch (e) { setError(e instanceof Error ? e.message : "Could not complete that action."); }
     finally { setBusy(false); }
   }
   const proposals = data.proposals;
   return <section className={styles.desk} aria-busy={busy}>
-    <div className={styles.heading}><div><h2>Limits, meetings and promotion</h2><p className="lede">Set the allowance, arrange proposed meetings and inspect SHP AI contributions.</p></div><span className={styles.state}>{data.settings.enabled ? "Publishing allowed" : "Publishing paused"}</span></div>
-    <div className={styles.metrics}><div><b>{data.todayCount} / {data.settings.daily_limit}</b><span>New items today · UTC</span></div><div><b>{data.targets.filter(t => t.count < t.min_problems).length}</b><span>Places needing coverage</span></div><div><b>{proposals.length}</b><span>Meeting proposals to arrange</span></div></div>
-    <p className={styles.explainer}>{scheduleConfigured ? "The daily scheduling credential is configured. Check run history to confirm execution." : "Automatic daily runs need connection setup above. You can run a manual review when publishing is allowed."} A coverage sweep researches gaps in places and topics, and may also review queued changes. Private meeting proposals need confirmed logistics before they become public.</p>
+    <div className={styles.heading}><div><h2>Daily limit, meetings, and promotion</h2><p className="lede">These settings are separate from Auto. Auto’s log and Run now are above.</p></div></div>
+    <div className={styles.metrics}><div><b>{data.todayCount} / {data.settings.daily_limit}</b><span>New items today · UTC</span></div><div><b>{data.targets.filter(t => t.count < t.min_problems).length}</b><span>Places below their coverage count</span></div><div><b>{proposals.length}</b><span>Meeting proposals to arrange</span></div></div>
+    <p className={styles.explainer}>The daily limit counts items from Review next 5 and the 15:00 UTC meeting check. A meeting proposal stays private until you confirm the host and the time.</p>
     {error ? <p className="authNote" role="alert">{error}</p> : null}{notice ? <p role="status">{notice}</p> : null}
     <div className={styles.columns}>
-      <form className={styles.panel} onSubmit={e => { e.preventDefault(); void act({ action: "settings", value: { enabled, dailyLimit: limit, socialEnabled: social, platforms } }, "Settings saved."); }}>
-        <h2>Publishing controls</h2>
-        <label className={styles.check}><input type="checkbox" checked={enabled} onChange={e => setEnabled(e.target.checked)} /> Allow AI publishing from manual and automatic runs</label>
-        <label className="field">Daily limit<input type="number" min={1} max={10} value={limit} onChange={e => setLimit(Number(e.target.value))} /><small>Includes new content, meeting proposals and on-site meeting announcements. Retries do not reset the allowance.</small></label>
+      <form className={styles.panel} onSubmit={e => { e.preventDefault(); void act({ action: "settings", value: { enabled: data.settings.enabled, dailyLimit: limit, socialEnabled: social, platforms } }, "Settings saved."); }}>
+        <h2>Daily limit and social channels</h2>
+        <label className="field">Daily limit<input type="number" min={1} max={10} value={limit} onChange={e => setLimit(Number(e.target.value))} /><small>How many new items Review next 5 and the meeting check can add per UTC day. Turning Auto on does not change this number.</small></label>
         <label className={styles.check}><input type="checkbox" checked={social} onChange={e => setSocial(e.target.checked)} /> Promote confirmed meetings on connected social accounts</label>
         <fieldset><legend>Channels handled by your publishing connection</legend>{channels.map(p => <label className={styles.check} key={p}><input type="checkbox" checked={platforms.includes(p)} onChange={e => setPlatforms(e.target.checked ? [...platforms, p] : platforms.filter(v => v !== p))} />{p === "x" ? "X" : p[0].toUpperCase() + p.slice(1)}</label>)}</fieldset>
         <p className="hint">{data.connection.ready ? `Signed publishing connection configured at ${data.connection.host}. Select only channels that receiver can publish to.` : "Social delivery needs PROMO_WEBHOOK_URL and PROMO_WEBHOOK_SECRET. Selecting a channel alone does not connect an account."}</p>
-        <div className={styles.actions}><button className="primary" disabled={busy}>Save settings</button><button type="button" className="outline" disabled={busy || !data.settings.enabled} onClick={() => void act({ action: "run" }, "Coverage sweep finished. Results appear below.")}>{busy ? "Working…" : "Run coverage sweep"}</button></div>
+        <div className={styles.actions}><button className="primary" disabled={busy}>Save settings</button></div>
       </form>
-      <div className={styles.panel}><h2>Next work</h2><p className="hint">Preview of the gaps the next run will consider. Requested places receive extra priority.</p>{data.tasks.length ? <ol className={styles.work}>{data.tasks.map((task, index) => <li key={index}><span>{task.kind}</span><strong>{task.label}</strong></li>)}</ol> : <p>No eligible gaps right now.</p>}<Link href="/coverage">Request a place →</Link></div>
+      <div className={styles.panel}><h2>Next work</h2><p className="hint">Places and rooms the 15:00 UTC check may look at. New problems are created only by Auto, as drafts.</p>{data.tasks.length ? <ol className={styles.work}>{data.tasks.map((task, index) => <li key={index}><span>{task.kind}</span><strong>{task.label}</strong></li>)}</ol> : <p>No eligible gaps right now.</p>}<Link href="/coverage">Request a place →</Link></div>
     </div>
     <section className={styles.panel}><h2>Meetings to arrange</h2><p>These are private proposals. Confirm a real host and logistics to put one on the public calendar.</p>{proposals.length ? proposals.map(item => <Proposal key={item.id} item={item} disabled={busy} act={act} />) : <p className="hint">No proposals waiting.</p>}</section>
     <div className={styles.columns}><section className={styles.panel}><h2>Recent content</h2>{data.items.map(item => <article className={styles.record} key={item.id}><div><strong>{String(item.payload.title || item.payload.shortTitle || item.payload.body || item.kind).slice(0, 160)}</strong><small>{item.kind.replaceAll("_", " ")} · {item.status} · {when(item.created_at)} · SHP AI</small></div>{item.issue_id ? <Link href={`/problems/${item.issue_id}`}>Problem →</Link> : null}{item.event_id ? <Link href={`/meetings?event=${item.event_id}`}>Meeting →</Link> : null}{item.sources.length ? <details><summary>Sources checked</summary>{item.sources.map(s => <p key={s.url}><a href={s.url} target="_blank" rel="noreferrer">{s.title || s.url}</a><small>{when(s.checkedAt)}</small></p>)}</details> : null}</article>)}</section>
       <section className={styles.panel}><h2>Social delivery</h2><p className="hint">Published means the connection returned an external post ID and URL. Unknown or interrupted sends require reconciliation before another attempt.</p>{data.deliveries.map(delivery => <article className={styles.record} key={delivery.id}><strong>{delivery.platform} · {delivery.status}</strong><p>{delivery.body}</p>{delivery.external_url ? <a href={delivery.external_url} target="_blank" rel="noreferrer">View published post →</a> : null}{delivery.error ? <small>{delivery.error}</small> : null}{["unknown", "failed"].includes(delivery.status) ? <form onSubmit={e => { e.preventDefault(); void act({ action: "reconcile", value: { id: delivery.id, verifiedNotPublished: true } }, "Delivery requeued. It will be considered on the next run."); }}><label className={styles.check}><input type="checkbox" required /> I checked the account and receiver logs. This was not published.</label><button className="outline" disabled={busy}>Queue another attempt</button></form> : null}{delivery.status === "sending" ? <small>A send without a recorded receipt stays held. Check receiver logs before resolving it.</small> : null}</article>)}</section></div>
     <section className={styles.panel}><h2>Coverage</h2><div className={styles.coverage}>{data.targets.map(target => <div key={target.id}><span>{[target.city, target.state, target.country].filter(Boolean).join(", ")}{target.requested ? " · Requested" : ""}</span><strong>{target.count} / {target.min_problems}</strong></div>)}</div></section>
-    <section className={styles.panel}><h2>Run history</h2>{data.runs.map(run => <details className={styles.record} key={run.id}><summary>{when(run.started_at)} · {run.status} · {run.created_count} new items</summary>{run.error ? <p>{run.error}</p> : null}<ul>{(Array.isArray(run.notes) ? run.notes : []).map((note: string, index: number) => <li key={index}>{note}</li>)}</ul></details>)}</section>
+    <section className={styles.panel}><h2>Daily check history</h2><p className="hint">Meetings, promotions, and other items from the 15:00 UTC check. Auto’s article counts are in the Auto panel.</p>{data.runs.map(run => <details className={styles.record} key={run.id}><summary>{when(run.started_at)} · {run.status} · {run.created_count} new items</summary>{run.error ? <p>{run.error}</p> : null}<ul>{(Array.isArray(run.notes) ? run.notes : []).map((note: string, index: number) => <li key={index}>{note}</li>)}</ul></details>)}</section>
   </section>;
 }
 
