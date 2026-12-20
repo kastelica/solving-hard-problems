@@ -6,7 +6,7 @@ import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useCommunity } from "@/lib/store";
 import { useViewer } from "@/lib/viewer";
-import { MESSAGE_TYPES, PROMPTS, clip, roomPosts } from "@/lib/model";
+import { MESSAGE_TYPES, clip, roomPosts } from "@/lib/model";
 import { geoBadge, type GeoLevel } from "@/lib/geo";
 import { findPlace, matchesScope, placeCatalog, placeChoiceFromGeo, type PlaceChoice } from "@/lib/places";
 import { CircleHelp, Star } from "lucide-react";
@@ -159,20 +159,32 @@ export function ChatView() {
           </aside>
           <section className="conversation">
             <div className="roomHead">
-              <div>
+              <div className="roomTitle">
                 <button type="button" className="roomName" onClick={() => (location.href = `/problems/${issue.id}`)}>
                   {issue.title}
                 </button>
-                <p>{issue.question}</p>
-                <div className="roomPlace">
-                  <GeoLabel issue={issue} linked />
-                  <a className="textLink" href={pin ? `/map?at=${pin.id}&focus=${issue.id}&from=chat` : `/map?geo=${issue.geoLevel}&focus=${issue.id}&from=chat`}>
-                    View on SHP Map
-                  </a>
+                <div className="roomMeta">
+                  <p>{issue.question}</p>
+                  <div className="roomPlace">
+                    <GeoLabel issue={issue} linked />
+                    <a className="textLink" href={pin ? `/map?at=${pin.id}&focus=${issue.id}&from=chat` : `/map?geo=${issue.geoLevel}&focus=${issue.id}&from=chat`}>
+                      View on SHP Map
+                    </a>
+                  </div>
                 </div>
+                <details className="roomDetails">
+                  <summary>Details</summary>
+                  <p>{issue.question}</p>
+                  <div className="roomPlace">
+                    <GeoLabel issue={issue} linked />
+                    <a className="textLink" href={pin ? `/map?at=${pin.id}&focus=${issue.id}&from=chat` : `/map?geo=${issue.geoLevel}&focus=${issue.id}&from=chat`}>
+                      View on SHP Map
+                    </a>
+                  </div>
+                </details>
               </div>
-              <button type="button" className="textLink" onClick={() => toggleStar(issue.id)}>
-                <Star aria-hidden /> {user.stars.includes(issue.id) ? "Starred" : "Star"}
+              <button type="button" className={user.stars.includes(issue.id) ? "textLink roomStar on" : "textLink roomStar"} aria-pressed={user.stars.includes(issue.id)} aria-label={user.stars.includes(issue.id) ? "Starred" : "Star"} onClick={() => toggleStar(issue.id)}>
+                <Star aria-hidden fill={user.stars.includes(issue.id) ? "currentColor" : "none"} /> <span>{user.stars.includes(issue.id) ? "Starred" : "Star"}</span>
               </button>
             </div>
             <div className="transcript" role="log">
@@ -200,11 +212,19 @@ export function ChatView() {
                   </article>
                 );
               })}
-              {!messages.length ? <p className="invitation">No messages yet. Ask a question about this place.</p> : null}
+              {!messages.length ? <p className="invitation">No messages yet.</p> : null}
             </div>
             <form id="compose" onSubmit={send}>
-              <textarea value={text} onChange={(event) => setText(event.target.value)} placeholder={PROMPTS[type]} aria-label="Message" rows={2} required />
-              <div>
+              <details className="composeMore">
+                <summary aria-label="Message type">+</summary>
+                <select aria-label="Message type" value={type} onChange={(event) => setType(event.target.value as MessageType)}>
+                  {MESSAGE_TYPES.map((item) => (
+                    <option key={item}>{item}</option>
+                  ))}
+                </select>
+              </details>
+              <textarea value={text} onChange={(event) => { setText(event.target.value); const node = event.target; node.style.height = "auto"; node.style.height = `${Math.min(node.scrollHeight, 120)}px`; }} placeholder="Message" aria-label="Message" rows={1} required />
+              <div className="composeDesk">
                 <select aria-label="Message type" value={type} onChange={(event) => setType(event.target.value as MessageType)}>
                   {MESSAGE_TYPES.map((item) => (
                     <option key={item}>{item}</option>
@@ -213,6 +233,7 @@ export function ChatView() {
                 <PlaceSelect issues={data.issues} value={place} onChange={(key) => setPlace(key)} emptyLabel="No location tag" label="Tag a place" />
                 <button className="primary" type="submit">Send</button>
               </div>
+              <button className="primary composeSend" type="submit" aria-label="Send">Send</button>
             </form>
           </section>
           <aside className="notebook">

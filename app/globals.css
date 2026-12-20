@@ -539,6 +539,7 @@ header .mast{height:auto}
 .roomHead .scene{align-self:center;width:88px;height:68px;min-height:0}
 .roomHead div{flex:1}
 .roomName{font:650 25px/1.08 var(--serif);letter-spacing:-.04em}
+.roomDetails{display:none}
 .roomHead p,.notebook p,.scheduleGrid aside p,.invitation{margin-top:5px;font-size:14px;line-height:1.4}
 .backChat{text-align:left;background:#f6e6c9;justify-content:start;padding:9px 20px}
 .transcript{flex:1;padding:0 18px}
@@ -557,6 +558,9 @@ header .mast{height:auto}
 .verbs button:hover{color:var(--accent);text-decoration:underline}
 .quote{border-left:2px solid var(--accent);text-align:left;overflow-wrap:anywhere;margin-top:6px;padding-left:8px}
 #compose{border-top:1px solid var(--line);background:#f4f0e4;gap:5px;margin:0;padding:10px 16px}
+.composeMore{display:none}
+.composeSend{display:none}
+.composeDesk{display:flex;align-items:center;gap:8px}
 #compose textarea{border-radius:3px;height:68px;min-height:50px;max-height:140px;font-size:15px}
 #compose select{background:0 0;border:none;width:auto;padding:6px 8px;font-size:13px}
 #compose small{color:#606662;font-size:11px}

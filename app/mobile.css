@@ -91,8 +91,33 @@ img, svg, canvas, video { max-width: 100%; }
   .actionBar { flex: 0 0 auto; position: static; background: var(--stock); padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); }
   .dossier .close { min-width: 44px; min-height: 44px; }
   .picker button.result, .createRow, .railItem, .verbs button, .chatTabs button { min-height: 44px; }
-  #compose > div { display: flex; flex-wrap: wrap; gap: 8px; }
-  #compose select, #compose .primary { min-height: 44px; }
+  .chatHead { padding-top: 4px; }
+  .chatHead h1 { font-size: 22px; }
+  .chatHead .pageLede { display: none; }
+  .compactBar.chatBar { margin: 0; padding: 2px 0 6px; gap: 6px; flex-wrap: wrap; }
+  .compactBar.chatBar .geoPills { flex-wrap: nowrap; max-width: 100%; overflow-x: auto; }
+  .compactBar.chatBar .searchField { flex: 1 1 100%; min-width: 0; }
+  .chatTabs { gap: 16px; margin: 0; }
+  .chatTabs button { min-height: 36px; padding: 6px 0; font-size: 15px; }
+  .commons[data-view="Talk"] .chatLayout { border: 0; display: flex; min-height: calc(100dvh - 210px); height: auto; background: transparent; }
+  .commons[data-view="Talk"] .conversation { flex: 1; background: transparent; border: 0; }
+  .conversation { background: transparent; border: 0; }
+  .roomHead { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 4px 0 8px; border: 0; }
+  .roomMeta { display: none; }
+  .roomDetails { display: block; grid-column: 1 / -1; }
+  .roomDetails summary { cursor: pointer; color: #526064; font-size: 13px; font-weight: 650; min-height: 28px; }
+  .roomName { font: 650 18px/1.3 var(--font-sans), Arial, sans-serif; letter-spacing: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .roomStar { width: 40px; height: 40px; padding: 0; justify-content: center; }
+  .roomStar span { display: none; }
+  .invitation { margin: 28px 8px; text-align: center; color: #6d746c; border: 0; background: none; }
+  #compose { position: sticky; bottom: 0; z-index: 4; display: flex; align-items: flex-end; gap: 8px; padding: 8px 0 calc(8px + env(safe-area-inset-bottom)); background: var(--stock); border: 0; }
+  .composeMore { display: block; position: relative; flex: none; }
+  .composeMore summary { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--line); list-style: none; cursor: pointer; font-size: 20px; line-height: 1; }
+  .composeMore summary::-webkit-details-marker { display: none; }
+  .composeMore select { position: absolute; left: 0; bottom: 44px; min-width: 9rem; background: #fffef8; border: 1px solid var(--line); }
+  #compose textarea { flex: 1; min-width: 0; height: 40px; min-height: 40px; max-height: 120px; margin: 0; padding: 8px 12px; }
+  .composeSend { display: inline-flex; flex: none; min-height: 40px; height: 40px; margin: 0; padding: 0 12px; }
+  #compose > .composeDesk { display: none; }
   .refine, .controls, .nearFields, .choices { display: grid; grid-template-columns: 1fr; }
   .refine input, .refine select, .controls input, .controls select, .nearFields select { width: 100%; min-height: 44px; }
 

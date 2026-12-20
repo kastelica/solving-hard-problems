@@ -267,10 +267,7 @@
 }
 
 @media (max-width: 767px) {
-  .root[data-page="chat"],
-  .card[data-page="chat"] {
-    bottom: calc(var(--shp-chat-lift, 16px) + env(safe-area-inset-bottom));
-  }
+  .root[data-page="chat"] { display: none; }
 
   .panel {
     position: fixed;
