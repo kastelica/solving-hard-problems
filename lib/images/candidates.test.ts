@@ -4,6 +4,7 @@ import { zodSchema } from "ai";
 import type { ZodType } from "zod";
 import { formatPhotoCredit, imageColumns } from "@/lib/images/credit";
 import { assembleQueries, concreteQueries, imageFinderSchemas, queryPrompt, queryTiers } from "@/lib/images/queries";
+import { conflictingPlace, matchesTopic, shortCaption } from "@/lib/images/relevance";
 import { isFetchableHttps, rejectReason } from "@/lib/images/search";
 
 function assertRequiredMatchesProperties(schema: unknown, path: string) {
@@ -88,6 +89,61 @@ test("a city on the record can be used and a missing city is not invented", () =
   assert.equal(queries[0].toLowerCase().startsWith("san diego"), false);
   assert.equal(/chicago|boston|seattle/i.test(queries.join(" ")), false);
   assert.equal(queries.some((query) => /crisis|community|inequality/i.test(query)), false);
+});
+
+const food = {
+  title: "Food access that works for Delridge households",
+  question: "Which change would make existing food support easier to use in Delridge?",
+  city: "Seattle",
+  state: "Washington",
+  country: "United States",
+  category: "Society",
+};
+const utility = {
+  title: "Getting Seattle utility assistance to households that qualify",
+  question: "Where do High Point households get stuck when applying for utility help?",
+  city: "Seattle",
+  state: "Washington",
+  country: "United States",
+  category: "Society",
+};
+
+test("households does not turn food and utility problems into the same housing search", () => {
+  const foodQueries = queryTiers(food).flat();
+  const utilityQueries = queryTiers(utility).flat();
+  assert.notDeepEqual(foodQueries, utilityQueries);
+  assert.ok(foodQueries.some((query) => /grocery|food/i.test(query)));
+  assert.ok(utilityQueries.some((query) => /power|electric|utility/i.test(query)));
+  assert.ok(foodQueries.some((query) => /seattle/i.test(query)));
+  assert.ok(utilityQueries.some((query) => /seattle/i.test(query)));
+  for (const query of [...foodQueries, ...utilityQueries]) {
+    assert.equal(/apartment|housing|neighborhood street/i.test(query), false, query);
+  }
+  const merged = assembleQueries(food, ["neighborhood street", "vintage car", "grocery aisle"]);
+  assert.equal(merged.some((query) => /neighborhood|vintage|car/i.test(query)), false);
+  assert.ok(merged.some((query) => /grocery|food/i.test(query)));
+});
+
+test("a photo from the wrong place or without the subject is not relevant", () => {
+  const car = "Not sure (European?) vintage car in Danielito neighborhood streets, Santa Clara, Cuba | Maquina vieja estacionada en las calles del barrio Danielito, Santa Clara, Cuba";
+  const grocery = "Grocery store produce aisle";
+  assert.equal(conflictingPlace(car, food), true);
+  assert.equal(conflictingPlace(grocery, food), false);
+  assert.equal(conflictingPlace("Corner grocery in Chicago", food), true);
+  assert.equal(conflictingPlace("Heading to the Grocery Store - Menorca", food), true);
+  assert.equal(conflictingPlace("Molong. Connelly Bros grocery store.", food), true);
+  assert.equal(conflictingPlace("A large grocery store", food), false);
+  assert.equal(conflictingPlace("Second Harvest Food Bank in Daly City", { ...food, locality: "Delridge" }), true);
+  assert.equal(conflictingPlace("Food bank in High Point", { ...utility, locality: "High Point" }), false);
+  assert.match(shortCaption("Molong. Connelly Bros grocery store. Old advertising on the window."), /grocery store/i);
+  assert.equal(/20220915|DSC_/.test(shortCaption("HTT power lines over a side street 20220915_104948")), false);
+  assert.equal(/DSC_/.test(shortCaption("Grocery Store in the old cinema - DSC_7986_ep")), false);
+  assert.equal(matchesTopic(car, queryTiers(food).flat(), { ...food, locality: "Delridge" }), false);
+  assert.equal(matchesTopic(grocery, queryTiers(food).flat(), { ...food, locality: "Delridge" }), true);
+  assert.equal(shortCaption(car).includes("|"), false);
+  assert.equal(shortCaption(car).toLowerCase().startsWith("not sure"), false);
+  assert.ok(shortCaption(car).length <= 90);
+  assert.equal(shortCaption(car).split(/\s+/).length <= 12, true);
 });
 
 test("photo filter keeps a wide landscape and drops maps, flags, portraits, and svgs", () => {

@@ -11,9 +11,10 @@ import styles from "./image-tools.module.css";
 
 type Entry = Omit<PhotoProposal, "status"> & { row: IssueCuration; status: PhotoProposal["status"] | "queued" | "searching" | "saved"; attempt: number };
 type Filter = "all" | "ready" | "no_match" | "error" | "saved";
-const labels = { queued: "Not searched", searching: "Searching…", ready: "Suggestions ready", no_match: "No suitable match yet", error: "Retry needed", saved: "Photo saved" };
+const labels = { queued: "Not searched", searching: "Searching…", ready: "Suggestions ready", no_match: "No good match", error: "Retry needed", saved: "Photo saved" };
+const noMatch = "No good photo match for this topic and place.";
 
-export function MissingImages({ rows, onSaved }: { rows: IssueCuration[]; onSaved: (issue: IssueCuration) => void }) {
+export function MissingImages({ rows, usedUrls = [], onSaved }: { rows: IssueCuration[]; usedUrls?: string[]; onSaved: (issue: IssueCuration) => void }) {
   const missing = rows.filter(row => !row.imageUrl);
   const [entries, setEntries] = useState<Record<string, Entry>>({});
   const [busy, setBusy] = useState(false);
@@ -27,6 +28,7 @@ export function MissingImages({ rows, onSaved }: { rows: IssueCuration[]; onSave
   const [notes, setNotes] = useState<Record<string, string>>({});
   const controller = useRef<AbortController | null>(null);
   const savingIds = useRef(new Set<number>());
+  const reserved = useRef<string[]>([]);
   useEffect(() => () => controller.current?.abort(), []);
   const unsearched = missing.filter(row => !entries[row.id] || entries[row.id].status === "queued");
   const visible = Object.values(entries).filter(entry => rows.some(row => row.id === entry.row.id));
@@ -49,9 +51,10 @@ export function MissingImages({ rows, onSaved }: { rows: IssueCuration[]; onSave
           id: String(row.id), title: row.title, question: row.question, summary: row.summary, category: row.category,
           geoLevel: row.geoLevel, city: row.city, state: row.state, country: row.country,
           keywords: keywords[row.id] || "", query: keywords[row.id]?.trim() || "", attempt: (entries[row.id]?.attempt || 0) + 1,
-          excludeUrls: entries[row.id]?.candidates.map(c => c.url) || [],
+          excludeUrls: [...usedUrls, ...reserved.current, ...(entries[row.id]?.candidates.map(c => c.url) || [])].slice(0, 200),
         })) }, AbortSignal.any([active.signal, AbortSignal.timeout(65000)])),
         onResult: (row, result) => {
+          reserved.current = [...new Set([...reserved.current, ...result.candidates.map(candidate => candidate.url)])].slice(-200);
           setEntries(current => ({ ...current, [row.id]: { ...keepPriorSuggestions(result, current[row.id]), row, attempt: (current[row.id]?.attempt || 0) + 1 } }));
           if (result.candidates.length) setSelected(current => ({ ...current, [row.id]: 0 }));
           else if (entries[row.id]?.candidates.length) setNotes(current => ({ ...current, [row.id]: "No new usable photos. Earlier options are kept." }));
@@ -72,7 +75,7 @@ export function MissingImages({ rows, onSaved }: { rows: IssueCuration[]; onSave
     if (!candidate || broken[candidate.url] || savingIds.current.has(row.id) || row.imageUrl) return;
     savingIds.current.add(row.id); setSaving(current => ({ ...current, [row.id]: true })); setNotes(current => ({ ...current, [row.id]: "Saving…" }));
     try {
-      const response = await fetch(`/api/admin/issues/${row.id}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ imageUrl: candidate.url, imageAlt: candidate.alt || row.title, imageCredit: candidate.credit, imageLicense: candidate.license, imageSourceUrl: candidate.sourceUrl, imageProvider: candidate.provider }), signal: AbortSignal.timeout(20000) });
+      const response = await fetch(`/api/admin/issues/${row.id}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ imageUrl: candidate.url, imageAlt: candidate.caption || candidate.alt || row.title, imageCredit: candidate.credit, imageLicense: candidate.license, imageSourceUrl: candidate.sourceUrl, imageProvider: candidate.provider }), signal: AbortSignal.timeout(20000) });
       const payload = await response.json();
       if (!response.ok || !payload.saved) throw new Error(payload.error || "Could not save this photo. Retry when ready.");
       onSaved(payload.issue); setEntries(current => ({ ...current, [row.id]: { ...current[row.id], row: payload.issue, status: "saved" } }));
@@ -97,10 +100,10 @@ export function MissingImages({ rows, onSaved }: { rows: IssueCuration[]; onSave
       const candidate = entry.candidates[selected[row.id] || 0];
       return <article key={row.id} className={styles.bulkCard} data-state={entry.status}>
         <div className={styles.cardHeading}><small>{labels[entry.status]}</small><h3>{row.title}</h3><p>{[row.city, row.state, row.country].filter(Boolean).join(", ") || row.scope}</p></div>
-        {candidate ? <CandidatePhoto candidate={candidate} onUnavailable={() => setBroken(current => ({ ...current, [candidate.url]: true }))} /> : <div className={styles.unavailable}>{entry.status === "searching" ? "Searching photo sources…" : entry.status === "queued" ? "Not searched yet. Resume the search above." : "No photo suggestion yet. Try a different visible subject below."}</div>}
+        {candidate ? <CandidatePhoto candidate={candidate} onUnavailable={() => setBroken(current => ({ ...current, [candidate.url]: true }))} /> : <div className={styles.unavailable}>{entry.status === "searching" ? "Searching photo sources…" : entry.status === "queued" ? "Not searched yet. Resume the search above." : noMatch}</div>}
         <div className={styles.cardBody}>
           {entry.candidates.length > 1 ? <div className={styles.options} aria-label={`Photo options for ${row.title}`}>{entry.candidates.map((option, index) => <button key={option.url} aria-pressed={candidate?.url === option.url} onClick={() => setSelected(current => ({ ...current, [row.id]: index }))}>{index + 1}</button>)}</div> : null}
-          {candidate ? <><p className={styles.caption}>{candidate.title || candidate.alt}</p><p className={styles.credit}>{formatPhotoCredit({ imageCredit: candidate.credit, imageLicense: candidate.license, imageProvider: candidate.provider })}</p><div className={styles.actions}><a href={candidate.sourceUrl} target="_blank" rel="noreferrer">Source & license ↗</a><a href={candidate.url} target="_blank" rel="noreferrer">Full photo ↗</a></div><p className={styles.help}>{candidate.review === "metadata-only" ? "Keyword match; AI relevance review was unavailable. Check the subject before saving." : "Suggested cover photo. Confirm the subject and credit before saving."}</p><button className="primary" disabled={saving[row.id] || broken[candidate.url] || Boolean(row.imageUrl) || entry.status === "searching"} onClick={() => void accept(entry)}>{saving[row.id] ? "Saving…" : row.imageUrl ? "Photo saved" : "Use this photo"}</button></> : null}
+          {candidate ? <><p className={styles.caption}>{candidate.caption || candidate.title || candidate.alt}</p><p className={styles.credit}>{formatPhotoCredit({ imageCredit: candidate.credit, imageLicense: candidate.license, imageProvider: candidate.provider })}</p><div className={styles.actions}><a href={candidate.sourceUrl} target="_blank" rel="noreferrer">Source & license ↗</a><a href={candidate.url} target="_blank" rel="noreferrer">Full photo ↗</a></div><p className={styles.help}>{candidate.review === "metadata-only" ? "Keyword match; AI relevance review was unavailable. Check the subject before saving." : "Suggested cover photo. Confirm the subject and credit before saving."}</p><button className="primary" disabled={saving[row.id] || broken[candidate.url] || Boolean(row.imageUrl) || entry.status === "searching"} onClick={() => void accept(entry)}>{saving[row.id] ? "Saving…" : row.imageUrl ? "Photo saved" : "Use this photo"}</button></> : null}
           {notes[row.id] ? <p role="status" className={styles.help}>{notes[row.id]}</p> : null}
           <div className={styles.retry}><label>Search a different subject<input value={keywords[row.id] || ""} placeholder="e.g. tap water, medical clinic" onChange={e => setKeywords(current => ({ ...current, [row.id]: e.target.value }))} onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); if (!busy) void search([row]); } }} /></label><button className="outline" disabled={busy || Boolean(row.imageUrl)} onClick={() => void search([row])}>Find more options</button></div>
           <details className={styles.details}><summary>Search details</summary>{entry.queries.length ? <p>Terms tried: {entry.queries.join(" · ")}</p> : null}{entry.notes.map((note, index) => <p key={index}>{note}</p>)}<Link href={`/admin/problems/${row.id}/edit`}>Open problem editor →</Link></details>

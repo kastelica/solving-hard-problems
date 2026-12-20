@@ -1,6 +1,7 @@
 import { CATEGORIES, categoryName, categoryOptions } from "./categories";
 import { applyGeoLevel, geoCaption, isGeoLevel, legacyScope, placeLabelFromGeo, type GeoLevel } from "./geo";
 import { imageColumns } from "./images/credit";
+import { duplicatePhotoMessage } from "./images/used";
 import { isHttpsPhoto } from "./photos";
 import { revalidatePublicProblems } from "./revalidate-public";
 import { supabaseAdmin } from "./repository";
@@ -159,6 +160,10 @@ export async function updateIssueCuration(id: number, body: Record<string, unkno
     const url = cleanText(body.imageUrl, 2000);
     if (url instanceof Error) return { saved: false as const, error: url.message };
     if (url && !isHttpsPhoto(url)) return { saved: false as const, error: "Image URL must be an https link." };
+    if (url) {
+      const duplicate = await duplicatePhotoMessage(url, { kind: "problem", id: String(id) });
+      if (duplicate) return { saved: false as const, error: duplicate };
+    }
     row.image_url = url;
   }
   if ("imageAlt" in body) {
@@ -290,6 +295,8 @@ export async function saveSourcedEvent(input: {
   if (!issueId) return { saved: false as const, error: "Pick a problem." };
   const present = await db.from("issues").select("id").eq("id", issueId).maybeSingle();
   if (present.error || !present.data) return { saved: false as const, error: present.error?.message ?? "We couldn't find that problem." };
+  const duplicate = await duplicatePhotoMessage(String(input.imageUrl || ""), { kind: "meeting", id: "" });
+  if (duplicate) return { saved: false as const, error: duplicate };
   const when = new Date(coerceStartsAt(input.startsAt));
   const format = coerceFormat(input.format);
   const today = new Date();
@@ -346,6 +353,8 @@ export async function saveSourcedDiscussion(input: {
   if (present.error || !present.data) return { saved: false as const, error: present.error?.message ?? "We couldn't find that problem." };
   const type = coerceChatType(input.type);
   const kind = coercePostKind(type);
+  const duplicate = await duplicatePhotoMessage(String(input.imageUrl || ""), { kind: "post", id: "" });
+  if (duplicate) return { saved: false as const, error: duplicate };
   const { data, error } = await db.from("posts").insert({ issue_id: issueId, kind, author: "SHP AI", body, example: false, ...imageColumns(input) }).select("id").single();
   if (error || !data) return { saved: false as const, error: error?.message ?? "Could not save the post." };
   const id = Number(data.id);
@@ -574,6 +583,8 @@ export async function saveManualProblem(input: ProblemDraftInput, id?: number) {
     return { saved: false as const, error: Object.values(fields)[0] ?? "Check the form.", fields };
   }
   const record = problemRecord(input);
+  const duplicate = await duplicatePhotoMessage(String(record.image_url || ""), { kind: "problem", id: id ? String(id) : "" });
+  if (duplicate) return { saved: false as const, error: duplicate };
   if (record.featured) {
     const blocked = await assertFeaturedRoom(db, id);
     if (blocked) return { saved: false as const, error: blocked, fields: { featured: blocked } };
@@ -629,6 +640,8 @@ export async function saveSourcedIdea(input: {
   const present = await db.from("issues").select("id").eq("id", issueId).maybeSingle();
   if (present.error || !present.data) return { saved: false as const, error: present.error?.message ?? "We couldn't find that problem." };
   const shortTitle = String(input.shortTitle || "").trim();
+  const duplicate = await duplicatePhotoMessage(String(input.imageUrl || ""), { kind: "post", id: "" });
+  if (duplicate) return { saved: false as const, error: duplicate };
   const row = { issue_id: issueId, kind: 3, author: "SHP AI", body, example: false, ...imageColumns(input), ...(shortTitle ? { short_title: shortTitle.slice(0, 80) } : {}) };
   let inserted = await db.from("posts").insert(row).select("id").single();
   if (inserted.error && shortTitle && /short_title/i.test(inserted.error.message)) {
