@@ -2,7 +2,8 @@ html, body { overflow-x: clip; max-width: 100%; }
 main, .wrap, .front, .grid, .chatLayout, .geoLayout, .giving, .scheduleGrid, .brief, .mapStage, .mapgrid { min-width: 0; max-width: 100%; }
 img, svg, canvas, video { max-width: 100%; }
 
-.mobileBar, .mobileDrawer, .mapMobileBar, .mapFilterRoot, .mapSheet, .inspectorToggle { display: none; }
+.mobileBar, .mobileDrawer, .mapMobileBar, .mapFilterRoot, .mapSheet, .inspectorToggle, .listMobile, .listFilterRoot { display: none; }
+.listDesktop { display: contents; }
 .pageHeadBar { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .pageHeadBar h1 { margin: 0; }
 .filtersToggle { display: none; }
@@ -215,6 +216,151 @@ img, svg, canvas, video { max-width: 100%; }
   .filterSheet .geoPills, .filterSheet .segment { display: flex; overflow: hidden; }
   .filterSheet .geoPills button, .filterSheet .segment button { flex: 1 1 0; min-height: 44px; padding: 0 4px; font-size: 13px; }
   .filterSheet .searchField, .filterSheet select { min-height: 44px; }
+
+  .listDesktop { display: none; }
+  .listMobile { display: grid; gap: 8px; margin: 0 0 4px; }
+  .listMobileBar { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+  .listMobileBar h1 {
+    margin: 0;
+    flex: 1 1 auto;
+    min-width: max-content;
+    font-size: 30px;
+    line-height: 1.05;
+    letter-spacing: -0.04em;
+    white-space: nowrap;
+    overflow-wrap: normal;
+    word-break: keep-all;
+    hyphens: manual;
+  }
+  .listMobileActions { display: flex; flex: none; align-items: center; gap: 8px; }
+  .listMobileActions .primary,
+  .listMobileActions .outline,
+  .listMobileActions a,
+  .listMobileActions button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    width: auto;
+    height: 44px;
+    min-height: 44px;
+    padding: 0 12px;
+    white-space: nowrap;
+    font-size: 14px;
+  }
+  .listMobileActions a:not(.primary):not(.outline) { border: 1px solid var(--line); border-radius: 3px; background: #fffef8; color: var(--ink); text-decoration: none; }
+  .listLede { margin: 0; color: #526064; font-size: 14px; line-height: 1.35; }
+  .listSearchRow { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .listSearch {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex: 1 1 auto;
+    min-width: 0;
+    background: #fffdf5;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 0 12px;
+    min-height: 44px;
+  }
+  .listSearch svg { width: 16px; height: 16px; flex: none; color: #526064; }
+  .listSearch input { border: 0; background: transparent; width: 100%; min-width: 0; min-height: 42px; padding: 0; font-size: 16px; }
+  .listFiltersBtn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    flex: none;
+    min-height: 44px;
+    padding: 0 12px;
+    border: 1px solid var(--ink);
+    border-radius: 999px;
+    background: #fffef8;
+    font-weight: 700;
+    color: var(--ink);
+    white-space: nowrap;
+  }
+  .listFiltersBtn .lucide { width: 16px; height: 16px; }
+  .listFiltersBtn:hover,
+  .listFiltersBtn:focus-visible,
+  .listChip:hover,
+  .listChip:focus-visible { color: var(--ink); }
+  .listFiltersBtn:focus-visible,
+  .listChip:focus-visible,
+  .listMobileActions a:focus-visible,
+  .listMobileActions button:focus-visible,
+  .listMeta button:focus-visible,
+  .filterSheet button:focus-visible,
+  .filterSheet select:focus-visible,
+  .filterSheet a:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .listChips { display: flex; gap: 8px; margin: 0; padding: 0; list-style: none; overflow-x: auto; scrollbar-width: none; }
+  .listChips::-webkit-scrollbar { display: none; }
+  .listChip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    max-width: 260px;
+    min-height: 36px;
+    padding: 0 8px 0 12px;
+    border: 1px solid var(--ink);
+    border-radius: 999px;
+    background: #fffef8;
+    color: var(--ink);
+    font-size: 13px;
+    font-weight: 650;
+  }
+  .listChip span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .listMeta { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; }
+  .listCount { font: 630 18px/1 var(--font-serif), Georgia, serif; letter-spacing: -0.03em; color: var(--ink); white-space: nowrap; }
+  .listMeta .segment { display: inline-flex; flex: none; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; background: #fffef8; }
+  .listMeta .segment button { border: 0; border-radius: 0; border-right: 1px solid var(--line); min-height: 40px; padding: 0 10px; font-size: 13px; font-weight: 700; background: transparent; color: var(--ink); }
+  .listMeta .segment button:last-child { border-right: 0; }
+  .listMeta .segment button[aria-pressed="true"] { background: var(--ink); color: #fffef8; }
+  .listHidePhone { display: none !important; }
+
+  .listFilterRoot { display: block; position: fixed; inset: 0; z-index: 75; }
+  .listFilterBackdrop { position: absolute; inset: 0; background: rgba(20, 47, 64, 0.35); }
+  .listSheetActions { display: flex; align-items: center; gap: 4px; }
+  .filterSheetHead .listClear { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; min-width: 0; }
+  .listSheetFields { display: grid; gap: 14px; }
+  .listSheetField { display: grid; gap: 6px; }
+  .listSheetField > span { font-size: 12px; font-weight: 750; letter-spacing: 0.08em; text-transform: uppercase; color: #526064; }
+  .listSheetField .geoCluster { display: block; width: 100%; }
+  .listSheetField .geoPills { display: flex; width: 100%; gap: 0; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; background: #fffef8; }
+  .listSheetField .geoPills button {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 44px;
+    padding: 0 2px;
+    border: 0;
+    border-radius: 0;
+    border-right: 1px solid var(--line);
+    background: transparent;
+    box-shadow: none;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .listSheetField .geoPills button:last-child { border-right: 0; }
+  .listSheetField .geoPills button[aria-pressed="true"] { background: var(--ink); color: #fffef8; }
+  .listSheetFields select,
+  .listSheetFields > button {
+    width: 100%;
+    max-width: none;
+    min-height: 44px;
+    background: #fffdf5;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 0 12px;
+    font-size: 16px;
+    font-weight: 650;
+    color: var(--ink);
+  }
+  .listSheetFields > button[aria-pressed="true"] { background: var(--ink); color: #fffef8; border-color: var(--ink); }
+  .listSheetExtra { margin-top: 16px; padding: 12px 0 8px; border-top: 1px solid var(--line); color: #526064; font-size: 14px; line-height: 1.45; }
+  .listSheetExtra a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+  .listSheetNote { margin: 0; color: #526064; font-size: 14px; line-height: 1.45; }
+  .listSheetNote button { min-height: 44px; padding: 0; color: var(--accent); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+
   .inspectorCopy { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .inspectorCopy.isOpen { display: block; -webkit-line-clamp: unset; }
   .inspectorToggle { display: inline-flex; min-height: 44px; padding: 0; color: var(--accent); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
