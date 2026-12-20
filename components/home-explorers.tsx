@@ -10,6 +10,7 @@ import { formatPhotoCredit } from "@/lib/images/credit";
 import { isHttpsPhoto } from "@/lib/photos";
 import type { Goal } from "@/lib/goals";
 import type { Issue } from "@/lib/types";
+import { CategoryLink } from "./browse-links";
 import { CoverFrame } from "./problem-photo";
 import { GeoLabel } from "./geo-label";
 import { GoalCard } from "./goals/goals-view";
@@ -60,13 +61,13 @@ function HomeProblemCard({ issue, priority, list }: { issue: Issue; priority: bo
       <CoverFrame src={issue.imageUrl} alt={issue.imageAlt || issue.title} priority={priority} sizes={list ? "(max-width: 600px) 88px, 180px" : "(max-width: 600px) 100vw, (max-width: 1000px) 50vw, 33vw"} />
     </Link>
     <div className="homeProblemBody">
-      <div className="featuredKicker"><GeoLabel issue={issue} /></div>
+      <div className="featuredKicker"><GeoLabel issue={issue} linked /></div>
       <h3><Link href={href}>{issue.title}</Link></h3>
       <details className="homeProblemMore">
         <summary>Read more<span aria-hidden="true">+</span></summary>
         <div className="homeProblemExcerpt">
           <p>{issue.summary || issue.question}</p>
-          <dl><div><dt>Topic</dt><dd>{issue.category}</dd></div></dl>
+          <dl><div><dt>Topic</dt><dd><CategoryLink category={issue.category} /></dd></div></dl>
           {credit ? <p className="featuredCredit">{isHttpsPhoto(issue.imageSourceUrl) ? <a href={issue.imageSourceUrl!} target="_blank" rel="noreferrer">{credit} ↗</a> : credit}</p> : null}
           <Link className="textLink" href={href}>View the full problem <ArrowRight aria-hidden /></Link>
         </div>

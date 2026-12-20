@@ -44,7 +44,7 @@ a:any-link{color:inherit;text-decoration:none}
 a.primary,a.outline{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:auto;height:45px;padding:0 19px;text-decoration:none}
 a.primary:any-link,a.primary:link,a.primary:visited,a.primary:hover,a.primary:focus,a.primary:active{color:#fff}
 a.outline:any-link{color:#254d3e;background:#fffdf8}
-a.textLink,.notebook a,.briefBody a:not(.primary):not(.briefMeeting):not(.openQuery),.relation a{color:var(--accent);text-underline-offset:4px;text-decoration:underline;text-decoration-thickness:1px;font-weight:600}
+a.textLink,.notebook a,.briefBody a:not(.primary):not(.briefMeeting):not(.openQuery):not(.quietLink):not(.scopeBadge),.relation a{color:var(--accent);text-underline-offset:4px;text-decoration:underline;text-decoration-thickness:1px;font-weight:600}
 .miniTools a,.actions a,.compactItem .miniTools a{color:var(--green);text-decoration:none;font-weight:650}
 a.compactTitle,a.workName,a.peekTopic,.feature h3 a,.subject h3 a,.story h3 a{color:inherit;text-decoration:none}
 a.briefMeeting,a.openQuery{text-decoration:none;color:inherit}
@@ -578,6 +578,8 @@ a.meetingLink { display: flex; align-items: center; gap: 18px; width: 100%; colo
 .homeProblemExcerpt dl>div{display:flex;gap:8px}
 .homeProblemExcerpt dt{color:#6d6458}
 .homeProblemExcerpt dd{margin:0;font-weight:650}
+.homeProblemExcerpt dd a{color:inherit;font-size:inherit;font-weight:inherit;text-decoration:none}
+.homeProblemExcerpt dd a:hover,.homeProblemExcerpt dd a:focus-visible{text-decoration:underline;text-underline-offset:3px}
 .homeProblemExcerpt p.featuredCredit{font-size:11px;color:#6d6458;line-height:1.5}
 .homeProblemExcerpt .featuredCredit a{color:inherit}
 .homeProblemExcerpt .textLink{display:inline-flex;align-items:center;gap:8px;min-height:44px;font-size:14px}

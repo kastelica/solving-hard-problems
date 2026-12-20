@@ -76,7 +76,7 @@ export function ConnectionsBoard({ issues, focusId, onFocus, backHref }: { issue
       <p className={styles.guide}>Select a card to inspect it without moving the map. Use “Starting problem” to rebuild the overview around a different root. All branches fit the width; additional layers continue downward.</p>
     </section>
     <aside className={styles.inspector} aria-label="Selected problem">
-      <GeoLabel issue={current} /><h3>{current.title}</h3><p>{current.summary || current.question}</p>
+      <GeoLabel issue={current} linked /><h3>{current.title}</h3><p>{current.summary || current.question}</p>
       <div className={styles.actions}><Link className="primary" href={problemHref(current)}>Open brief</Link><button type="button" className="outline" onClick={() => setRootId(current.id)}>Start from here</button>{backHref ? <Link href={backHref}>Back to chat</Link> : null}<button className="textLink" onClick={() => open({ type: "ideaForm", problemId: current.id })}>Share an idea</button></div>
       {current.rootCauses?.trim() ? <section><h4>Underlying factors</h4><p>{current.rootCauses}</p></section> : null}
       <section><h4>{links.length} possible connections</h4>{links.map(link => <div className={styles.relationship} key={link.other}><button className="textLink" onClick={() => { onFocus(link.other); reveal(link.other); }}>{data.issues.find(issue => issue.id === link.other)?.title}</button>{link.reason ? <p>{link.reason}</p> : null}</div>)}{!links.length ? <p>No relationships are recorded for this problem yet.</p> : null}</section>
