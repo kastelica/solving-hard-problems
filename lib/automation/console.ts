@@ -1,3 +1,5 @@
+import { modelFailure, modelFailureMessage } from "./model-retry";
+
 export const activityFilters = ["all", "pending", "processing", "completed", "ignored", "failed"] as const;
 export type ActivityFilter = typeof activityFilters[number];
 export const activityLabels: Record<ActivityFilter, string> = { all: "All activity", pending: "Waiting", processing: "Reviewing", completed: "Contributed", ignored: "Skipped", failed: "Needs attention" };
@@ -27,9 +29,9 @@ export function waitingReason(input: { enabled: boolean; news: boolean; communit
 }
 export function reviewFailure(error: unknown) {
   const message = error instanceof Error ? error.message : "";
-  if (/unauthori[sz]ed|authentication|api.?key|oidc|credential|401|403/i.test(message)) return "The AI service or source refused access. Check the AI connection and whether the original article is publicly readable.";
-  if (/quota|credit|balance|rate.?limit|429/i.test(message)) return "The AI provider is at its usage limit. Check the provider’s allowance before trying again.";
+  const failure = modelFailure(error);
+  if (failure !== "other") return modelFailureMessage(failure);
   if (/abort|timeout|timed out|deadline/i.test(message)) return "The review ran out of time. A later attempt may succeed; nothing unverified was published.";
   if (/source|https|socket|network|fetch|DNS|ENOTFOUND|ECONN|readable|redirect/i.test(message)) return "The original article could not be read or verified. Check the source link or try a different article.";
-  return "The evidence or AI response could not be verified. Try another review and inspect the original source; nothing unverified was published.";
+  return modelFailureMessage("other");
 }

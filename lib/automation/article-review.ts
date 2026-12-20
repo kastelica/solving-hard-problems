@@ -409,6 +409,26 @@ export function decideArticleReview(input: { signals: ArticleSignals; shortlist:
   return { outcome, reason, issueId, checks, matches, applied: false, sourceUrl: input.sourceUrl, sourceTitle: input.sourceTitle };
 }
 
+/** A close wording match in the same place is enough. No model call. */
+export function reviewFromStrongMatch(input: { hit: ShortlistHit; shortlist: ShortlistHit[]; sourceUrl: string | null; sourceTitle: string | null }): ArticleReview {
+  const detail = "Not sent to the model, because the place and wording already match an existing problem.";
+  const checks: ArticleCheck[] = (["solvable", "place", "size", "ongoing", "fresh"] as const).map((id) => check(id, "skipped", detail));
+  checks.push(check("related", "match", "This looks like an existing problem, so it should be added there instead of opening another one."));
+  return {
+    outcome: "attach",
+    reason: `This is close enough to an existing problem that a new one would be a duplicate. ${lexicalReason(input.hit)}`,
+    issueId: input.hit.problem.id,
+    checks,
+    matches: input.shortlist.map((hit) => ({
+      issueId: hit.problem.id, title: hit.problem.title, place: hit.placeLabel,
+      status: hit.problem.status?.trim() === "draft" ? "draft" as const : "published" as const,
+      geoLevel: hit.problem.geo_level, relation: hit.differentCity ? "different" as const : strongDuplicate(hit) ? "same" as const : "related" as const,
+      reason: lexicalReason(hit),
+    })),
+    applied: false, sourceUrl: input.sourceUrl, sourceTitle: input.sourceTitle,
+  };
+}
+
 export function proposalFromReading(input: { signals: ArticleSignals; target: Target; sourceUrl: string; sourceTitle: string; title?: string; question?: string; summary?: string; category?: string; whyNow?: string; rootCauses?: string }): ArticleProposal {
   const useArticle = input.signals.place.geoLevel !== "unclear" && !input.signals.outsideReason;
   const geo: GeoFields = useArticle

@@ -121,9 +121,10 @@ export async function runContentPipeline(options: { mode?: "sweep" | "react" | "
       return String(result.data);
     }
     const { processBrain } = await import("./brain");
-    await processBrain({ db, runId, snapshot, reload: () => loadAutomation(db), signal, commit, remaining: () => remaining - created, deadline, notes });
+    const brain = await processBrain({ db, runId, snapshot, reload: () => loadAutomation(db), signal, commit, remaining: () => remaining - created, deadline, notes });
+    if (brain.rateLimited) notes.push("SHP AI is busy. Articles that were not finished stay queued.");
     snapshot = await loadAutomation(db);
-    const tasks = planWork({ ...snapshot, now: Date.now() }).filter(task => !options.mode || options.mode === "sweep" || task.kind === "promotion");
+    const tasks = brain.rateLimited ? [] : planWork({ ...snapshot, now: Date.now() }).filter(task => !options.mode || options.mode === "sweep" || task.kind === "promotion");
     for (const task of tasks) {
       if (Date.now() >= deadline || created >= remaining) break;
       try {

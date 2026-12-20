@@ -3,6 +3,7 @@ import { categoryName } from "../categories";
 import { gateway, generateText, Output, stepCountIs } from "ai";
 import { z } from "zod";
 import { gatewayModel } from "@/lib/ai/source";
+import { withModelRetry } from "./model-retry";
 import { fingerprint, targetPlace, verifyQuotes, type Problem, type Target } from "./policy";
 import { eventsFromPage, readSource, type SourcePage, type VerifiedEvent } from "./web";
 
@@ -25,10 +26,12 @@ Never invent statistics, dates, quotations, organizers, venues or outcomes. Cite
 Do not provide personalized medical, legal or financial advice. Proposals must be described as proposals, without promises of results.`;
 
 export async function brainStructured<T>(schema: z.ZodType<T>, prompt: string, signal: AbortSignal): Promise<T> {
-  const result = await generateText({ model: gatewayModel(), system: rules, prompt, output: Output.object({ schema }),
-    maxRetries: 0, maxOutputTokens: 2300, abortSignal: signal, timeout: 30_000 });
-  if (!result.output) throw new Error("Research returned no structured output.");
-  return result.output;
+  return withModelRetry(async () => {
+    const result = await generateText({ model: gatewayModel(), system: rules, prompt, output: Output.object({ schema }),
+      maxRetries: 0, maxOutputTokens: 2300, abortSignal: signal, timeout: 30_000 });
+    if (!result.output) throw new Error("Research returned no structured output.");
+    return result.output;
+  }, signal);
 }
 const structured = brainStructured;
 
@@ -38,10 +41,10 @@ export async function researchPages(objective: string, signal: AbortSignal, allo
     try { const host = new URL(raw).hostname; return !allowedHosts || allowedHosts.some(domain => host === domain || host.endsWith(`.${domain}`)); }
     catch { return false; }
   };
-  const result = await generateText({ model: gatewayModel(), system: rules,
+  const result = await withModelRetry(() => generateText({ model: gatewayModel(), system: rules,
     prompt: `Search the live web for this research objective. Prefer official government, organizer, university and reputable local reporting pages. Return specific source pages, not search landing pages. Today is ${new Date().toISOString()}.\n${objective}`,
     tools: { parallel_search: gateway.tools.parallelSearch({ mode: "fast", maxResults: 5, maxCharsTotal: 10_000, fetchPolicy: { maxAgeSeconds: 600, disableCacheFallback: true } }) },
-    toolChoice: "required", stopWhen: stepCountIs(1), maxRetries: 0, abortSignal: signal, timeout: 30_000, maxOutputTokens: 900 });
+    toolChoice: "required", stopWhen: stepCountIs(1), maxRetries: 0, abortSignal: signal, timeout: 30_000, maxOutputTokens: 900 }), signal);
   const urls = new Set<string>();
   for (const step of result.steps) for (const tool of step.toolResults) {
     if (tool.toolName !== "parallel_search") continue;

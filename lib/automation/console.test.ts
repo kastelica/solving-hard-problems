@@ -60,9 +60,15 @@ test("a skipped preview is a visible decision rather than fake published output"
 });
 
 test("review errors offer actionable categories without returning credentials or raw provider messages", () => {
-  for (const message of ["401 Unauthorized Bearer secret-value", "429 quota exhausted sk-secret", "Abort timeout", "DNS ENOTFOUND private-host", "Structured output failed sk-secret"]) {
+  const busy = reviewFailure(new Error("429 Too Many Requests sk-secret"));
+  assert.equal(busy, "SHP AI is busy. Try again in a minute.");
+  assert.doesNotMatch(busy, /allowance|sk-secret/);
+  assert.match(reviewFailure(new Error("insufficient_quota")), /credit/);
+  assert.match(reviewFailure(new Error("403 Forbidden Bearer secret-value")), /sign in/);
+  assert.doesNotMatch(reviewFailure(new Error("403 Forbidden Bearer secret-value")), /secret-value/);
+  for (const message of ["Abort timeout", "DNS ENOTFOUND private-host", "Structured output failed sk-secret"]) {
     const explanation = reviewFailure(new Error(message));
-    assert.ok(explanation.length > 40); assert.doesNotMatch(explanation, /secret-value|sk-secret|private-host/);
+    assert.ok(explanation.length > 40); assert.doesNotMatch(explanation, /sk-secret|private-host/);
   }
 });
 
