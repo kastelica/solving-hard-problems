@@ -47,14 +47,15 @@ test("quality failures skip even if a model would open a new problem", () => {
   assert.equal(review.checks.find(check => check.id === "fresh")?.tone, "pass");
 });
 
-test("a clear duplicate is attached even when the model calls it new", () => {
+test("a clear duplicate is skipped even when the model calls it new", () => {
   const place = articlePlace({ geoLevel: "state", state: "California", country: "United States" });
   const [hit] = shortlistRelatedProblems({ topicText: "Unsafe drinking water", place, inventory: [problem()] });
   const review = decideArticleReview({ signals: signals({ place }), shortlist: [hit], judgment: { outcome: "new", issueId: null, reason: "This wording looks new.", matches: [{ issueId: 1, relation: "different", reason: "The model tried to separate them." }] }, sourceUrl: "https://example.org/a", sourceTitle: "Water" });
-  assert.equal(review.outcome, "attach");
+  assert.equal(review.outcome, "skip");
+  assert.equal(review.issueId, 1);
+  assert.match(review.reason, /Already have/);
   assert.equal(review.issueId, 1);
   assert.equal(review.matches[0].status, "published");
-  assert.match(review.reason, /duplicate/);
 });
 
 test("stale, vague, narrow, and unclear articles each fail the check they describe", () => {

@@ -8,6 +8,7 @@ import { newsReviewReadiness } from "@/lib/automation/news-review";
 import { activityFilters, reviewFailure } from "@/lib/automation/console";
 import { saveAdminArticleChoice } from "@/lib/automation/article-draft";
 import { autoStatus, runAuto, setAutoEnabled } from "@/lib/automation/auto";
+import { approveQueueItem, discardQueueItem, editQueueItem } from "@/lib/automation/review-queue";
 import { previewNewsArticle } from "@/lib/automation/preview";
 
 export const dynamic = "force-dynamic";
@@ -43,6 +44,12 @@ export async function POST(request: Request) {
       const id = z.string().uuid().parse(body.articleId);
       try { return NextResponse.json({ preview: await previewNewsArticle(id) }); }
       catch (error) { return NextResponse.json({ error: reviewFailure(error) }, { status: 502 }); }
+    } else if (body?.action === "reviewApprove" || body?.action === "reviewDiscard" || body?.action === "reviewEdit") {
+      const value = z.object({ type: z.enum(["problem", "goal", "idea", "comment", "meeting"]), id: z.string().min(1), title: z.string().optional(), body: z.string().optional() }).parse(body);
+      const result = body.action === "reviewApprove" ? await approveQueueItem(db, value.type, value.id)
+        : body.action === "reviewDiscard" ? await discardQueueItem(db, value.type, value.id)
+        : await editQueueItem(db, value.type, value.id, value.title || "", value.body || "");
+      if ("saved" in result && result.saved === false) return NextResponse.json({ error: "error" in result ? result.error : "Could not update that draft." }, { status: 400 });
     } else if (body?.action === "auto") {
       await setAutoEnabled(z.boolean().parse(body.enabled));
     } else if (body?.action === "autoRun") {

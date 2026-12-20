@@ -25,17 +25,21 @@ test("auto reviews articles one at a time and stops before backfill when the mod
   assert.equal(AUTO_ARTICLE_CAP, 2);
 });
 
-test("a clear duplicate is counted separately from a skip, and coverage problems stay drafts while auto is on", async () => {
+test("a duplicate is a skip, and one problem contribution is drafted before backfill", async () => {
   const counts = await executeAuto({
     found: 1,
     articles: [{ id: 1 }, { id: 2 }],
-    review: async (id) => id === 1 ? "attach" : "skip",
+    review: async (id) => id === 1 ? "skip" : "draft",
+    workProblems: [{ id: 7 }, { id: 8 }],
+    work: async (id) => id === 7 ? "worked" : "none",
     problems: [{ id: 4 }, { id: 5 }],
     backfill: async (id) => id === 4 ? "filled" : "none",
     pace: async () => {},
   });
-  assert.equal(counts.attached, 1);
+  assert.equal(counts.attached, 0);
   assert.equal(counts.skipped, 1);
+  assert.equal(counts.drafted, 1);
+  assert.equal(counts.worked, 1);
   assert.equal(counts.backfilled, 1);
   assert.equal(counts.stopped, false);
   assert.equal(coverageDraft({ title: "Buses are late" }, true).draft, true);

@@ -4,6 +4,7 @@ import { newsSourceSchema, refreshNews } from "./news";
 import { sourceUrl } from "./web";
 import { activityInput, contributionLabel, type ActivityFilter } from "./console";
 import { autoStatus } from "./auto";
+import { loadReviewQueue } from "./review-queue";
 import { newsDecisionSummary } from "./news-outcome";
 import { draftLinks } from "@/lib/draft-problems";
 import { targetPlace } from "./policy";
@@ -77,7 +78,7 @@ export async function brainDashboard(options: { status?: ActivityFilter } = {}, 
     outputs: outputs.data!.map(item => ({ ...item, title: String(item.payload.title || item.payload.shortTitle || item.payload.body || contributionLabel(item.kind)).slice(0, 240), label: item.payload?.attach === true ? "Source on an existing problem" : contributionLabel(item.kind, item.status) })),
     sources: sources.data ?? [], articles: articles.data ?? [], targets: targets.data ?? [], runs: runs.data ?? [],
     recentNews: describedRecent, drafts: (draftRows.data ?? []).filter(row => row.status === "draft").map(row => ({ id: Number(row.id), title: String(row.title), place: [row.city, row.state, row.country].filter(Boolean).join(", "), summary: row.summary ? String(row.summary) : null, ...draftLinks(Number(row.id)) })), draftCount: (draftRows.data ?? []).filter(row => row.status === "draft").length,
-    reactionEndpointReady: Boolean(process.env.SHP_REACTION_SECRET?.trim()), cronReady: Boolean(process.env.CRON_SECRET?.trim()), refreshedAt: new Date().toISOString(), auto: await autoPanel(db) };
+    reactionEndpointReady: Boolean(process.env.SHP_REACTION_SECRET?.trim()), cronReady: Boolean(process.env.CRON_SECRET?.trim()), refreshedAt: new Date().toISOString(), auto: await autoPanel(db), queue: await loadReviewQueue(db).catch(() => []) };
 }
 
 async function autoPanel(db: Parameters<typeof brainDashboard>[1]) {

@@ -26,7 +26,7 @@ export const CHECK_EXPLANATIONS = {
   },
   related: {
     title: "Checked against existing problems",
-    explanation: "We compare the article with published problems and drafts that share a place and a topic. A close match is kept as a source on that problem instead of opening another one.",
+    explanation: "We compare the article with published problems and drafts that share a place and a topic. A close match is skipped so we do not open a second copy.",
   },
 } as const;
 
@@ -358,26 +358,26 @@ export function decideArticleReview(input: { signals: ArticleSignals; shortlist:
     const relation = judgment.matches.find((match) => match.issueId === judgment.issueId)?.relation;
     const labeled = input.shortlist.filter((hit) => allowedAttach(hit) && judgment.matches.find((match) => match.issueId === hit.problem.id)?.relation === "same");
     if (chosen && allowedAttach(chosen) && relation !== "different") {
-      outcome = "attach";
+      outcome = "skip";
       issueId = chosen.problem.id;
-      reason = judgment.reason;
+      reason = `Already have ${chosen.problem.title}. ${judgment.reason}`;
     } else if (strong) {
-      outcome = "attach";
+      outcome = "skip";
       issueId = strong.problem.id;
-      reason = `This matches an existing problem more closely than it looks like a new one. ${lexicalReason(strong)}`;
+      reason = `Already have ${strong.problem.title}. ${lexicalReason(strong)}`;
     } else if (labeled.length === 1) {
-      outcome = "attach";
+      outcome = "skip";
       issueId = labeled[0].problem.id;
-      reason = judgment.matches.find((match) => match.issueId === labeled[0].problem.id)?.reason || lexicalReason(labeled[0]);
+      reason = `Already have ${labeled[0].problem.title}. ${judgment.matches.find((match) => match.issueId === labeled[0].problem.id)?.reason || lexicalReason(labeled[0])}`;
     } else if (labeled.length > 1) {
-      reason = "More than one existing problem could fit this article, so nothing was created. Choose one below if it belongs there.";
+      reason = "More than one existing problem could fit this article, so it was skipped.";
     } else {
-      reason = "The comparison did not land on a listed problem, so nothing was created. Choose one below if this article belongs there, or save a separate draft.";
+      reason = "The comparison did not land on a listed problem, so nothing was created.";
     }
   } else if (strong) {
-    outcome = "attach";
+    outcome = "skip";
     issueId = strong.problem.id;
-    reason = `This is close enough to an existing problem that a new one would be a duplicate. ${lexicalReason(strong)}`;
+    reason = `Already have ${strong.problem.title}. ${lexicalReason(strong)}`;
   } else {
     outcome = "new";
     reason = judgment?.reason || "No existing problem shares this place and topic.";
@@ -398,13 +398,14 @@ export function decideArticleReview(input: { signals: ArticleSignals; shortlist:
     };
   });
 
-  const relatedDetail = outcome === "attach"
-    ? "This looks like an existing problem, so it should be added there instead of opening another one."
+  const matched = outcome === "skip" && issueId != null && !blocking;
+  const relatedDetail = matched
+    ? "This matches an existing problem, so the article was skipped."
     : matches.length
-      ? "Similar problems are listed below. None was close enough to block a new draft, and you can still choose one."
+      ? "Similar problems are listed below. None was close enough to block a new draft."
       : "No published problem or draft shares this place and topic.";
-  const relatedTone: CheckTone = outcome === "attach" ? "match" : "pass";
-  checks.push(check("related", blocking && matches.length ? "match" : relatedTone, blocking && matches.length ? "A similar problem is listed below, but the article did not pass the other checks, so it was not attached automatically." : relatedDetail));
+  const relatedTone: CheckTone = matched ? "match" : "pass";
+  checks.push(check("related", blocking && matches.length ? "match" : relatedTone, blocking && matches.length ? "A similar problem is listed below. The article did not pass the other checks, so it was skipped." : relatedDetail));
 
   return { outcome, reason, issueId, checks, matches, applied: false, sourceUrl: input.sourceUrl, sourceTitle: input.sourceTitle };
 }
@@ -413,10 +414,10 @@ export function decideArticleReview(input: { signals: ArticleSignals; shortlist:
 export function reviewFromStrongMatch(input: { hit: ShortlistHit; shortlist: ShortlistHit[]; sourceUrl: string | null; sourceTitle: string | null }): ArticleReview {
   const detail = "Not sent to the model, because the place and wording already match an existing problem.";
   const checks: ArticleCheck[] = (["solvable", "place", "size", "ongoing", "fresh"] as const).map((id) => check(id, "skipped", detail));
-  checks.push(check("related", "match", "This looks like an existing problem, so it should be added there instead of opening another one."));
+  checks.push(check("related", "match", "This matches an existing problem, so the article was skipped."));
   return {
-    outcome: "attach",
-    reason: `This is close enough to an existing problem that a new one would be a duplicate. ${lexicalReason(input.hit)}`,
+    outcome: "skip",
+    reason: `Already have ${input.hit.problem.title}. ${lexicalReason(input.hit)}`,
     issueId: input.hit.problem.id,
     checks,
     matches: input.shortlist.map((hit) => ({

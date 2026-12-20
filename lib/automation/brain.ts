@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { loadAutomation } from "./service";
 import { decideArticleReview, proposalFromReading, reviewFromStrongMatch, shortlistRelatedProblems, stale, strongDuplicate, type ArticleProposal, type ArticleReview } from "./article-review";
-import { AI_AUTHOR, DAY, fingerprint, publicProblem, samePlace, targetPlace, verifyQuotes } from "./policy";
+import { AI_AUTHOR, DAY, fingerprint, samePlace, targetPlace, verifyQuotes } from "./policy";
 import { categoryName } from "../categories";
 import { brainStructured, draftIdea, draftMeeting, findMeeting, researchProblem, sourceRefs } from "./research";
 import { resolveNewsPage } from "./news-source";
@@ -103,9 +103,6 @@ const newsDependencies = { resolveNewsPage, readArticle: reviewNewsArticle };
 
 export type NewsDecision = { action: string; reason: string; itemId: string | null; review?: ArticleReview | null; proposal?: ArticleProposal | null };
 
-function sourceNote(sourceName: string, title: string, reason: string) {
-  return `Source noted by SHP AI from ${sourceName}: ${title}. ${reason}`.slice(0, 700);
-}
 function alreadyHandled(snapshot: Snapshot, article: { id: string; url: string }, targetId: string, canonical: string | null) {
   return snapshot.history.some((item) => item.payload.newsArticleId === article.id || (item.payload.newsUrl === article.url && item.payload.newsTargetId === targetId) || (canonical && item.payload.newsCanonicalUrl === canonical && item.payload.newsTargetId === targetId));
 }
@@ -156,20 +153,14 @@ export async function handleNews(event: BrainEvent, snapshot: Snapshot, db: Db, 
   let proposal = proposalFromReading({ signals, target, sourceUrl, sourceTitle, title: read?.title, question: read?.question, summary: read?.summary, category: read?.category ? categoryName(read.category) : undefined, whyNow: read?.whyNow, rootCauses: read?.rootCauses });
   const key = `react:${event.id}`;
   const base = { newsUrl: article.url, newsCanonicalUrl: page?.url || article.url, newsTargetId: target.id, newsArticleId: article.id, draft: true, sourceUrl, sourceTitle };
-  const attach = async (issueId: number, reason: string, appliedReview: ArticleReview) => {
-    const problem = snapshot.problems.find((item) => item.id === issueId);
-    if (!problem) return { action: "ignore", reason: "The matched problem is no longer available.", itemId: null, review: appliedReview, proposal };
-    const note = sourceNote(source.data!.name, String(article.title || "Untitled"), reason);
-    const applySource = !publicProblem(problem);
-    const itemId = await commit("research_update", key, { ...base, attach: true, applySource, issueId: problem.id, note, body: note, title: `Source for ${problem.title}`, review: { ...appliedReview, applied: applySource } }, page ? sourceRefs([page]) : [{ url: sourceUrl, title: sourceTitle, checkedAt: new Date(now).toISOString() }], target.id);
-    return { action: "attach", reason, itemId, review: { ...appliedReview, applied: applySource }, proposal };
+  const skipMatch = (value: ArticleReview) => {
+    if (value.outcome !== "attach") return value;
+    const title = value.matches.find((match) => match.issueId === value.issueId)?.title;
+    return { ...value, outcome: "skip" as const, reason: title ? `Already have ${title}.` : value.reason || "This matches an existing problem, so the article was skipped." };
   };
+  review = skipMatch(review);
 
-  if (review.outcome === "skip" || (!review.issueId && review.outcome === "attach")) {
-    if (review.outcome === "attach") review = { ...review, outcome: "skip", reason: "The matched problem is no longer available." };
-    return { action: "ignore", reason: review.reason, itemId: null, review, proposal };
-  }
-  if (review.outcome === "attach" && review.issueId) return attach(review.issueId, review.reason, review);
+  if (review.outcome === "skip") return { action: "ignore", reason: review.reason, itemId: null, review, proposal };
   if (!page || !quotesOk || proposal.title.trim().length < 8 || proposal.question.trim().length < 15 || proposal.summary.trim().length < 40) {
     review = { ...review, outcome: "skip", reason: "A new draft was not saved because the brief could not be checked against the article." };
     return { action: "ignore", reason: review.reason, itemId: null, review, proposal };
@@ -178,8 +169,8 @@ export async function handleNews(event: BrainEvent, snapshot: Snapshot, db: Db, 
   snapshot = await reload();
   if (alreadyHandled(snapshot, article, target.id, page.url)) return { action: "ignore", reason: "This article was handled while its brief was being drafted.", itemId: null, review, proposal };
   const againList = shortlistRelatedProblems({ topicText: `${proposal.title} ${proposal.question} ${proposal.summary}`, place: signals.place.geoLevel === "unclear" ? comparePlace : signals.place, inventory: snapshot.problems });
-  const again = decideArticleReview({ signals, shortlist: againList, judgment: null, sourceUrl, sourceTitle });
-  if (again.outcome === "attach" && again.issueId) return attach(again.issueId, again.reason, again);
+  const again = skipMatch(decideArticleReview({ signals, shortlist: againList, judgment: null, sourceUrl, sourceTitle }));
+  if (again.outcome === "skip" && again.issueId) return { action: "ignore", reason: again.reason, itemId: null, review: again, proposal };
   const slug = `${proposal.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "problem"}-${fingerprint(target.id, proposal.title).slice(0, 8)}`;
   const itemId = await commit("problem", key, { ...proposal, slug, evidence: read?.evidence ?? [], ...base, review }, sourceRefs([page]), target.id);
   return { action: "new_problem", reason: review.reason, itemId, review, proposal };

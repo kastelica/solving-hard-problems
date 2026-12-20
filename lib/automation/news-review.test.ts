@@ -122,27 +122,25 @@ test("news saves a draft only after the final fresh-inventory check", async () =
   assert.equal(result.review?.outcome, "new");
 });
 
-test("an unpublished duplicate is attached instead of creating another problem", async () => {
+test("an unpublished duplicate is skipped instead of creating another problem", async () => {
   const h = harness([{ ...problem(5, "draft"), title: "Water from the tap is not safe" }], []);
   const result = await h.run();
-  assert.equal(result.action, "attach"); assert.equal(h.committed.length, 1);
-  assert.equal(h.committed[0].kind, "research_update"); assert.equal(h.committed[0].payload.draft, true);
-  assert.equal(h.committed[0].payload.applySource, true); assert.equal(h.committed[0].payload.issueId, 5);
+  assert.equal(result.action, "ignore"); assert.equal(h.committed.length, 0);
+  assert.equal(result.review?.outcome, "skip"); assert.equal(result.review?.issueId, 5);
+  assert.match(result.reason, /Already have/);
   assert.equal(h.counts().calls, 0);
 });
 
-test("a duplicate added during drafting is attached instead of saving a second problem", async () => {
+test("a duplicate added during drafting is skipped instead of saving a second problem", async () => {
   const h = harness([], [problem(9)]); const result = await h.run();
-  assert.equal(result.action, "attach"); assert.equal(h.committed.length, 1);
-  assert.equal(h.committed[0].kind, "research_update"); assert.equal(h.committed[0].payload.issueId, 9);
-  assert.equal(h.committed[0].payload.draft, true); assert.equal(h.committed[0].payload.applySource, false);
-  assert.match(String(h.committed[0].payload.body), /Source noted by SHP AI/);
+  assert.equal(result.action, "ignore"); assert.equal(h.committed.length, 0);
+  assert.equal(result.review?.issueId, 9);
 });
 
-test("a draft added during research receives the article instead of a second problem", async () => {
+test("a draft added during research is skipped instead of a second problem", async () => {
   const h = harness([], [problem(9, "draft")]); const result = await h.run();
-  assert.equal(result.action, "attach"); assert.equal(h.committed[0].payload.applySource, true);
-  assert.equal(h.committed[0].payload.issueId, 9); assert.equal(h.committed.filter(item => item.kind === "problem").length, 0);
+  assert.equal(result.action, "ignore"); assert.equal(result.review?.issueId, 9);
+  assert.equal(h.committed.filter(item => item.kind === "problem").length, 0);
 });
 
 test("unreadable articles and failed checks stop before a draft is saved", async () => {

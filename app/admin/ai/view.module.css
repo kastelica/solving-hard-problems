@@ -118,6 +118,12 @@
 .run summary { cursor: pointer; }
 .error { border-left: 3px solid #b34528; padding: .8rem 1rem; background: #faeee2; overflow-wrap: anywhere; line-height: 1.7; }
 .notice { border-left: 3px solid #286951; padding: .8rem 1rem; background: #eef3e8; line-height: 1.7; }
+.topBar { display: flex; flex-wrap: wrap; gap: .8rem 1.2rem; align-items: center; margin: .4rem 0 1rem; }
+.topBar .switch { margin: 0; }
+.runCounts { display: flex; flex-wrap: wrap; gap: .4rem 1rem; }
+.runCounts button { background: none; border: 0; padding: 0; font: inherit; font-weight: 650; cursor: pointer; }
+.runItems { list-style: none; padding: 0; margin: .5rem 0 0; display: grid; gap: .55rem; }
+.runItems li { display: grid; grid-template-columns: 7.5rem 1fr auto; gap: .35rem .8rem; align-items: baseline; }
 .switch { display: flex; align-items: center; gap: .7rem; font-weight: 650; margin: .8rem 0; }
 .switch input { width: 1.1rem; height: 1.1rem; }
 .runLog ul { display: flex; flex-wrap: wrap; gap: .4rem 1.2rem; padding: 0; margin: .6rem 0; list-style: none; }
