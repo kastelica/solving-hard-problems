@@ -1,3 +1,4 @@
+import { newsDraftCommit, recordNewsDraft } from "./article-draft";
 import { supabaseAdmin } from "@/lib/repository";
 import { AI_AUTHOR, DAY, fingerprint, planWork, promotionText, samePlace, settingsSchema, targetInput, targetSchema, type HistoryItem, type Meeting, type Problem, type Target } from "./policy";
 import { draftChat, draftIdea, draftMeeting, findMeeting, recheckPublicMeeting, researchProblem } from "./research";
@@ -107,6 +108,12 @@ export async function runContentPipeline(options: { mode?: "sweep" | "react" | "
     const remaining = Math.max(0, snapshot.settings.daily_limit - snapshot.history.filter(h => h.kind !== "meeting_search" && h.created_at.startsWith(today)).length);
     async function commit(kind: string, key: string, payload: Record<string, unknown>, sources: unknown[], targetId: string | null = null) {
       if (known.has(key)) return null;
+      if (newsDraftCommit(kind, payload)) {
+        const saved = await recordNewsDraft(db, { runId, kind: kind === "problem" ? "problem" : "research_update", key, payload, sources: sources as { url?: string }[], targetId, enforceLimit: true });
+        known.add(key);
+        if (saved.created) created++;
+        return saved.id;
+      }
       const result = await db.rpc("automation_commit_item", { p_run_id: runId, p_key: key, p_kind: kind, p_payload: payload, p_sources: sources, p_target_id: targetId });
       if (result.error) throw new Error(result.error.message);
       known.add(key);

@@ -6,6 +6,7 @@ import { automationDb, runContentPipeline } from "@/lib/automation/service";
 import { wakePendingSignals } from "@/lib/automation/wake";
 import { newsReviewReadiness } from "@/lib/automation/news-review";
 import { activityFilters, reviewFailure } from "@/lib/automation/console";
+import { saveAdminArticleChoice } from "@/lib/automation/article-draft";
 import { previewNewsArticle } from "@/lib/automation/preview";
 
 export const dynamic = "force-dynamic";
@@ -22,7 +23,22 @@ export async function POST(request: Request) {
   const body = await request.json().catch(() => null);
   try {
     const db = automationDb();
-    if (body?.action === "preview") {
+    if (body?.action === "apply") {
+      const value = z.object({
+        articleId: z.string().uuid(),
+        outcome: z.enum(["new", "attach", "skip"]),
+        issueId: z.number().int().positive().nullable().optional(),
+        reason: z.string().max(500).optional(),
+        proposal: z.object({
+          title: z.string().max(180), question: z.string().max(400), summary: z.string().max(1600), category: z.string().max(60),
+          whyNow: z.string().max(700), rootCauses: z.string().max(700), geoLevel: z.enum(["city", "state", "country", "global"]),
+          city: z.string().max(120).nullable(), state: z.string().max(120).nullable(), country: z.string().max(120).nullable(),
+          sourceUrl: z.string().max(500), sourceTitle: z.string().max(200),
+        }).nullable().optional(),
+      }).parse(body);
+      const saved = await saveAdminArticleChoice(db, { articleId: value.articleId, outcome: value.outcome, issueId: value.issueId ?? null, proposal: value.proposal ?? null, reason: value.reason || "" });
+      return NextResponse.json({ ok: true, ...saved });
+    } else if (body?.action === "preview") {
       const id = z.string().uuid().parse(body.articleId);
       try { return NextResponse.json({ preview: await previewNewsArticle(id) }); }
       catch (error) { return NextResponse.json({ error: reviewFailure(error) }, { status: 502 }); }

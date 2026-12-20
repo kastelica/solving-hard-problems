@@ -59,12 +59,12 @@ export async function brainDashboard(options: { status?: ActivityFilter } = {}, 
     return { ...event, subject: { title: article?.title || issue?.title || (target ? `Coverage for ${targetPlace(target)}` : activityInput(event.entity_table)),
       input: activityInput(event.entity_table), sourceName: source?.name || null, url: article?.url || null,
       place: target ? targetPlace(target) : issue ? targetPlace(issue) : null },
-      result: item ? { id: item.id, label: contributionLabel(item.kind, item.status), title: String(item.payload.title || item.payload.shortTitle || item.payload.body || contributionLabel(item.kind)).slice(0, 200),
+      result: item ? { id: item.id, label: item.payload?.attach === true ? "Source on an existing problem" : contributionLabel(item.kind, item.status), title: String(item.payload.title || item.payload.shortTitle || item.payload.body || contributionLabel(item.kind)).slice(0, 200),
         href: item.event_id ? `/meetings?event=${item.event_id}` : item.issue_id ? `/problems/${item.issue_id}` : null, status: item.status } : null };
   }
   return { settings: settings.data!, events: events.data!.map(describe), active: active.data!.map(describe), eventTotal: events.count ?? 0, activityFilter: options.status || "all" as ActivityFilter,
     counts: { pending: pending.count ?? 0, eligiblePending, inspectedToday, processing: processing.count ?? 0, failed: failed.count ?? 0, today: used.count ?? 0, reviewedToday: reviewed.count ?? 0, skipped: skipped.count ?? 0, completed: completed.count ?? 0 },
-    outputs: outputs.data!.map(item => ({ ...item, title: String(item.payload.title || item.payload.shortTitle || item.payload.body || contributionLabel(item.kind)).slice(0, 240), label: contributionLabel(item.kind, item.status) })),
+    outputs: outputs.data!.map(item => ({ ...item, title: String(item.payload.title || item.payload.shortTitle || item.payload.body || contributionLabel(item.kind)).slice(0, 240), label: item.payload?.attach === true ? "Source on an existing problem" : contributionLabel(item.kind, item.status) })),
     sources: sources.data ?? [], articles: articles.data ?? [], targets: targets.data ?? [], runs: runs.data ?? [],
     reactionEndpointReady: Boolean(process.env.SHP_REACTION_SECRET?.trim()), cronReady: Boolean(process.env.CRON_SECRET?.trim()), refreshedAt: new Date().toISOString() };
 }

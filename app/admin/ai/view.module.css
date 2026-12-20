@@ -118,6 +118,21 @@
 .run summary { cursor: pointer; }
 .error { border-left: 3px solid #b34528; padding: .8rem 1rem; background: #faeee2; overflow-wrap: anywhere; line-height: 1.7; }
 .notice { border-left: 3px solid #286951; padding: .8rem 1rem; background: #eef3e8; line-height: 1.7; }
+.reviewCard { margin-top: 1rem; display: grid; gap: .8rem; }
+.reviewCard h3, .reviewCard h4, .reviewCard h5 { margin: 0; }
+.reviewCard h3 { font-size: 1.35rem; }
+.checks { list-style: none; padding: 0; margin: 0; display: grid; gap: .7rem; }
+.checks li { border: 1px solid #d7dccf; background: #fff; padding: .85rem 1rem; }
+.checks li[data-tone=pass] { border-left: 3px solid #286951; }
+.checks li[data-tone=fail] { border-left: 3px solid #b34528; }
+.checks li[data-tone=match] { border-left: 3px solid #8a6a2f; }
+.checks li[data-tone=skipped] { border-left: 3px solid #8d9794; }
+.checks p { margin: .35rem 0 0; line-height: 1.55; }
+.matches { display: grid; gap: .8rem; }
+.matches article { border: 1px solid #d7dccf; background: #fffdf6; padding: .9rem 1rem; }
+.matches p { margin: .35rem 0 0; line-height: 1.55; }
+.override { border-top: 1px solid #d7dccf; padding-top: .8rem; }
+.override p { line-height: 1.6; color: #52656b; }
 @keyframes breathe { 50% { box-shadow: 0 0 0 5px #236c5218; } }
 @media (prefers-reduced-motion: reduce) { .health > span[data-working=true], .liveDot { animation: none; } }
 @media (max-width: 1050px) { .steps { grid-template-columns: 1fr; gap: .8rem; } .steps li { padding-block: 1rem; } .steps li p { margin-block: .6rem; } .twoColumn { grid-template-columns: 1fr; gap: 2rem; } .operating { align-items: flex-start; } .operatingActions { max-width: 200px; } .previewForm { flex-wrap: wrap; } }
