@@ -4,7 +4,9 @@ import Link from "next/link";
 import { useId, useRef, useState, type ReactNode } from "react";
 import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
 import { useGoals } from "@/lib/goals-client";
+import { useCommunity } from "@/lib/store";
 import { compareIssues } from "@/lib/model";
+import { geoCaption } from "@/lib/geo";
 import { problemHref } from "@/lib/places";
 import { formatPhotoCredit } from "@/lib/images/credit";
 import { isHttpsPhoto } from "@/lib/photos";
@@ -86,18 +88,37 @@ function Pager({ kind, page, pages, total, onPage }: { kind: string; page: numbe
 
 function HomeProblemCard({ issue, priority, list }: { issue: Issue; priority: boolean; list: boolean }) {
   const href = problemHref(issue), credit = formatPhotoCredit(issue);
+  const { data, ready } = useCommunity();
+  const catalog = useGoals();
+  const goals = catalog.ready ? catalog.goals.filter((goal) => goal.approval === "approved" && (goal.primaryIssueId === issue.id || goal.relatedIssueIds.includes(issue.id))) : [];
+  const ideas = ready ? data.posts.filter((post) => post.kind === 3 && post.issueId === issue.id) : [];
+  const meetings = ready ? data.events.filter((event) => event.issueId === issue.id) : [];
+  const stamps = [
+    ...ideas.map((post) => Date.parse(post.createdAt || "")),
+    ...meetings.map((event) => Date.parse(event.createdAt || event.startsAt || "")),
+    ...goals.map((goal) => Date.parse(goal.createdAt || "")),
+  ].filter((value) => Number.isFinite(value));
+  const latest = stamps.length ? new Date(Math.max(...stamps)) : null;
+  const where = geoCaption(issue);
   return <article className="featuredCard">
     <Link href={href} className="homeProblemArt" aria-label={`View problem: ${issue.title}`}>
       <CoverFrame src={issue.imageUrl} alt={issue.imageAlt || issue.title} priority={priority} sizes={list ? "(max-width: 600px) 88px, 180px" : "(max-width: 600px) 100vw, (max-width: 1000px) 50vw, 33vw"} />
     </Link>
     <div className="homeProblemBody">
-      <div className="featuredKicker"><GeoLabel issue={issue} linked /></div>
       <h3><Link href={href}>{issue.title}</Link></h3>
       <details className="homeProblemMore">
         <summary>Read more<span aria-hidden="true">+</span></summary>
         <div className="homeProblemExcerpt">
           <p>{issue.summary || issue.question}</p>
-          <dl><div><dt>Topic</dt><dd><CategoryLink category={issue.category} /></dd></div></dl>
+          <div className="featuredKicker"><GeoLabel issue={issue} linked caption={false} /></div>
+          <dl>
+            {where ? <div><dt>Where</dt><dd>{where}</dd></div> : null}
+            <div><dt>Topic</dt><dd><CategoryLink category={issue.category} /></dd></div>
+            {catalog.ready && goals.length ? <div><dt>Goals</dt><dd>{goals.length}</dd></div> : null}
+            {ready && ideas.length ? <div><dt>Ideas</dt><dd>{ideas.length}</dd></div> : null}
+            {ready && meetings.length ? <div><dt>Meetings</dt><dd>{meetings.length}</dd></div> : null}
+            {latest ? <div><dt>Latest</dt><dd>{latest.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "America/Los_Angeles" })}</dd></div> : null}
+          </dl>
           {credit ? <p className="featuredCredit">{isHttpsPhoto(issue.imageSourceUrl) ? <a href={issue.imageSourceUrl!} target="_blank" rel="noreferrer">{credit} ↗</a> : credit}</p> : null}
           <Link className="textLink" href={href}>View the full problem <ArrowRight aria-hidden /></Link>
         </div>
@@ -106,14 +127,22 @@ function HomeProblemCard({ issue, priority, list }: { issue: Issue; priority: bo
   </article>;
 }
 
+function SectionHead({ id, title, href, hint }: { id: string; title: string; href: string; hint: string }) {
+  return <header className="homeSection">
+    <div className="homeSectionTitle"><h2 id={id} aria-live="polite">{title}</h2><Link href={href} className="textLink">Explore all <ArrowRight aria-hidden /></Link></div>
+    <p className="homeSectionHint">{hint}</p>
+  </header>;
+}
+
 export function HomeProblems({ issues }: { issues: Issue[] }) {
   const [sort, setSort] = useState<ProblemSort>("featured"), [geo, setGeo] = useState<Geography>("all"), [layout, setLayout] = useState("Cards"), [page, setPage] = useState(0);
   const rows = issues.filter(issue => (geo === "all" || issue.geoLevel === geo) && (sort !== "featured" || issue.featured)).sort(sort === "newest" ? (a, b) => b.id - a.id : sort === "urgent" ? (a, b) => b.urgency - a.urgency || b.severity - a.severity || a.id - b.id : compareIssues);
   const pages = Math.max(1, Math.ceil(rows.length / 6)), index = Math.min(page, pages - 1);
   const title = `${PROBLEM_SORTS.find(([key]) => key === sort)![1]}${geo === "all" ? "" : ` ${geo}`} problems`;
   const params = new URLSearchParams(); if (geo !== "all") params.set("geo", geo);
+  const hint = sort === "newest" ? "Newest problems first." : sort === "urgent" ? "Highest urgency first." : "Problems chosen for the front page.";
   return <section className="wrap featuredShelf homeProblems" aria-labelledby="featured-heading">
-    <div className="between featuredHead"><h2 id="featured-heading" aria-live="polite">{title}</h2><Link href={`/problems${params.size ? `?${params}` : ""}`} className="textLink">Explore all <ArrowRight aria-hidden /></Link></div>
+    <SectionHead id="featured-heading" title={title} href={`/problems${params.size ? `?${params}` : ""}`} hint={hint} />
     <PhoneExplore kind="problems" tabs={PROBLEM_SORTS} sort={sort} geo={geo} onSort={value => { setSort(value); setPage(0); }} onGeo={value => { setGeo(value); setPage(0); }} views={["Cards", "List"]} view={layout} onView={setLayout} />
     <div className="homeWideControls">
       <Controls kind="problems" tabs={PROBLEM_SORTS} sort={sort} geo={geo} onSort={value => { setSort(value); setPage(0); }} onGeo={value => { setGeo(value); setPage(0); }}>
@@ -140,13 +169,11 @@ export function HomeGoalExplorer({ issues }: { issues: Issue[] }) {
   const title = sort === "newest" ? `Newest ${scope}goals` : sort === "support" ? `${subject} that need support` : `Explore ${scope}goals`;
   const hint = sort === "active" ? "Shared outcomes with ideas, actions and results to build on." : sort === "support" ? "Goals with fewer support votes come first. Open one to weigh in or help." : "The latest approved goals from the community.";
   return <section className="homeGoals" aria-labelledby="home-goals-heading">
-    <div className="between"><h2 id="home-goals-heading" aria-live="polite">{title}</h2><Link href="/goals" className="textLink">Explore all <ArrowRight aria-hidden /></Link></div>
-    <p className="homePhoneHint">{hint}</p>
+    <SectionHead id="home-goals-heading" title={title} href="/goals" hint={hint} />
     <PhoneExplore kind="goals" tabs={GOAL_SORTS} sort={sort} geo={geo} onSort={value => { setSort(value); setPage(0); }} onGeo={value => { setGeo(value); setPage(0); }} />
     <div className="homeWideControls">
       <Controls kind="goals" tabs={GOAL_SORTS} sort={sort} geo={geo} onSort={value => { setSort(value); setPage(0); }} onGeo={value => { setGeo(value); setPage(0); }} />
     </div>
-    <p className="homeGoalsHint">{hint}</p>
     {catalog.error ? <p role="alert">{catalog.error} <button className="textLink" onClick={() => void catalog.refresh()}>Retry</button></p> : !catalog.ready ? <p role="status">Loading goals…</p> : rows.length ? <div className="homeGoalList">{rows.slice(index * 4, index * 4 + 4).map(goal => <GoalCard key={goal.id} goal={goal} />)}</div> : <div className="homeExploreEmpty"><p>No approved goals in this area yet.</p><Link className="textLink" href="/goals?propose=1">Propose a goal →</Link></div>}
     {catalog.ready && !catalog.error ? <Pager kind="Goal" page={index} pages={pages} total={rows.length} onPage={setPage} /> : null}
   </section>;

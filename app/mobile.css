@@ -362,24 +362,32 @@ img, svg, canvas, video { max-width: 100%; }
   .listSheetNote button { min-height: 44px; padding: 0; color: var(--accent); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 
   .homeWideControls { display: none; }
-  .homePhoneControls { display: grid; gap: 2px; margin: 0 0 10px; }
-  .homePhoneHint { display: block; margin: 2px 0 6px; color: #526064; font-size: 14px; line-height: 1.35; }
-  .homeGoalsHint { display: none; }
-  .homeProblems .featuredHead,
-  .homeGoals > .between { flex-wrap: nowrap; align-items: flex-start; gap: 10px; }
-  .homeProblems .featuredHead { margin-bottom: 8px; }
+  .welcome .heroMeta { margin: 16px 0 4px; }
+  .welcome .heroMeta .heroSummaryShort a { text-decoration: none; }
+  .welcome .heroMeta .heroMap { text-decoration: underline; text-underline-offset: 3px; }
+  .homeProblems { padding-top: 8px; }
+  .homeProblemBody { gap: 4px; }
+  .homeProblemExcerpt dl > div { min-width: 0; flex-wrap: wrap; }
+  .homeProblemExcerpt dd { overflow-wrap: anywhere; }
+  .homeSection { margin: 0 0 16px; }
+  .homeSectionTitle { align-items: baseline; padding-bottom: 12px; }
+  .homeSectionHint { margin: 12px 0 0; }
+  .grid .homeGoals .homeSectionTitle { margin: 0; padding-bottom: 12px; border-bottom: 2px solid var(--ink); }
+  .homePhoneControls { display: grid; gap: 12px; margin: 16px 0 12px; }
+  .homePhoneHint, .homeGoalsHint { display: none; }
   .homeProblems .featuredHead h2,
-  .homeGoals > .between h2 {
+  .homeGoals .homeSectionTitle h2,
+  .homeProblems .homeSectionTitle h2 {
     flex: 1 1 auto;
     min-width: 0;
     margin: 0;
     overflow-wrap: normal;
     word-break: keep-all;
     hyphens: manual;
-    line-height: 1.1;
+    line-height: 1.15;
+    font-size: 28px;
   }
-  .homeProblems .featuredHead .textLink,
-  .homeGoals > .between > .textLink { flex: none; white-space: nowrap; align-self: center; }
+  .homeSectionTitle .textLink { align-self: baseline; font-size: 14px; }
   .homePhoneSort {
     display: flex;
     gap: 18px;
@@ -415,6 +423,11 @@ img, svg, canvas, video { max-width: 100%; }
   .homePhoneTools .segment button[aria-pressed="true"]:hover { color: #fffef8; }
   .homePhoneSort button:focus-visible,
   .homePhoneTools .segment button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .homeProblems, .homeGoals { padding-bottom: 88px; }
+  .briefBody [class*="problemGoals"] { margin: 0 0 8px; }
+  .briefBody [class*="problemGoals"] > header { margin: 0 0 8px; }
+  .briefBody [class*="problemGoals"] > header h2 { margin: 0; font-size: 18px; line-height: 1.25; letter-spacing: 0; }
+  .briefBody [class*="problemGoals"] > .help { display: none; }
 
   .inspectorCopy { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .inspectorCopy.isOpen { display: block; -webkit-line-clamp: unset; }
