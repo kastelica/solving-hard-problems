@@ -2,8 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { z } from "zod";
 import { brainStructured } from "./research";
-import { handleNews, brainSchemas, type BrainEvent } from "./brain";
-import { assessNews, matchNewsProblem, newsAssessmentSchema, newsMatchSchema, newsProblemFailure, newsReviewReadiness, supportedNewsProblem } from "./news-review";
+import { handleNews, type BrainEvent } from "./brain";
+import { articleJudgeSchema, assessNews, matchNewsProblem, newsAssessmentSchema, newsMatchSchema, newsProblemFailure, newsReviewReadiness, supportedNewsProblem } from "./news-review";
 import { cnnDiscoveryFeed, resolveNewsPage } from "./news-source";
 import type { Problem, Target } from "./policy";
 import type { SourcePage } from "./web";
@@ -12,7 +12,7 @@ const signal = AbortSignal.timeout(60_000);
 const quote = "Residents still face unsafe drinking water while repairs remain unfunded.";
 const page: SourcePage = { url: "https://www.cnn.com/2026/12/14/us/water", title: "Residents still face unsafe drinking water", text: `${quote} California officials are considering options.`, html: "", checkedAt: new Date().toISOString() };
 const target: Target = { id: "state|united states|california|", geo_level: "state", city: null, state: "California", country: "United States", enabled: true, requested: false, min_problems: 3, last_checked_at: null };
-const assessment = { concreteProblem: true, ongoing: true, relevant: true, problem: "Unsafe drinking water", affected: "Residents", harm: "Unsafe water remains in use", reason: "Repairs are not funded and the unsafe water condition continues.", evidence: [{ url: page.url, quote }] };
+const assessment = { concreteProblem: true, ongoing: true, relevant: true, solvable: true, articleKind: "civic_problem" as const, placeClear: true, geoLevel: "state" as const, city: null, state: "California", country: "United States", tooVague: false, tooNarrow: false, topic: "drinking water safety", problem: "Unsafe drinking water", affected: "Residents", harm: "Unsafe water remains in use", reason: "Repairs are not funded and the unsafe water condition continues.", evidence: [{ url: page.url, quote }] };
 const problem = (id: number, status = "published"): Problem => ({ id, title: "Drinking water is unsafe", question: "How can residents get safe drinking water?", summary: quote, category: "Environment", slug: "water", status, geo_level: "state", city: null, state: "California", country: "United States", source_urls: [], illustrative: false });
 const feed = "https://news.google.com/rss/search?q=site%3Acnn.com%20when%3A14d&hl=en-US";
 
@@ -77,7 +77,7 @@ test("manual review explains pause, active worker, allowance and empty queue", (
 
 test("news review schemas have strict required structured outputs", async () => {
   const { zodSchema } = await import("ai");
-  for (const schema of [newsAssessmentSchema, newsMatchSchema]) {
+  for (const schema of [newsAssessmentSchema, newsMatchSchema, articleJudgeSchema]) {
     const json = await zodSchema(schema as z.ZodType).jsonSchema;
     assert.deepEqual([...(json.required || [])].sort(), Object.keys(json.properties || {}).sort());
   }
@@ -85,79 +85,72 @@ test("news review schemas have strict required structured outputs", async () => 
 
 type Snapshot = Parameters<typeof handleNews>[1];
 type Dependencies = NonNullable<Parameters<typeof handleNews>[6]>;
-function harness(initial: Problem[], fresh: Problem[], outcome: "existing" | "distinct" = "distinct", proposedAction = "new_problem", proposedId: number | null = null) {
-  const article = { id: "article-1", source_id: "source-1", title: page.title, url: page.url, published_at: new Date().toISOString() };
+function harness(initial: Problem[], fresh: Problem[], judgment: { outcome: "new" | "attach" | "skip"; issueId: number | null } | null = null) {
+  const article = { id: "article-1", source_id: "source-1", title: page.title, url: page.url, published_at: new Date().toISOString(), summary: "" };
   const snapshot = (problems: Problem[]) => ({ problems, targets: [target], history: [], posts: [], events: [] }) as unknown as Snapshot;
   const db = { from: (table: string) => { const query = { select: () => query, eq: () => query, single: async () => ({ data: article }), maybeSingle: async () => ({ data: { name: "CNN", target_id: target.id, url: "https://www.cnn.com" } }) }; assert.ok(["news_articles", "news_sources"].includes(table)); return query; } } as unknown as Parameters<typeof handleNews>[2];
-  let comparisons = 0, reloads = 0;
+  let judgments = 0, reloads = 0;
   const committed: { kind: string; payload: Record<string, unknown> }[] = [];
   const dependencies: Dependencies = {
     resolveNewsPage: async () => page,
     assessNews: async () => ({ assessment, supported: true }),
-    matchNewsProblem: async (_candidate, _target, inventory) => {
-      comparisons++;
-      const match = inventory[0];
-      return { outcome: match && (comparisons > 1 || outcome === "existing") ? "existing" : "distinct", issueId: match && (comparisons > 1 || outcome === "existing") ? match.id : null, reason: "Compared against the supplied current database inventory." };
-    },
-    brainStructured: async schema => schema.parse(Object.is(schema, brainSchemas.newsChoice)
-      ? { action: proposedAction, issueId: proposedId, reason: "This continuing condition deserves a sourced problem brief.", city: null, state: null, quote: null }
-      : { body: "CNN reports that residents still face unsafe water while repairs remain unfunded. What practical next step could help?", quote }),
+    judgeArticle: async () => { judgments++; if (!judgment) throw new Error("The judge should not run without an expected answer."); return { ...judgment, reason: "The shortlist was compared with this article.", matches: judgment.issueId ? [{ issueId: judgment.issueId, relation: "same" as const, reason: "Same underlying water problem." }] : [] }; },
     problemFromSources: async () => ({ key: "test", payload: { title: "Unsafe drinking water", question: "How can residents get safe water?", summary: quote, category: "Environment", whyNow: "Repairs remain unfunded.", rootCauses: "", evidence: [{ url: page.url, quote }], slug: "test" }, sources: [{ url: page.url, title: page.title, checkedAt: page.checkedAt }] }),
-    draftIdea: async () => { throw new Error("Unexpected idea"); }, reviewText: async () => true,
   };
   const event = { id: 10, entity_id: article.id } as BrainEvent;
-  return { committed, dependencies, counts: () => ({ comparisons, reloads }), run: () => handleNews(event, snapshot(initial), db, signal, async (kind, _key, payload) => { committed.push({ kind, payload }); return "item-1"; }, async () => { reloads++; return snapshot(fresh); }, dependencies) };
+  return { committed, dependencies, counts: () => ({ judgments, reloads }), run: () => handleNews(event, snapshot(initial), db, signal, async (kind, _key, payload) => { committed.push({ kind, payload }); return "item-1"; }, async () => { reloads++; return snapshot(fresh); }, dependencies) };
 }
 
-test("news creates a new sourced brief only after the final fresh-inventory check", async () => {
+test("news saves a draft only after the final fresh-inventory check", async () => {
   const h = harness([], []); const result = await h.run();
-  assert.equal(result.action, "new_problem"); assert.deepEqual(h.counts(), { comparisons: 2, reloads: 1 });
-  assert.equal(h.committed[0].kind, "problem"); assert.equal(h.committed[0].payload.newsCanonicalUrl, page.url);
+  assert.equal(result.action, "new_problem"); assert.deepEqual(h.counts(), { judgments: 0, reloads: 1 });
+  assert.equal(h.committed[0].kind, "problem"); assert.equal(h.committed[0].payload.draft, true);
+  assert.equal(h.committed[0].payload.newsCanonicalUrl, page.url);
+  assert.equal(result.review?.outcome, "new");
 });
 
-test("an unpublished duplicate blocks creation even when its title differs", async () => {
-  const h = harness([{ ...problem(5, "draft"), title: "Water from the tap is not safe" }], [], "existing");
-  assert.match((await h.run()).reason, /unpublished problem/); assert.equal(h.committed.length, 0);
+test("an unpublished duplicate is attached instead of creating another problem", async () => {
+  const h = harness([{ ...problem(5, "draft"), title: "Water from the tap is not safe" }], []);
+  const result = await h.run();
+  assert.equal(result.action, "attach"); assert.equal(h.committed.length, 1);
+  assert.equal(h.committed[0].kind, "research_update"); assert.equal(h.committed[0].payload.draft, true);
+  assert.equal(h.committed[0].payload.applySource, true); assert.equal(h.committed[0].payload.issueId, 5);
+  assert.equal(h.counts().judgments, 0);
 });
 
-test("a duplicate added during drafting receives a sourced update instead of a second problem", async () => {
+test("a duplicate added during drafting is attached instead of saving a second problem", async () => {
   const h = harness([], [problem(9)]); const result = await h.run();
-  assert.equal(result.action, "research_update"); assert.equal(h.committed.length, 1);
+  assert.equal(result.action, "attach"); assert.equal(h.committed.length, 1);
   assert.equal(h.committed[0].kind, "research_update"); assert.equal(h.committed[0].payload.issueId, 9);
-  assert.match(String(h.committed[0].payload.body), /Research update by SHP AI/);
+  assert.equal(h.committed[0].payload.draft, true); assert.equal(h.committed[0].payload.applySource, false);
+  assert.match(String(h.committed[0].payload.body), /Source noted by SHP AI/);
 });
 
-test("a draft added during research blocks the final problem insert", async () => {
-  const h = harness([], [problem(9, "draft")]);
-  assert.match((await h.run()).reason, /unpublished problem/); assert.equal(h.committed.length, 0);
+test("a draft added during research receives the article instead of a second problem", async () => {
+  const h = harness([], [problem(9, "draft")]); const result = await h.run();
+  assert.equal(result.action, "attach"); assert.equal(h.committed[0].payload.applySource, true);
+  assert.equal(h.committed[0].payload.issueId, 9); assert.equal(h.committed.filter(item => item.kind === "problem").length, 0);
 });
 
-test("unverified original articles and rejected harm assessments stop before matching or publication", async () => {
+test("unreadable articles and failed checks stop before a draft is saved", async () => {
   const unreadable = harness([], []); unreadable.dependencies.resolveNewsPage = async () => null;
-  assert.match((await unreadable.run()).reason, /publisher article/); assert.equal(unreadable.counts().comparisons, 0); assert.equal(unreadable.committed.length, 0);
+  assert.match((await unreadable.run()).reason, /could not be read/); assert.equal(unreadable.counts().judgments, 0); assert.equal(unreadable.committed.length, 0);
   const resolved = harness([], []); resolved.dependencies.assessNews = async () => ({ assessment: { ...assessment, ongoing: false }, supported: false });
-  assert.match((await resolved.run()).reason, /still ongoing/); assert.equal(resolved.counts().comparisons, 0); assert.equal(resolved.committed.length, 0);
+  const skipped = await resolved.run();
+  assert.equal(skipped.action, "ignore"); assert.equal(skipped.review?.outcome, "skip");
+  assert.equal(resolved.counts().judgments, 0); assert.equal(resolved.committed.length, 0);
+  assert.ok(skipped.review?.checks.some(check => check.id === "ongoing" && check.tone === "fail"));
 });
 
+test("a judge that says skip does not create a problem", async () => {
+  const h = harness([{ ...problem(5), geo_level: "country", state: null }], [], { outcome: "skip", issueId: null });
+  assert.equal((await h.run()).action, "ignore"); assert.equal(h.committed.length, 0); assert.equal(h.counts().judgments, 1);
+});
 
-test("an update or idea with no existing destination drafts a verified new brief instead of silently skipping", async () => {
-  for (const action of ["research_update", "idea"]) {
-    const h = harness([], [], "distinct", action, 999);
-    assert.equal((await h.run()).action, "new_problem");
-    assert.equal(h.committed[0].kind, "problem");
-    assert.deepEqual(h.counts(), { comparisons: 2, reloads: 1 });
-  }
-});
-test("a source update uses the semantic match even if the decision model omits or invents its ID", async () => {
-  for (const id of [null, 999]) {
-    const h = harness([problem(5)], [problem(5)], "existing", "research_update", id);
-    assert.equal((await h.run()).action, "research_update");
-    assert.equal(h.committed[0].payload.issueId, 5);
-    assert.equal(h.committed[0].kind, "research_update");
-  }
-});
-test("an explicit no-contribution decision is still honored after a distinct comparison", async () => {
-  const h = harness([], [], "distinct", "ignore");
-  assert.equal((await h.run()).action,"ignore");
-  assert.equal(h.committed.length,0);
+test("an attach judgment with an unknown id does not publish a new problem", async () => {
+  const h = harness([{ ...problem(5), geo_level: "country", state: null }], [], { outcome: "attach", issueId: 999 });
+  const result = await h.run();
+  assert.equal(result.action, "ignore");
+  assert.equal(h.committed.filter(item => item.kind === "problem").length, 0);
+  assert.equal(result.review?.matches.some(match => match.issueId === 5), true);
 });

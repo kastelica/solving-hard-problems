@@ -33,7 +33,7 @@ test("article extraction prioritizes publisher article and decodes typographic e
   assert.equal(sourcePassages([page])[0].quote,quote);
 });
 test("a failed initial quote can recover without bypassing the ongoing problem gates", async () => {
-  const assessment={concreteProblem:true,ongoing:true,relevant:true,problem:"Court services remain disrupted",affected:"Court users",harm:"Users cannot access some public services",reason:"The investigation and disruptions continue.",evidence:[{url:page.url,quote:"The article says some court services remain offline for users."}]};
+  const assessment={concreteProblem:true,ongoing:true,relevant:true,solvable:true,articleKind:"civic_problem",placeClear:true,geoLevel:"city",city:"San Diego",state:"California",country:"United States",tooVague:false,tooNarrow:false,topic:"court services",problem:"Court services remain disrupted",affected:"Court users",harm:"Users cannot access some public services",reason:"The investigation and disruptions continue.",evidence:[{url:page.url,quote:"The article says some court services remain offline for users."}]};
   let calls=0;
   const model: typeof brainStructured=async schema=>{ calls++;return schema.parse(calls===1?assessment:{supported:true,reason:"The source confirms ongoing disruption.",passages:[0]}); };
   const result=await assessNews(page,{geo_level:"city",city:"San Diego",state:"California",country:"United States"} as Target,signal,model);
