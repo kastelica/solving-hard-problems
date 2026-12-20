@@ -88,7 +88,9 @@ export async function recordNewsDraft(db: DraftDb, input: {
   let issueId = numberOrNull(input.payload.issueId);
   if (input.kind === "problem") {
     const proposal = proposalFromPayload(input.payload);
-    const row = draftIssueRow({ proposal, slug: String(input.payload.slug || draftSlug(proposal.title, input.key)), sources: input.sources, note: "Drafted by SHP AI from a news article. Hidden from the public site until an admin publishes it.", key: input.key });
+    const supplied = typeof input.payload.curationNote === "string" ? input.payload.curationNote.trim() : "";
+    const note = supplied || "Drafted by SHP AI from a news article. Hidden from the public site until an admin publishes it.";
+    const row = draftIssueRow({ proposal, slug: String(input.payload.slug || draftSlug(proposal.title, input.key)), sources: input.sources, note, key: input.key });
     const saved = await db.from("issues").insert(row).select("id").single();
     if (saved.error || !saved.data?.id) throw new Error("Could not save the draft problem.");
     issueId = Number(saved.data.id);

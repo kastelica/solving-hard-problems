@@ -1,11 +1,13 @@
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { loadAutomation } from "./service";
-import { decideArticleReview, proposalFromReading, shortlistRelatedProblems, stale, strongDuplicate, type ArticleProposal, type ArticleReview } from "./article-review";
-import { AI_AUTHOR, DAY, publicProblem, samePlace, targetPlace } from "./policy";
-import { brainStructured, draftIdea, draftMeeting, findMeeting, problemFromSources, researchProblem, sourceRefs } from "./research";
+import { decideArticleReview, proposalFromReading, reviewFromStrongMatch, shortlistRelatedProblems, stale, strongDuplicate, type ArticleProposal, type ArticleReview } from "./article-review";
+import { AI_AUTHOR, DAY, fingerprint, publicProblem, samePlace, targetPlace, verifyQuotes } from "./policy";
+import { categoryName } from "../categories";
+import { brainStructured, draftIdea, draftMeeting, findMeeting, researchProblem, sourceRefs } from "./research";
 import { resolveNewsPage } from "./news-source";
-import { articleTopicText, assessNews, judgeArticleRelation, signalsFromAssessment } from "./news-review";
+import { batchDisposition, modelFailure } from "./model-retry";
+import { articleTopicText, reviewNewsArticle, signalsFromAssessment, type ArticleRead } from "./news-review";
 import { reviewFailure } from "./console";
 
 type Db = ReturnType<SupabaseClient["schema"]>;
@@ -97,7 +99,7 @@ async function handleCommunity(event: BrainEvent, snapshot: Snapshot, db: Db, si
   return { ...choice, itemId };
 }
 
-const newsDependencies = { resolveNewsPage, assessNews, judgeArticle: judgeArticleRelation, problemFromSources };
+const newsDependencies = { resolveNewsPage, readArticle: reviewNewsArticle };
 
 export type NewsDecision = { action: string; reason: string; itemId: string | null; review?: ArticleReview | null; proposal?: ArticleProposal | null };
 
@@ -122,78 +124,75 @@ export async function handleNews(event: BrainEvent, snapshot: Snapshot, db: Db, 
   const publishedAt = String(article.published_at || "");
   const tooOld = Number.isFinite(Date.parse(publishedAt)) && now - Date.parse(publishedAt) > 14 * DAY;
   let page: Awaited<ReturnType<typeof resolveNewsPage>> = null;
-  let assessment: Awaited<ReturnType<typeof assessNews>>["assessment"] | null = null;
-  let quotesOk = false;
   if (!tooOld) {
     await progress("Opening the original publisher’s article.");
     page = await dependencies.resolveNewsPage(article, source.data!.feed_url || source.data!.url, signal);
     if (page && alreadyHandled(snapshot, article, target.id, page.url)) return { action: "ignore", reason: "This publisher article has already informed a contribution in this geography.", itemId: null, ...empty };
-    if (page) {
-      await progress("Checking whether this is a problem people could work on, and whether the place is clear.");
-      const reviewed = await dependencies.assessNews(page, target, signal);
-      assessment = reviewed.assessment;
-      quotesOk = reviewed.supported;
-    }
   }
-  const signals = signalsFromAssessment({ assessment, page, target, publishedAt, now, quotesOk });
-  await progress("Comparing the article with published problems and drafts that share a place and a topic.");
-  let shortlist = shortlistRelatedProblems({ topicText: articleTopicText(signals, `${article.title || ""} ${article.summary || ""}`), place: signals.place.geoLevel === "unclear" ? { geoLevel: target.geo_level, city: target.city, state: target.state, country: target.country, label: targetPlace(target) } : signals.place, inventory: snapshot.problems });
-  const precheck = decideArticleReview({ signals, shortlist: [], judgment: null, sourceUrl: null, sourceTitle: null });
-  const blocked = !signals.readable || stale(signals) || precheck.checks.some((item) => item.id !== "related" && item.tone === "fail");
-  const judgment = blocked || !shortlist.length || shortlist.some(strongDuplicate) ? null : await dependencies.judgeArticle({ signals, headline: String(article.title || ""), shortlist, signal });
-  let review = decideArticleReview({ signals, shortlist, judgment, sourceUrl: page?.url || article.url, sourceTitle: page?.title || article.title });
   const sourceUrl = page?.url || String(article.url);
   const sourceTitle = page?.title || String(article.title || "Source");
-  let proposal = proposalFromReading({ signals, target, sourceUrl, sourceTitle });
+  const comparePlace = { geoLevel: target.geo_level, city: target.city, state: target.state, country: target.country, label: targetPlace(target) };
+  let shortlist = shortlistRelatedProblems({ topicText: `${article.title || ""} ${article.summary || ""} ${page?.text.slice(0, 2000) || ""}`, place: comparePlace, inventory: snapshot.problems });
+  const strong = page && !tooOld ? shortlist.find(strongDuplicate) : undefined;
+  let read: ArticleRead | null = null;
+  let quotesOk = false;
+  let signals = signalsFromAssessment({ assessment: null, page, target, publishedAt, now, quotesOk: false });
+  let review: ArticleReview;
+  if (!page || tooOld) {
+    review = decideArticleReview({ signals, shortlist, judgment: null, sourceUrl, sourceTitle });
+  } else if (strong) {
+    await progress("The place and wording already match an existing problem, so this article was not sent to the model.");
+    review = reviewFromStrongMatch({ hit: strong, shortlist, sourceUrl, sourceTitle });
+  } else {
+    await progress("Reading this article once for the problem, the place, and any matching problem.");
+    read = await dependencies.readArticle({ page, target, shortlist, signal });
+    const evidence = read.evidence.filter((item) => item.quote.trim().length >= 35).slice(0, 4);
+    quotesOk = verifyQuotes(evidence, [page]);
+    signals = signalsFromAssessment({ assessment: { ...read, evidence }, page, target, publishedAt, now, quotesOk });
+    const place = signals.place.geoLevel === "unclear" ? comparePlace : signals.place;
+    shortlist = shortlistRelatedProblems({ topicText: articleTopicText(signals, String(article.title || "")), place, inventory: snapshot.problems });
+    review = decideArticleReview({ signals, shortlist, judgment: { outcome: read.outcome, issueId: read.issueId, reason: read.matchReason || read.reason, matches: read.matches }, sourceUrl, sourceTitle });
+  }
+  let proposal = proposalFromReading({ signals, target, sourceUrl, sourceTitle, title: read?.title, question: read?.question, summary: read?.summary, category: read?.category ? categoryName(read.category) : undefined, whyNow: read?.whyNow, rootCauses: read?.rootCauses });
   const key = `react:${event.id}`;
   const base = { newsUrl: article.url, newsCanonicalUrl: page?.url || article.url, newsTargetId: target.id, newsArticleId: article.id, draft: true, sourceUrl, sourceTitle };
+  const attach = async (issueId: number, reason: string, appliedReview: ArticleReview) => {
+    const problem = snapshot.problems.find((item) => item.id === issueId);
+    if (!problem) return { action: "ignore", reason: "The matched problem is no longer available.", itemId: null, review: appliedReview, proposal };
+    const note = sourceNote(source.data!.name, String(article.title || "Untitled"), reason);
+    const applySource = !publicProblem(problem);
+    const itemId = await commit("research_update", key, { ...base, attach: true, applySource, issueId: problem.id, note, body: note, title: `Source for ${problem.title}`, review: { ...appliedReview, applied: applySource } }, page ? sourceRefs([page]) : [{ url: sourceUrl, title: sourceTitle, checkedAt: new Date(now).toISOString() }], target.id);
+    return { action: "attach", reason, itemId, review: { ...appliedReview, applied: applySource }, proposal };
+  };
 
-  if (review.outcome === "skip" || !review.issueId && review.outcome === "attach") {
+  if (review.outcome === "skip" || (!review.issueId && review.outcome === "attach")) {
     if (review.outcome === "attach") review = { ...review, outcome: "skip", reason: "The matched problem is no longer available." };
     return { action: "ignore", reason: review.reason, itemId: null, review, proposal };
   }
-  if (review.outcome === "attach" && review.issueId) {
-    const problem = snapshot.problems.find((item) => item.id === review.issueId);
-    if (!problem) return { action: "ignore", reason: "The matched problem is no longer available.", itemId: null, review, proposal };
-    const note = sourceNote(source.data!.name, String(article.title || "Untitled"), review.reason);
-    const applySource = !publicProblem(problem);
-    await progress(applySource ? `Adding the article to the draft “${problem.title}”.` : `This matches “${problem.title}”. It is held for you to attach, and the public problem is left unchanged.`);
-    const itemId = await commit("research_update", key, { ...base, attach: true, applySource, issueId: problem.id, note, body: note, title: `Source for ${problem.title}`, review: { ...review, applied: applySource } }, page ? sourceRefs([page]) : [{ url: sourceUrl, title: sourceTitle, checkedAt: new Date(now).toISOString() }], target.id);
-    return { action: "attach", reason: review.reason, itemId, review: { ...review, applied: applySource }, proposal };
-  }
-
-  if (!page) return { action: "ignore", reason: review.reason || "The original article could not be read, so no draft was saved.", itemId: null, review, proposal };
-  await progress("Drafting a problem from the article. It will stay a draft until you publish it.");
-  const found = await dependencies.problemFromSources(target, [...new Set([...snapshot.problems.filter((item) => samePlace(item, target)).map((item) => item.title), ...shortlist.map((hit) => hit.problem.title)])], [page], signal);
-  if (!found) {
+  if (review.outcome === "attach" && review.issueId) return attach(review.issueId, review.reason, review);
+  if (!page || !quotesOk || proposal.title.trim().length < 8 || proposal.question.trim().length < 15 || proposal.summary.trim().length < 40) {
     review = { ...review, outcome: "skip", reason: "A new draft was not saved because the brief could not be checked against the article." };
     return { action: "ignore", reason: review.reason, itemId: null, review, proposal };
   }
   await progress("Checking the finished draft against the latest problems, including drafts.");
   snapshot = await reload();
   if (alreadyHandled(snapshot, article, target.id, page.url)) return { action: "ignore", reason: "This article was handled while its brief was being drafted.", itemId: null, review, proposal };
-  shortlist = shortlistRelatedProblems({ topicText: `${articleTopicText(signals, String(article.title || ""))} ${found.payload.title} ${found.payload.question} ${found.payload.summary}`, place: signals.place, inventory: snapshot.problems });
-  const again = decideArticleReview({ signals, shortlist, judgment: null, sourceUrl, sourceTitle });
-  if (again.outcome === "attach" && again.issueId) {
-    const problem = snapshot.problems.find((item) => item.id === again.issueId);
-    if (problem) {
-      const note = sourceNote(source.data!.name, String(article.title || "Untitled"), again.reason);
-      const applySource = !publicProblem(problem);
-      const itemId = await commit("research_update", key, { ...base, attach: true, applySource, issueId: problem.id, note, body: note, title: `Source for ${problem.title}`, review: { ...again, applied: applySource } }, sourceRefs([page]), target.id);
-      return { action: "attach", reason: again.reason, itemId, review: { ...again, applied: applySource }, proposal };
-    }
-  }
-  proposal = proposalFromReading({ signals, target, sourceUrl, sourceTitle, title: found.payload.title, question: found.payload.question, summary: found.payload.summary, category: found.payload.category, whyNow: found.payload.whyNow, rootCauses: found.payload.rootCauses });
-  const itemId = await commit("problem", key, { ...found.payload, ...base, geoLevel: proposal.geoLevel, city: proposal.city, state: proposal.state, country: proposal.country, review }, found.sources, target.id);
+  const againList = shortlistRelatedProblems({ topicText: `${proposal.title} ${proposal.question} ${proposal.summary}`, place: signals.place.geoLevel === "unclear" ? comparePlace : signals.place, inventory: snapshot.problems });
+  const again = decideArticleReview({ signals, shortlist: againList, judgment: null, sourceUrl, sourceTitle });
+  if (again.outcome === "attach" && again.issueId) return attach(again.issueId, again.reason, again);
+  const slug = `${proposal.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "problem"}-${fingerprint(target.id, proposal.title).slice(0, 8)}`;
+  const itemId = await commit("problem", key, { ...proposal, slug, evidence: read?.evidence ?? [], ...base, review }, sourceRefs([page]), target.id);
   return { action: "new_problem", reason: review.reason, itemId, review, proposal };
 }
 
 export async function processBrain(input: { db: Db; runId: string; snapshot: Snapshot; reload: () => Promise<Snapshot>; signal: AbortSignal; commit: Commit; remaining: () => number; deadline: number; notes: string[] }) {
   const { db, runId, signal, notes } = input;
-  if (input.remaining() <= 0) return;
+  if (input.remaining() <= 0) return { rateLimited: false };
   const claimed = await db.rpc("brain_claim_events", { p_run_id: runId, p_limit: Math.min(5, input.remaining()) });
   if (claimed.error) throw new Error("Could not claim AI signals. Apply migration shp_011_ai_brain.sql.");
-  for (const event of (claimed.data ?? []) as BrainEvent[]) {
+  const events = (claimed.data ?? []) as BrainEvent[];
+  for (let index = 0; index < events.length; index++) {
+    const event = events[index];
     if (input.remaining() <= 0 || Date.now() >= input.deadline || signal.aborted) {
       await db.from("brain_events").update({ status: "pending", claim_run: null }).eq("id", event.id).eq("claim_run", runId); continue;
     }
@@ -219,8 +218,19 @@ export async function processBrain(input: { db: Db; runId: string; snapshot: Sna
       if (saved.error) throw new Error("Could not record the AI decision.");
       if (decision.itemId) input.snapshot = await input.reload();
     } catch (error) {
-      await db.from("brain_events").update({ status: event.attempts >= 3 ? "failed" : "pending", claim_run: null, decision: null, error: reviewFailure(error) }).eq("id", event.id).eq("claim_run", runId);
+      const disposition = batchDisposition(modelFailure(error));
+      if (disposition === "requeue-batch") {
+        for (const waiting of events.slice(index)) {
+          const released = await db.from("brain_events").update({ status: "pending", claim_run: null, decision: null, attempts: Math.max(0, waiting.attempts - 1), error: waiting.id === event.id ? reviewFailure(error) : null }).eq("id", waiting.id).eq("claim_run", runId);
+          if (released.error) notes.push(`Article ${waiting.id} could not be returned to the queue.`);
+        }
+        notes.push(reviewFailure(error));
+        return { rateLimited: true };
+      }
+      const failed = disposition === "fail-item" || event.attempts >= 3;
+      await db.from("brain_events").update({ status: failed ? "failed" : "pending", claim_run: null, decision: null, error: reviewFailure(error) }).eq("id", event.id).eq("claim_run", runId);
       notes.push(`AI signal ${event.id} could not be completed.`);
     }
   }
+  return { rateLimited: false };
 }
