@@ -6,6 +6,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 const LINKS = [
   { href: "/admin", label: "Overview" },
   { href: "/admin/problems", label: "Problems" },
+  { href: "/admin/problems?view=drafts", label: "Drafts" },
   { href: "/admin/goals", label: "Goal proposals" },
   { href: "/admin/problems/new", label: "Add problem", sub: true },
   { href: "/admin/sourcing", label: "AI Sourcing" },
@@ -40,13 +41,15 @@ export function AdminNav() {
   const pathname = usePathname();
   const params = useSearchParams();
   const social = pathname.startsWith("/admin/promote") && params.get("tab") === "social";
-  const main = LINKS.find((link) => current(pathname, link.href))?.href;
+  const drafts = pathname.startsWith("/admin/problems") && params.get("view") === "drafts";
+  const main = drafts ? "/admin/problems?view=drafts" : LINKS.find((link) => current(pathname, link.href))?.href;
   return <AdminNavLinks here={{ main, outreach: pathname.startsWith("/admin/promote") && !social, social }} />;
 }
 
 function current(pathname: string, href: string) {
   if (href === "/admin") return pathname === "/admin";
   if (href === "/admin/problems/new") return pathname === "/admin/problems/new";
+  if (href === "/admin/problems?view=drafts") return false;
   if (href === "/admin/problems") return pathname === "/admin/problems" || /^\/admin\/problems\/\d+\/edit$/.test(pathname);
   if (href === "/admin/goals") return pathname.startsWith("/admin/goals");
   if (href === "/admin/sourcing") return pathname.startsWith("/admin/sourcing");

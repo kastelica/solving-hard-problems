@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getViewer } from "@/lib/auth";
+import { countDraftProblems } from "@/lib/draft-problems";
 import { AdminNav, AdminNavLinks } from "./nav";
 
 export const dynamic = "force-dynamic";
@@ -11,6 +12,7 @@ export const metadata: Metadata = { robots: { index: false, follow: false } };
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const viewer = await getViewer();
+  const draftCount = viewer?.role === "admin" ? await countDraftProblems() : null;
   if (!viewer) redirect("/login?next=/admin");
   if (viewer.role !== "admin") {
     return (
@@ -34,6 +36,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         <Link href="/admin">Overview</Link>
         <Link href="/admin/subscribers">Subscribers</Link>
         <Link href="/admin/problems">Problems</Link>
+        <Link href="/admin/problems?view=drafts">Drafts{draftCount ? ` (${draftCount})` : ""}</Link>
         <Link href="/admin/goals">Goal proposals</Link>
         <Link href="/admin/sourcing">AI Sourcing</Link>
         <Link href="/admin/ai">SHP AI</Link>

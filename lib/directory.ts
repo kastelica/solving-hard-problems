@@ -1,4 +1,5 @@
 import { unstable_cache } from "next/cache";
+import { PUBLIC_DIRECTORY_TAG } from "./revalidate-public";
 import { geoBadge } from "./geo";
 import {
   directoryTitle,
@@ -26,7 +27,7 @@ export const DIRECTORY_REVALIDATE = 60;
 export const loadDirectory = unstable_cache(
   async () => (await loadCommunity()).data,
   ["shp-public-directory"],
-  { revalidate: DIRECTORY_REVALIDATE },
+  { revalidate: DIRECTORY_REVALIDATE, tags: [PUBLIC_DIRECTORY_TAG] },
 );
 
 export type Crumb = { label: string; href?: string };

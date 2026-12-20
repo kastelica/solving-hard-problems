@@ -2,6 +2,7 @@ import { CATEGORIES, categoryName, categoryOptions } from "./categories";
 import { applyGeoLevel, geoCaption, isGeoLevel, legacyScope, placeLabelFromGeo, type GeoLevel } from "./geo";
 import { imageColumns } from "./images/credit";
 import { isHttpsPhoto } from "./photos";
+import { revalidatePublicProblems } from "./revalidate-public";
 import { supabaseAdmin } from "./repository";
 import { coerceChatType, coerceFormat, coercePostKind, coerceStartsAt, finiteOrNull, locationKind, manualFieldErrors, positiveInt, problemRecord, titleWarning, type ProblemDraftInput } from "./sourcing-payload";
 
@@ -32,7 +33,7 @@ export type PromoPost = {
 };
 
 const ISSUE_CURATION_COLUMNS =
-  "id, title, category, summary, scope, site_scope, place_label, region_detail, question, featured, featured_rank, image_url, image_alt, image_credit, image_license, image_source_url, image_provider, geo_level, city, state, country";
+  "id, title, category, summary, status, scope, site_scope, place_label, region_detail, question, featured, featured_rank, image_url, image_alt, image_credit, image_license, image_source_url, image_provider, geo_level, city, state, country";
 
 function shp() {
   const client = supabaseAdmin();
@@ -586,6 +587,7 @@ export async function saveManualProblem(input: ProblemDraftInput, id?: number) {
   if (!id) {
     const created = await insertProblem(db, record);
     if (!created.saved) return created;
+    refreshPublished(created.id, created.slug, String(record.status ?? ""));
     return { ...created, warning };
   }
   const existing = await db.from("issues").select("id, slug").eq("id", id).maybeSingle();
@@ -594,7 +596,14 @@ export async function saveManualProblem(input: ProblemDraftInput, id?: number) {
   const { data, error } = await db.from("issues").update({ ...editorialUpdate(record), slug }).eq("id", id).select("id, slug").maybeSingle();
   if (error || !data) return { saved: false as const, error: error?.message ?? "Could not save the problem." };
   await syncProblemPin(db, id, record);
+  refreshPublished(id, String(data.slug), String(record.status ?? ""));
   return { saved: true as const, id, slug: String(data.slug), warning };
+}
+
+function refreshPublished(id: number, slug: string | null, status: string) {
+  if (status !== "published") return;
+  try { revalidatePublicProblems([`/problems/${id}`, ...(slug ? [`/problems/${slug}`] : [])]); }
+  catch { /* The problem is already saved. A later request refreshes the public pages. */ }
 }
 
 /** Ideas live on shp.posts (kind 3) plus shp.plans. There is no shp.ideas table. */
