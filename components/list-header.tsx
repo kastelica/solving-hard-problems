@@ -1,7 +1,7 @@
 "use client";
 
 import { Search, SlidersHorizontal } from "lucide-react";
-import { ReactNode, useEffect, useId, useRef, useState } from "react";
+import { ReactNode, Ref, RefObject, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { GeoLevel } from "@/lib/geo";
 
@@ -27,48 +27,79 @@ export function SheetField({ label, children }: { label: string; children: React
   );
 }
 
-export function ListHeader({
-  desktop,
-  title,
-  lede,
-  actions,
-  query,
-  onQuery,
-  searchLabel,
-  chips,
-  onClear,
-  countLabel,
-  views,
-  view,
-  onView,
-  viewLabel = "Layout",
-  filters,
-  sheetExtra,
+export function FiltersButton({
+  count,
+  expanded,
+  controls,
+  onClick,
+  buttonRef,
 }: {
-  desktop: ReactNode;
-  title: string;
-  lede?: ReactNode;
-  actions: ReactNode;
-  query: string;
-  onQuery: (query: string) => void;
-  searchLabel: string;
-  chips: FilterChip[];
-  onClear: () => void;
-  countLabel: string;
-  views: { id: string; label: string }[];
-  view: string;
-  onView: (id: string) => void;
-  viewLabel?: string;
-  filters: ReactNode;
-  sheetExtra?: ReactNode;
+  count: number;
+  expanded: boolean;
+  controls: string;
+  onClick: () => void;
+  buttonRef?: Ref<HTMLButtonElement>;
 }) {
-  const [open, setOpen] = useState(false);
-  const triggerRef = useRef<HTMLButtonElement>(null);
+  return (
+    <button
+      ref={buttonRef}
+      type="button"
+      className="listFiltersBtn"
+      aria-expanded={expanded}
+      aria-controls={controls}
+      aria-label={count ? `Filters, ${count} active` : "Filters"}
+      onClick={onClick}
+    >
+      <SlidersHorizontal aria-hidden />
+      Filters
+      {count > 0 ? (
+        <span className="filterCount" aria-hidden="true">
+          {count}
+        </span>
+      ) : null}
+    </button>
+  );
+}
+
+export function FilterChips({ chips }: { chips: FilterChip[] }) {
+  if (!chips.length) return null;
+  return (
+    <ul className="listChips">
+      {chips.map((chip) => (
+        <li key={chip.id}>
+          <button type="button" className="listChip" aria-label={`Remove ${chip.label}`} onClick={chip.onRemove}>
+            <span>{chip.label}</span>
+            <span aria-hidden="true">×</span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function FilterSheet({
+  open,
+  onClose,
+  triggerRef,
+  sheetId,
+  showClear,
+  onClear,
+  children,
+  extra,
+}: {
+  open: boolean;
+  onClose: () => void;
+  triggerRef: RefObject<HTMLButtonElement | null>;
+  sheetId: string;
+  showClear: boolean;
+  onClear: () => void;
+  children: ReactNode;
+  extra?: ReactNode;
+}) {
   const panelRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
-  const sheetId = useId();
-  const closeRef = useRef(() => setOpen(false));
-  closeRef.current = () => setOpen(false);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
 
   useEffect(() => {
     const media = window.matchMedia("(min-width: 768px)");
@@ -111,35 +142,73 @@ export function ListHeader({
       document.removeEventListener("keydown", onKey);
       triggerRef.current?.focus();
     };
-  }, [open]);
+  }, [open, triggerRef]);
 
+  if (!open || typeof document === "undefined") return null;
+  return createPortal(
+    <div className="listFilterRoot">
+      <div className="listFilterBackdrop" onClick={() => closeRef.current()} />
+      <div ref={panelRef} id={sheetId} className="filterSheet" role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}>
+        <div className="filterSheetHead">
+          <h2 id={titleId}>Filters</h2>
+          <div className="listSheetActions">
+            {showClear ? (
+              <button type="button" className="listClear" onClick={onClear}>
+                Clear
+              </button>
+            ) : null}
+            <button type="button" onClick={() => closeRef.current()}>
+              Close
+            </button>
+          </div>
+        </div>
+        <div className="listSheetFields">{children}</div>
+        {extra ? <div className="listSheetExtra">{extra}</div> : null}
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+export function ListHeader({
+  desktop,
+  title,
+  lede,
+  actions,
+  query,
+  onQuery,
+  searchLabel,
+  chips,
+  onClear,
+  countLabel,
+  views,
+  view,
+  onView,
+  viewLabel = "Layout",
+  filters,
+  sheetExtra,
+}: {
+  desktop: ReactNode;
+  title: string;
+  lede?: ReactNode;
+  actions: ReactNode;
+  query: string;
+  onQuery: (query: string) => void;
+  searchLabel: string;
+  chips: FilterChip[];
+  onClear: () => void;
+  countLabel: string;
+  views: { id: string; label: string }[];
+  view: string;
+  onView: (id: string) => void;
+  viewLabel?: string;
+  filters: ReactNode;
+  sheetExtra?: ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const sheetId = useId();
   const count = chips.length;
-  const sheet =
-    open && typeof document !== "undefined"
-      ? createPortal(
-          <div className="listFilterRoot">
-            <div className="listFilterBackdrop" onClick={() => closeRef.current()} />
-            <div ref={panelRef} id={sheetId} className="filterSheet" role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}>
-              <div className="filterSheetHead">
-                <h2 id={titleId}>Filters</h2>
-                <div className="listSheetActions">
-                  {count > 0 ? (
-                    <button type="button" className="listClear" onClick={onClear}>
-                      Clear
-                    </button>
-                  ) : null}
-                  <button type="button" onClick={() => closeRef.current()}>
-                    Close
-                  </button>
-                </div>
-              </div>
-              <div className="listSheetFields">{filters}</div>
-              {sheetExtra ? <div className="listSheetExtra">{sheetExtra}</div> : null}
-            </div>
-          </div>,
-          document.body,
-        )
-      : null;
 
   return (
     <>
@@ -156,36 +225,9 @@ export function ListHeader({
             <span className="sr">{searchLabel}</span>
             <input value={query} placeholder={searchLabel} aria-label={searchLabel} onChange={(event) => onQuery(event.target.value)} />
           </label>
-          <button
-            ref={triggerRef}
-            type="button"
-            className="listFiltersBtn"
-            aria-expanded={open}
-            aria-controls={sheetId}
-            aria-label={count ? `Filters, ${count} active` : "Filters"}
-            onClick={() => setOpen(true)}
-          >
-            <SlidersHorizontal aria-hidden />
-            Filters
-            {count > 0 ? (
-              <span className="filterCount" aria-hidden="true">
-                {count}
-              </span>
-            ) : null}
-          </button>
+          <FiltersButton count={count} expanded={open} controls={sheetId} onClick={() => setOpen(true)} buttonRef={triggerRef} />
         </div>
-        {count > 0 ? (
-          <ul className="listChips">
-            {chips.map((chip) => (
-              <li key={chip.id}>
-                <button type="button" className="listChip" aria-label={`Remove ${chip.label}`} onClick={chip.onRemove}>
-                  <span>{chip.label}</span>
-                  <span aria-hidden="true">×</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        ) : null}
+        <FilterChips chips={chips} />
         <div className="listMeta">
           <strong className="listCount">{countLabel}</strong>
           <div className="segment" role="group" aria-label={viewLabel}>
@@ -197,7 +239,9 @@ export function ListHeader({
           </div>
         </div>
       </div>
-      {sheet}
+      <FilterSheet open={open} onClose={() => setOpen(false)} triggerRef={triggerRef} sheetId={sheetId} showClear={count > 0} onClear={onClear} extra={sheetExtra}>
+        {filters}
+      </FilterSheet>
     </>
   );
 }

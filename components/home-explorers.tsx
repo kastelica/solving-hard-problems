@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type ReactNode } from "react";
+import { useId, useRef, useState, type ReactNode } from "react";
 import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
 import { useGoals } from "@/lib/goals-client";
 import { compareIssues } from "@/lib/model";
@@ -14,6 +14,8 @@ import { CategoryLink } from "./browse-links";
 import { CoverFrame } from "./problem-photo";
 import { GeoLabel } from "./geo-label";
 import { GoalCard } from "./goals/goals-view";
+import { GeoLevelPills } from "./geo-filters";
+import { FilterChips, FilterSheet, FiltersButton, GEO_FILTER_LABEL, SheetField, type FilterChip } from "./list-header";
 
 const GEOGRAPHIES = [["all", "All"], ["city", "City"], ["state", "State"], ["country", "Country"], ["global", "Global"]] as const;
 type Geography = (typeof GEOGRAPHIES)[number][0];
@@ -39,6 +41,34 @@ function Controls<T extends string>({ kind, tabs, sort, geo, onSort, onGeo, chil
       </div>
     </div>
     {children}
+  </div>;
+}
+
+function PhoneExplore<T extends string>({ kind, tabs, sort, onSort, geo, onGeo, views, view, onView }: {
+  kind: string; tabs: readonly (readonly [T, string])[]; sort: T; geo: Geography;
+  onSort: (value: T) => void; onGeo: (value: Geography) => void;
+  views?: readonly string[]; view?: string; onView?: (value: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const sheetId = useId();
+  const chips: FilterChip[] = geo === "all" ? [] : [{ id: "geo", label: GEO_FILTER_LABEL[geo], onRemove: () => onGeo("all") }];
+  return <div className="homePhoneControls">
+    <div className="homePhoneSort" role="group" aria-label={`Sort ${kind}`}>
+      {tabs.map(([value, label]) => <button key={value} type="button" aria-pressed={sort === value} onClick={() => onSort(value)}>{label}</button>)}
+    </div>
+    <div className="homePhoneTools">
+      <FiltersButton count={chips.length} expanded={open} controls={sheetId} onClick={() => setOpen(true)} buttonRef={triggerRef} />
+      <FilterChips chips={chips} />
+      {views && onView ? <div className="segment" role="group" aria-label={`${kind === "problems" ? "Problem" : "Goal"} layout`}>
+        {views.map(value => <button key={value} type="button" aria-pressed={view === value} onClick={() => onView(value)}>{value}</button>)}
+      </div> : null}
+    </div>
+    <FilterSheet open={open} onClose={() => setOpen(false)} triggerRef={triggerRef} sheetId={sheetId} showClear={chips.length > 0} onClear={() => onGeo("all")}>
+      <SheetField label="Geography">
+        <GeoLevelPills level={geo} onLevel={onGeo} />
+      </SheetField>
+    </FilterSheet>
   </div>;
 }
 
@@ -84,9 +114,12 @@ export function HomeProblems({ issues }: { issues: Issue[] }) {
   const params = new URLSearchParams(); if (geo !== "all") params.set("geo", geo);
   return <section className="wrap featuredShelf homeProblems" aria-labelledby="featured-heading">
     <div className="between featuredHead"><h2 id="featured-heading" aria-live="polite">{title}</h2><Link href={`/problems${params.size ? `?${params}` : ""}`} className="textLink">Explore all <ArrowRight aria-hidden /></Link></div>
-    <Controls kind="problems" tabs={PROBLEM_SORTS} sort={sort} geo={geo} onSort={value => { setSort(value); setPage(0); }} onGeo={value => { setGeo(value); setPage(0); }}>
-      <div className="homeLayout" role="group" aria-label="Problem layout">{["Cards", "List"].map(value => <button key={value} type="button" aria-pressed={layout === value} onClick={() => setLayout(value)}>{value}</button>)}</div>
-    </Controls>
+    <PhoneExplore kind="problems" tabs={PROBLEM_SORTS} sort={sort} geo={geo} onSort={value => { setSort(value); setPage(0); }} onGeo={value => { setGeo(value); setPage(0); }} views={["Cards", "List"]} view={layout} onView={setLayout} />
+    <div className="homeWideControls">
+      <Controls kind="problems" tabs={PROBLEM_SORTS} sort={sort} geo={geo} onSort={value => { setSort(value); setPage(0); }} onGeo={value => { setGeo(value); setPage(0); }}>
+        <div className="homeLayout" role="group" aria-label="Problem layout">{["Cards", "List"].map(value => <button key={value} type="button" aria-pressed={layout === value} onClick={() => setLayout(value)}>{value}</button>)}</div>
+      </Controls>
+    </div>
     {rows.length ? <div className={`featuredGrid${layout === "List" ? " homeProblemList" : ""}`} key={`${sort}-${geo}-${index}`}>
       {rows.slice(index * 6, index * 6 + 6).map((issue, i) => <HomeProblemCard key={issue.id} issue={issue} priority={sort === "featured" && geo === "all" && index === 0 && i === 0} list={layout === "List"} />)}
     </div> : <div className="homeExploreEmpty"><p>No {sort === "featured" ? "featured " : ""}{geo === "all" ? "" : `${geo} `}problems in this view.</p><button type="button" className="textLink" onClick={() => { setSort("newest"); setGeo("all"); setPage(0); }}>Browse the newest problems →</button></div>}
@@ -105,10 +138,15 @@ export function HomeGoalExplorer({ issues }: { issues: Issue[] }) {
   const scope = geo === "all" ? "" : `${geo} `;
   const subject = scope ? `${scope[0].toUpperCase()}${scope.slice(1)}goals` : "Goals";
   const title = sort === "newest" ? `Newest ${scope}goals` : sort === "support" ? `${subject} that need support` : `Explore ${scope}goals`;
+  const hint = sort === "active" ? "Shared outcomes with ideas, actions and results to build on." : sort === "support" ? "Goals with fewer support votes come first. Open one to weigh in or help." : "The latest approved goals from the community.";
   return <section className="homeGoals" aria-labelledby="home-goals-heading">
     <div className="between"><h2 id="home-goals-heading" aria-live="polite">{title}</h2><Link href="/goals" className="textLink">Explore all <ArrowRight aria-hidden /></Link></div>
-    <Controls kind="goals" tabs={GOAL_SORTS} sort={sort} geo={geo} onSort={value => { setSort(value); setPage(0); }} onGeo={value => { setGeo(value); setPage(0); }} />
-    <p className="homeGoalsHint">{sort === "active" ? "Shared outcomes with ideas, actions and results to build on." : sort === "support" ? "Goals with fewer support votes come first. Open one to weigh in or help." : "The latest approved goals from the community."}</p>
+    <p className="homePhoneHint">{hint}</p>
+    <PhoneExplore kind="goals" tabs={GOAL_SORTS} sort={sort} geo={geo} onSort={value => { setSort(value); setPage(0); }} onGeo={value => { setGeo(value); setPage(0); }} />
+    <div className="homeWideControls">
+      <Controls kind="goals" tabs={GOAL_SORTS} sort={sort} geo={geo} onSort={value => { setSort(value); setPage(0); }} onGeo={value => { setGeo(value); setPage(0); }} />
+    </div>
+    <p className="homeGoalsHint">{hint}</p>
     {catalog.error ? <p role="alert">{catalog.error} <button className="textLink" onClick={() => void catalog.refresh()}>Retry</button></p> : !catalog.ready ? <p role="status">Loading goals…</p> : rows.length ? <div className="homeGoalList">{rows.slice(index * 4, index * 4 + 4).map(goal => <GoalCard key={goal.id} goal={goal} />)}</div> : <div className="homeExploreEmpty"><p>No approved goals in this area yet.</p><Link className="textLink" href="/goals?propose=1">Propose a goal →</Link></div>}
     {catalog.ready && !catalog.error ? <Pager kind="Goal" page={index} pages={pages} total={rows.length} onPage={setPage} /> : null}
   </section>;
