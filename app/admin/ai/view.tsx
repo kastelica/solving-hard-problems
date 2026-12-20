@@ -8,7 +8,8 @@ import type { NewsPreview } from "@/lib/automation/preview";
 import { activityFilters, activityLabels, consoleState, waitingReason, type ActivityFilter } from "@/lib/automation/console";
 import { AutomationDesk } from "../automation/desk";
 import { newsPresets } from "@/lib/automation/news-catalog";
-import { AutoPanel } from "./auto-panel";
+import { RunSummary } from "./auto-panel";
+import { ReviewQueue } from "./review-queue";
 import { ArticleReviewCard, proposalFromDecision, reviewFromDecision } from "./review-panel";
 import styles from "./view.module.css";
 
@@ -93,17 +94,27 @@ export function BrainView({ initial, automation }: { initial: Brain; automation:
     if (!reviewStarted.current || working) return;
     const done = brain.recentNews.some((event) => event.finished_at && Date.parse(event.finished_at) >= (reviewStarted.current || 0));
     if (!done) return;
-    document.getElementById("latest-review")?.scrollIntoView({ block: "start" });
+    document.getElementById("last-run")?.scrollIntoView({ block: "start" });
     reviewStarted.current = null;
   }, [working, brain.recentNews]);
   const showPreview = () => { setTab("overview"); setFocusPreview(true); };
   const latestFinished = brain.runs.find(r => r.finished_at);
   const activeEvent = brain.active.find(e => e.decision?.action === "reviewing") || brain.active[0];
+  const lastRun = brain.auto.runs[0] ?? null;
   return <section className={styles.brain}>
     <header className={styles.header}>
-      <div><h1>SHP <em>AI</em></h1><p>Find real problems. Build on existing work. Help people take the next step.</p></div>
-      <div className={styles.health}><span data-working={working && brain.settings.enabled} />{brain.settings.enabled ? working ? "Review in progress" : "Publishing allowed" : "Publishing paused"}<small>{brain.counts.today} / {brain.settings.daily_limit} new items used today · UTC</small></div>
+      <div><h1>SHP <em>AI</em></h1><p>Keeps every problem moving: finds new problems in the news and drafts ideas, goals, meetings, and comments for you to approve.</p></div>
     </header>
+    <div className={styles.topBar}>
+      <Link href="/admin/problems?view=drafts">Problem drafts{brain.draftCount ? ` (${brain.draftCount})` : ""}</Link>
+      {brain.auto.ready ? <label className={styles.switch}><input type="checkbox" checked={brain.auto.enabled} disabled={disabled} onChange={(event) => void act({ action: "auto", enabled: event.target.checked }, event.target.checked ? "Auto is on." : "Auto is off.")} /> Auto</label> : <span>Auto needs migration shp_013.</span>}
+      <button type="button" className="primary" disabled={!brain.auto.ready || !brain.auto.enabled || disabled} onClick={() => void act({ action: "autoRun" }, "Run started.")}>{busy ? "Running…" : "Run now"}</button>
+      <span className={styles.small}>Every 6 hours.</span>
+    </div>
+    <ReviewQueue items={brain.queue ?? []} busy={disabled} onAct={(body, message) => void act(body, message)} />
+    <RunSummary run={lastRun} />
+    <details className={styles.setupHelp}>
+      <summary>Setup</summary>
     <section className={styles.operating} data-mode={state.mode} aria-label="Current AI status">
       <div><h2>{state.title}</h2><p>{state.description}</p><small>{offline ? "Status could not refresh. " : "Status refreshes every 15 seconds. "}Last checked {date(brain.refreshedAt)}.</small></div>
       <div className={styles.operatingActions}>{brain.settings.enabled ? <button className="primary" disabled={disabled || !state.canReview} onClick={review}>{working ? "Review in progress…" : "Review next 5"}</button> : <><button className="primary" disabled={disabled || !brain.articles.length} onClick={showPreview}>Try an article preview</button><button className="textLink" onClick={() => setTab("controls")}>Publishing & setup →</button></>}</div>
@@ -112,11 +123,8 @@ export function BrainView({ initial, automation }: { initial: Brain; automation:
     {error ? <p role="alert" className={styles.error}>{error}</p> : null}{notice ? <p role="status" className={styles.notice}>{notice}</p> : null}
     {offline ? <p role="status" className={styles.error}>The live status connection failed. The page may be out of date. <button className="textLink" onClick={() => void refresh().catch(() => setOffline(true))}>Reconnect</button></p> : null}
     {working ? <section className={styles.liveReview} role="status"><span className={styles.liveDot} /><div><h3>{activeEvent?.subject.title || "Worker is active"}</h3><p>{activeEvent?.decision?.reason || "Checking news, queued changes or coverage gaps. A worker can also be finishing a meeting or promotion check."}</p><small>{brain.counts.processing} items in the current batch · Last run started {date(brain.runs[0]?.started_at || null)}. Finished articles are listed below.</small></div></section> : null}
-    {tab === "controls" ? <AutoPanel enabled={brain.auto.enabled} ready={brain.auto.ready} runs={brain.auto.runs} busy={disabled} onToggle={(enabled) => void act({ action: "auto", enabled }, enabled ? "Auto is on. It runs every 6 hours." : "Auto is off.")} onRun={() => void act({ action: "autoRun" }, "Auto run started. This list updates when it finishes.")} /> : null}
-    <LatestReview brain={brain} />
-
     {tab === "overview" ? <>
-      <section className={styles.intro}><p><Link href="/admin/goals">Review goal proposals →</Link> · New ideas follow approved goals; newly suggested goals wait for admin review.</p><h2>From a headline to something people can work on.</h2><p>SHP AI reads approved news and changes inside SHP. For each article it checks whether there is a real problem, then compares published problems and drafts. It recommends a new draft, a source on an existing problem, or a skip. You can override that recommendation. News never publishes a problem on its own. AI contributions are always named <strong>SHP AI</strong>.</p></section>
+      <section className={styles.intro}><p><Link href="/admin/goals">Review goal proposals →</Link></p><h2>News is only for new problems.</h2><p>An article becomes a draft when it is a new problem. If it matches a problem already here, it is skipped. Ideas, goals, meetings, and comments are drafted on the To review list.</p></section>
       <ol className={styles.steps}>
         <li><span>1</span><div><h3>Bring in real leads</h3><p>{activeSources ? `${activeSources} sources are enabled. Fetching adds dated headlines to the queue, even while publishing is paused.` : "Connect a source for a city, state or country, then fetch its latest headlines."}</p><button className="textLink" disabled={disabled || !brain.settings.news_enabled || !activeSources} onClick={() => void act({ action: "fetch" }, "Headlines fetched. They are queued leads, not published problems.")}>Fetch latest headlines →</button><button className="textLink" onClick={() => setTab("sources")}>Manage sources</button></div></li>
         <li><span>2</span><div><h3>Try a private preview</h3><p>Choose one article below. See each check, any matching problems, and the recommended outcome. A preview does not publish anything. Saving a draft is a separate step.</p><button className="textLink" disabled={disabled || !brain.articles.length} onClick={showPreview}>Choose an article →</button></div></li>
@@ -151,11 +159,12 @@ export function BrainView({ initial, automation }: { initial: Brain; automation:
     </> : null}
 
     {tab === "controls" ? <>
-      <section className={styles.publishing}><h2>Publishing</h2><p>Lets Review next 5 write on the site. Auto does not use this switch, and it never publishes a problem.</p><div className={styles.actions}><button className={brain.settings.enabled ? "outline" : "primary"} disabled={disabled} onClick={() => void act({ action: "publishing", enabled: !brain.settings.enabled }, brain.settings.enabled ? "Publishing paused. Queued work is saved." : "Publishing is on. Review next 5 can write. Auto still saves problems as drafts.")}>{brain.settings.enabled ? "Pause publishing" : "Turn publishing on"}</button></div><p className={styles.small}>A separate check at 15:00 UTC handles meetings and promotions while publishing is on. While Auto is on, a coverage gap from that check is saved as a draft. While Auto is off, that check does not create problems.</p></section>
+      <section className={styles.publishing}><h2>Publishing</h2><p>Lets Review next 5 write on the site. Auto only saves drafts.</p><div className={styles.actions}><button className={brain.settings.enabled ? "outline" : "primary"} disabled={disabled} onClick={() => void act({ action: "publishing", enabled: !brain.settings.enabled }, brain.settings.enabled ? "Publishing paused. Queued work is saved." : "Publishing is on. Review next 5 can write. Auto still saves problems as drafts.")}>{brain.settings.enabled ? "Pause publishing" : "Turn publishing on"}</button></div><p className={styles.small}>A separate check at 15:00 UTC handles meetings and promotions while publishing is on. While Auto is on, a coverage gap from that check is saved as a draft. While Auto is off, that check does not create problems.</p></section>
       <section className={styles.observerControls}><h2>What gets queued</h2><label><input type="checkbox" checked={brain.settings.news_enabled} disabled={disabled} onChange={e => void act({ action: "settings", value: { reactive: brain.settings.reactive_enabled, news: e.target.checked } }, "News collection updated.")} /> Collect news</label><p className={styles.small}>Auto and Review next 5 only read sources that are on.</p><label><input type="checkbox" checked={brain.settings.reactive_enabled} disabled={disabled} onChange={e => void act({ action: "settings", value: { reactive: e.target.checked, news: brain.settings.news_enabled } }, "Community reviews updated.")} /> Review community changes</label><p className={styles.small}>A new message, edit, or meeting can be queued for Review next 5. Auto does not publish those.</p></section>
       <details className={styles.setupHelp}><summary>Scheduling and wake-ups</summary><p>Auto’s 6-hour job and the 15:00 UTC meeting check use one server credential. {brain.cronReady ? "That credential is configured." : "That credential is not configured, so scheduled runs cannot start."} A configured credential does not by itself prove a run finished; use the Auto log above.</p><p>{brain.reactionEndpointReady ? brain.settings.last_reaction_at ? `Community wake-ups are configured. The last one arrived ${date(brain.settings.last_reaction_at)}.` : "Community wake-ups are configured. None have arrived yet." : "Community wake-ups are not configured. New activity still waits in the queue until Review next 5."}</p></details>
       <AutomationDesk key={`${brain.settings.enabled}-${brain.settings.daily_limit}`} initial={{ ...automationData, settings: { ...automationData.settings, enabled: brain.settings.enabled, daily_limit: brain.settings.daily_limit } }} onUpdated={next => { setAutomationData(next); void refresh().catch(() => setOffline(true)); }} />
     </> : null}
+    </details>
   </section>;
 }
 
@@ -170,14 +179,6 @@ function Activity({ brain, busy, act, previewArticle }: { brain: Brain; busy: bo
     const proposal = proposalFromDecision(event.decision);
     return <article className={styles.event} key={event.id} data-status={event.status}><time>{date(event.last_seen_at)}</time><div><div className={styles.eventTitle}><small>{[event.subject.input, event.subject.sourceName, event.subject.place].filter(Boolean).join(" · ")}</small><strong>{status}</strong></div><h3>{event.subject.title}</h3><p>{event.outcome && event.entity_table === "news_articles" && !pending ? `${event.outcome.label}. ${event.outcome.detail}` : reason}</p>{event.outcome?.editHref ? <p className={styles.inlineActions}><Link href={event.outcome.editHref}>Review and edit this draft</Link>{event.outcome.previewHref ? <Link href={event.outcome.previewHref}>Preview</Link> : null}</p> : null}{event.outcome?.problemHref ? <p><Link href={event.outcome.problemHref}>Open the problem</Link></p> : null}{event.result ? <div className={styles.outcome}><strong>{event.result.label}{event.result.status === "draft" ? " · not public" : ""}</strong><p>{event.result.title}</p>{event.result.href ? <Link href={event.result.href}>View contribution →</Link> : null}</div> : null}{review ? <ArticleReviewCard review={review} proposal={proposal} savedIssueId={event.result?.status === "draft" && event.result.href?.startsWith("/problems/") ? Number(event.result.href.split("/").pop()) : null} busy={busy} onChoose={(choice) => void act({ action: "apply", articleId: event.entity_id, outcome: choice.outcome, issueId: choice.issueId, reason: review.reason, proposal: choice.outcome === "new" ? proposal : null }, "Choice saved.")} /> : null}<div className={styles.inlineActions}>{event.subject.url ? <a href={event.subject.url} target="_blank" rel="noreferrer">Read original article ↗</a> : null}{event.entity_table === "news_articles" ? <button className="textLink" disabled={busy} onClick={() => void previewArticle(event.entity_id, event.subject.title)}>Preview without publishing</button> : null}{event.issue_id && !event.result?.href ? <Link href={`/problems/${event.issue_id}`}>Open problem →</Link> : null}{event.status === "failed" ? <button className="textLink" disabled={busy} onClick={() => void act({ action: "retry", id: event.id }, "Another attempt is queued. Start a review when publishing is enabled.")}>Queue another attempt</button> : null}</div><details className={styles.technical}><summary>Review details</summary><p>Received {date(event.created_at)} · Attempts {event.attempts} / 3</p>{event.claimed_at ? <p>Last picked up {date(event.claimed_at)}</p> : <p>Not picked up by a worker yet.</p>}{event.finished_at ? <p>Decision finished {date(event.finished_at)}</p> : null}<small>Record {event.id} · {event.entity_table} · {event.event_type}</small></details></div></article>;
   })}</div>;
-}
-
-function LatestReview({ brain }: { brain: Brain }) {
-  return <section className={styles.section} id="latest-review">
-    <div className={styles.sectionHead}><div><h2>What the last review did</h2><p>A new problem is a draft until you publish it. Skipped articles stay off the site.</p></div><Link href="/admin/problems?view=drafts">Drafts{brain.draftCount ? ` (${brain.draftCount})` : ""}</Link></div>
-    {brain.recentNews.length ? <div className={styles.timeline}>{brain.recentNews.map((event) => <article className={styles.event} key={event.id}><time>{date(event.finished_at)}</time><div><h3>{event.subject.title}</h3><p><strong>{event.outcome?.label || "Reviewed"}.</strong> {event.outcome?.detail}</p><div className={styles.inlineActions}>{event.outcome?.editHref ? <Link href={event.outcome.editHref}>Review and edit</Link> : null}{event.outcome?.kind === "draft" && event.outcome.previewHref ? <Link href={event.outcome.previewHref}>Preview</Link> : null}{event.outcome?.problemHref ? <Link href={event.outcome.problemHref}>Open the problem</Link> : null}{event.subject.url ? <a href={event.subject.url} target="_blank" rel="noreferrer">Read the article</a> : null}</div></div></article>)}</div> : <p className={styles.empty}>No article has finished a review yet.</p>}
-    {brain.drafts.length ? <div className={styles.outputs}>{brain.drafts.map((draft) => <article key={draft.id}><small>Draft · hidden until you publish it</small><h3>{draft.title}</h3><p>{draft.place}</p><div className={styles.inlineActions}><Link href={draft.editHref}>Review and edit</Link><Link href={draft.previewHref}>Preview</Link></div></article>)}</div> : null}
-  </section>;
 }
 
 function Contributions({ brain }: { brain: Brain }) {
