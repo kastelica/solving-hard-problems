@@ -1,26 +1,40 @@
 import Link from "next/link";
 import { listIssueCuration } from "@/lib/desk";
+import { draftLinks, type DraftProblem } from "@/lib/draft-problems";
 import { CurationDesk } from "./curation-desk";
+import { DraftProblems } from "./drafts";
 
 export const dynamic = "force-dynamic";
 
-export default async function ProblemsAdminPage() {
+export default async function ProblemsAdminPage({ searchParams }: { searchParams: Promise<{ view?: string }> }) {
+  const query = await searchParams;
+  const draftsView = query.view === "drafts";
   const curation = await listIssueCuration();
+  const drafts = curation.issues.filter((issue) => issue.status === "draft").map(toDraft);
+  const published = curation.issues.filter((issue) => issue.status !== "draft");
   return (
     <section>
       <div className="adminHead">
         <div>
           <p className="eyebrow">Problems</p>
-          <h1>Featured & photos</h1>
+          <h1>{draftsView ? "Drafts" : "Featured & photos"}</h1>
         </div>
         <Link className="primary" href="/admin/problems/new">
           + Add problem
         </Link>
       </div>
-      <p className="lede">Feature up to six problems for the home page, set city, state, country, or global geography, and attach a cover photo. Ranks run from 1 to 6. Saving writes straight to shp.issues.</p>
+      <nav className="adminSwitch" aria-label="Problem lists">
+        <Link href="/admin/problems" aria-current={draftsView ? undefined : "page"}>Featured & photos</Link>
+        <Link href="/admin/problems?view=drafts" aria-current={draftsView ? "page" : undefined}>Drafts{drafts.length ? ` (${drafts.length})` : ""}</Link>
+      </nav>
+      {draftsView ? <p className="lede">These problems are hidden. Preview one, edit it, then publish it when it should appear on the site.</p> : <p className="lede">Feature up to six problems for the home page, set city, state, country, or global geography, and attach a cover photo. Ranks run from 1 to 6. Saving writes straight to shp.issues.</p>}
       {!curation.configured ? <p className="authNote">Supabase is not configured, so this page cannot load problems.</p> : null}
       {curation.error ? <p className="authNote">{curation.error}</p> : null}
-      <CurationDesk initial={curation.issues} />
+      {draftsView ? <DraftProblems initial={drafts} /> : <CurationDesk initial={published} />}
     </section>
   );
+}
+
+function toDraft(issue: { id: number; title: string; placeLabel: string | null; summary: string | null }): DraftProblem {
+  return { id: issue.id, title: issue.title, place: issue.placeLabel || "", summary: issue.summary, ...draftLinks(issue.id) };
 }
