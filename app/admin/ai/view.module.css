@@ -15,7 +15,7 @@
 .operating p { line-height: 1.65; margin: .6rem 0; max-width: 72ch; }
 .operating small { color: #5b6769; font-size: .78rem; line-height: 1.6; }
 .operatingActions { display: flex; flex-direction: column; align-items: flex-start; flex: 0 0 auto; gap: .8rem; max-width: 100%; }
-.tabs { display: flex; gap: 2rem; border-block: 1px solid #153442; margin-bottom: 2rem; overflow-x: auto; }
+.tabs { display: flex; gap: 2rem; border-block: 1px solid #153442; margin-bottom: 2rem; overflow-x: auto; max-width: 100%; min-width: 0; }
 .tabs button { padding: 1rem 0; border: 0; border-radius: 0; white-space: nowrap; background: transparent; }
 .tabs button[aria-pressed=true] { box-shadow: inset 0 -3px #b34528; color: #a34226; }
 .tabs small { margin-left: .5rem; color: #6c7779; font-size: .75rem; }
@@ -75,7 +75,7 @@
 .eventTitle strong { font-size: .85rem; font-weight: 600; flex: 0 0 auto; color: #5e6b6d; }
 .event[data-status=completed] .eventTitle strong, .event[data-status=processing] .eventTitle strong { color: #286951; }
 .event[data-status=failed] .eventTitle strong { color: #a34226; }
-.event h3 { font-size: clamp(1.25rem, 2vw, 1.6rem); line-height: 1.35; margin: .7rem 0; overflow-wrap: anywhere; }
+.event h3 { font: 650 22px/1.35 var(--font-serif), Georgia, serif; letter-spacing: 0; margin: .7rem 0; overflow-wrap: anywhere; }
 .event p { margin: .7rem 0; line-height: 1.75; }
 .inlineActions { display: flex; flex-wrap: wrap; align-items: center; gap: .7rem 1.2rem; margin: 1rem 0; font-size: .85rem; }
 .outcome { padding: 1rem 1.2rem; background: #edf0e7; margin: 1rem 0; }
@@ -123,7 +123,14 @@
 .runCounts { display: flex; flex-wrap: wrap; gap: .4rem 1rem; }
 .runCounts button { background: none; border: 0; padding: 0; font: inherit; font-weight: 650; cursor: pointer; }
 .runItems { list-style: none; padding: 0; margin: .5rem 0 0; display: grid; gap: .55rem; }
-.runItems li { display: grid; grid-template-columns: 7.5rem 1fr auto; gap: .35rem .8rem; align-items: baseline; }
+.runItems li { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr) auto; gap: .35rem .8rem; align-items: baseline; min-width: 0; }
+.reviewList { list-style: none; padding: 0; margin: .5rem 0 0; display: grid; gap: 1rem; min-width: 0; }
+.reviewRow { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr) auto; gap: .45rem .8rem; align-items: baseline; min-width: 0; }
+.reviewTitle { min-width: 0; overflow-wrap: anywhere; font: 650 22px/1.35 var(--font-serif), Georgia, serif; letter-spacing: 0; }
+.reviewEdit { grid-column: 1 / -1; display: grid; gap: .7rem; min-width: 0; }
+.reviewEdit input, .reviewEdit textarea { width: 100%; min-width: 0; box-sizing: border-box; }
+.reviewEdit textarea { min-height: 9rem; resize: vertical; }
+.reviewActions { display: flex; flex-wrap: wrap; gap: .6rem; }
 .switch { display: flex; align-items: center; gap: .7rem; font-weight: 650; margin: .8rem 0; }
 .switch input { width: 1.1rem; height: 1.1rem; }
 .runLog ul { display: flex; flex-wrap: wrap; gap: .4rem 1.2rem; padding: 0; margin: .6rem 0; list-style: none; }
@@ -153,6 +160,8 @@
   .event { grid-template-columns: 1fr; gap: .6rem; } .eventTitle { flex-direction: column; gap: .4rem; }
   .sectionHead { flex-direction: column; gap: .6rem; } .sourceForm, .preview, .publishing { padding: 1rem; }
   .headline { grid-template-columns: 1fr; gap: .5rem; } .actions button { flex: 1; }
+  .reviewRow, .runItems li { grid-template-columns: 1fr; }
+  .reviewTitle, .event h3, .section h2 { font-size: 18px; }
   .connections, .outputs, .feedOptions { grid-template-columns: 1fr; } .previewForm { flex-direction: column; align-items: stretch; } .previewForm label { width: 100%; }
   :global(.adminShell):has(.brain) > :global(.adminNav) { display: flex; flex-wrap: nowrap; align-items: center; gap: 1rem; overflow-x: auto; white-space: nowrap; padding: .6rem .8rem; }
   :global(.adminShell):has(.brain) > :global(.adminNav) > p { display: none; }

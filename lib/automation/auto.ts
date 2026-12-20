@@ -8,6 +8,7 @@ import { AUTO_ARTICLE_CAP, AUTO_PACE_MS, executeAuto, type AutoCounts } from "./
 import { pickProblems, type AttentionRow } from "./problem-work";
 import { draftContribution } from "./review-queue";
 import { countItems, fieldNames, RETRY_REASON, type RunItem } from "./run-items";
+import { HANDLED_REASON, STALE_REASON } from "./queue-expire";
 import { batchDisposition, modelFailure, modelFailureMessage } from "./model-retry";
 import { refreshNews } from "./news";
 import { brainStructured } from "./research";
@@ -115,6 +116,15 @@ async function runAutoWork(db: ReturnType<typeof automationDb>, signal: AbortSig
   const started = new Date().toISOString();
   const notes: string[] = [];
   const items: RunItem[] = [];
+  await db.from("brain_events").update({ status: "ignored", finished_at: new Date().toISOString(), error: null, decision: { action: "ignore", reason: HANDLED_REASON } }).eq("status", "pending").neq("entity_table", "news_articles");
+  const queued = await db.from("brain_events").select("id,entity_id").eq("status", "pending").eq("entity_table", "news_articles").limit(500);
+  if (!queued.error && queued.data?.length) {
+    const stories = await db.from("news_articles").select("id,published_at").in("id", queued.data.map((row) => row.entity_id));
+    const cutoff = Date.now() - 14 * 24 * 60 * 60 * 1000;
+    const stale = new Set((stories.data ?? []).filter((row) => Date.parse(String(row.published_at || "")) < cutoff).map((row) => String(row.id)));
+    const ids = queued.data.filter((row) => stale.has(String(row.entity_id))).map((row) => row.id);
+    if (ids.length) await db.from("brain_events").update({ status: "ignored", finished_at: new Date().toISOString(), error: null, decision: { action: "ignore", reason: STALE_REASON } }).in("id", ids);
+  }
   await refreshNews(db, signal, notes, true);
   const imported = await db.from("news_articles").select("id", { count: "exact", head: true }).gte("created_at", started);
   if (imported.error) throw new Error("Could not count new articles.");

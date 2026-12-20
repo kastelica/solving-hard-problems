@@ -78,7 +78,18 @@ export async function brainDashboard(options: { status?: ActivityFilter } = {}, 
     outputs: outputs.data!.map(item => ({ ...item, title: String(item.payload.title || item.payload.shortTitle || item.payload.body || contributionLabel(item.kind)).slice(0, 240), label: item.payload?.attach === true ? "Source on an existing problem" : contributionLabel(item.kind, item.status) })),
     sources: sources.data ?? [], articles: articles.data ?? [], targets: targets.data ?? [], runs: runs.data ?? [],
     recentNews: describedRecent, drafts: (draftRows.data ?? []).filter(row => row.status === "draft").map(row => ({ id: Number(row.id), title: String(row.title), place: [row.city, row.state, row.country].filter(Boolean).join(", "), summary: row.summary ? String(row.summary) : null, ...draftLinks(Number(row.id)) })), draftCount: (draftRows.data ?? []).filter(row => row.status === "draft").length,
-    reactionEndpointReady: Boolean(process.env.SHP_REACTION_SECRET?.trim()), cronReady: Boolean(process.env.CRON_SECRET?.trim()), refreshedAt: new Date().toISOString(), auto: await autoPanel(db), queue: await loadReviewQueue(db).catch(() => []) };
+    reactionEndpointReady: Boolean(process.env.SHP_REACTION_SECRET?.trim()), cronReady: Boolean(process.env.CRON_SECRET?.trim()), refreshedAt: new Date().toISOString(), auto: await autoPanel(db), queue: await loadReviewQueue(db).catch(() => []), headlineBacklog: await freshHeadlineCount(db) };
+}
+
+async function freshHeadlineCount(db: Parameters<typeof brainDashboard>[1]) {
+  try {
+    const events = await (db ?? automationDb()).from("brain_events").select("entity_id").eq("entity_table", "news_articles").eq("status", "pending").limit(1000);
+    if (events.error || !events.data?.length) return 0;
+    const articles = await (db ?? automationDb()).from("news_articles").select("published_at").in("id", events.data.map((row: { entity_id: string }) => row.entity_id));
+    if (articles.error) return 0;
+    const cutoff = Date.now() - 14 * 24 * 60 * 60 * 1000;
+    return (articles.data ?? []).filter((row: { published_at?: string }) => Date.parse(String(row.published_at || "")) >= cutoff).length;
+  } catch { return 0; }
 }
 
 async function autoPanel(db: Parameters<typeof brainDashboard>[1]) {

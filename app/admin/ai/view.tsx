@@ -15,15 +15,15 @@ import styles from "./view.module.css";
 
 type Brain = Awaited<ReturnType<typeof brainDashboard>>;
 type Automation = Awaited<ReturnType<typeof automationDashboard>>;
-type Tab = "overview" | "sources" | "activity" | "controls";
-const tabs: { id: Tab; label: string }[] = [{ id: "overview", label: "Start here" }, { id: "sources", label: "News sources" }, { id: "activity", label: "Review queue" }, { id: "controls", label: "Publishing & setup" }];
+type Tab = "review" | "auto" | "sources" | "setup";
+const tabs: { id: Tab; label: string }[] = [{ id: "review", label: "To review" }, { id: "auto", label: "Auto" }, { id: "sources", label: "Sources" }, { id: "setup", label: "Setup" }];
 const date = (s: string | null) => s ? new Date(s).toLocaleString("en-US", { timeZone: "America/Los_Angeles", timeZoneName: "short" }) : "Not yet";
 type Act = (body: unknown, message: string, endpoint?: string) => Promise<void>;
 
 export function BrainView({ initial, automation }: { initial: Brain; automation: Automation }) {
   const [brain, setBrain] = useState(initial);
   const [automationData, setAutomationData] = useState(automation);
-  const [tab, setTab] = useState<Tab>("overview");
+  const [tab, setTab] = useState<Tab>("review");
   const [filter, setFilter] = useState<ActivityFilter>("all");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -50,13 +50,13 @@ export function BrainView({ initial, automation }: { initial: Brain; automation:
     return () => { live = false; clearInterval(interval); };
   }, [refresh]);
   useEffect(() => {
-    if (tab !== "controls") return;
+    if (tab !== "setup") return;
     let live = true;
     void fetch("/api/admin/automation", { cache: "no-store" }).then(async r => { const next = await r.json(); if (!r.ok) throw new Error(next.error); if (live) setAutomationData(next); }).catch(() => { if (live) setError("Publishing details could not refresh. Showing the last loaded settings."); });
     return () => { live = false; };
   }, [tab]);
   useEffect(() => {
-    if (!focusPreview || tab !== "overview") return;
+    if (!focusPreview || tab !== "setup") return;
     document.getElementById("article-preview")?.focus(); setFocusPreview(false);
   }, [focusPreview, tab]);
   async function act(body: unknown, message: string, endpoint = "/api/admin/brain") {
@@ -74,7 +74,7 @@ export function BrainView({ initial, automation }: { initial: Brain; automation:
     if (!articleId || previewing) return;
     setSelection(articleId);
     setPreviewing(true); setPreviewError(""); setPreview(null); setPreviewTitle(title || brain.articles.find(a => a.id === articleId)?.title || "Selected article");
-    setTab("overview"); setFocusPreview(true);
+    setTab("setup"); setFocusPreview(true);
     try {
       const response = await fetch("/api/admin/brain", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "preview", articleId }) });
       const result = await response.json();
@@ -97,7 +97,7 @@ export function BrainView({ initial, automation }: { initial: Brain; automation:
     document.getElementById("last-run")?.scrollIntoView({ block: "start" });
     reviewStarted.current = null;
   }, [working, brain.recentNews]);
-  const showPreview = () => { setTab("overview"); setFocusPreview(true); };
+  const showPreview = () => { setTab("setup"); setFocusPreview(true); };
   const latestFinished = brain.runs.find(r => r.finished_at);
   const activeEvent = brain.active.find(e => e.decision?.action === "reviewing") || brain.active[0];
   const lastRun = brain.auto.runs[0] ?? null;
@@ -105,30 +105,26 @@ export function BrainView({ initial, automation }: { initial: Brain; automation:
     <header className={styles.header}>
       <div><h1>SHP <em>AI</em></h1><p>Keeps every problem moving: finds new problems in the news and drafts ideas, goals, meetings, and comments for you to approve.</p></div>
     </header>
-    <div className={styles.topBar}>
-      <Link href="/admin/problems?view=drafts">Problem drafts{brain.draftCount ? ` (${brain.draftCount})` : ""}</Link>
-      {brain.auto.ready ? <label className={styles.switch}><input type="checkbox" checked={brain.auto.enabled} disabled={disabled} onChange={(event) => void act({ action: "auto", enabled: event.target.checked }, event.target.checked ? "Auto is on." : "Auto is off.")} /> Auto</label> : <span>Auto needs migration shp_013.</span>}
-      <button type="button" className="primary" disabled={!brain.auto.ready || !brain.auto.enabled || disabled} onClick={() => void act({ action: "autoRun" }, "Run started.")}>{busy ? "Running…" : "Run now"}</button>
-      <span className={styles.small}>Every 6 hours.</span>
-    </div>
-    <ReviewQueue items={brain.queue ?? []} busy={disabled} onAct={(body, message) => void act(body, message)} />
-    <RunSummary run={lastRun} />
-    <details className={styles.setupHelp}>
-      <summary>Setup</summary>
-    <section className={styles.operating} data-mode={state.mode} aria-label="Current AI status">
-      <div><h2>{state.title}</h2><p>{state.description}</p><small>{offline ? "Status could not refresh. " : "Status refreshes every 15 seconds. "}Last checked {date(brain.refreshedAt)}.</small></div>
-      <div className={styles.operatingActions}>{brain.settings.enabled ? <button className="primary" disabled={disabled || !state.canReview} onClick={review}>{working ? "Review in progress…" : "Review next 5"}</button> : <><button className="primary" disabled={disabled || !brain.articles.length} onClick={showPreview}>Try an article preview</button><button className="textLink" onClick={() => setTab("controls")}>Publishing & setup →</button></>}</div>
-    </section>
-    <nav className={styles.tabs} aria-label="SHP AI views">{tabs.map(t => <button key={t.id} type="button" aria-pressed={tab === t.id} onClick={() => setTab(t.id)}>{t.label}{t.id === "activity" && brain.counts.pending ? <small>{brain.counts.pending} waiting</small> : null}</button>)}</nav>
+    <nav className={styles.tabs} aria-label="SHP AI views">{tabs.map(t => <button key={t.id} type="button" aria-pressed={tab === t.id} onClick={() => setTab(t.id)}>{t.label}</button>)}</nav>
     {error ? <p role="alert" className={styles.error}>{error}</p> : null}{notice ? <p role="status" className={styles.notice}>{notice}</p> : null}
     {offline ? <p role="status" className={styles.error}>The live status connection failed. The page may be out of date. <button className="textLink" onClick={() => void refresh().catch(() => setOffline(true))}>Reconnect</button></p> : null}
     {working ? <section className={styles.liveReview} role="status"><span className={styles.liveDot} /><div><h3>{activeEvent?.subject.title || "Worker is active"}</h3><p>{activeEvent?.decision?.reason || "Checking news, queued changes or coverage gaps. A worker can also be finishing a meeting or promotion check."}</p><small>{brain.counts.processing} items in the current batch · Last run started {date(brain.runs[0]?.started_at || null)}. Finished articles are listed below.</small></div></section> : null}
-    {tab === "overview" ? <>
+    {tab === "review" ? <ReviewQueue items={brain.queue ?? []} busy={disabled} onAct={(body, message) => void act(body, message)} /> : null}
+    {tab === "auto" ? <section className={styles.section}>
+      <div className={styles.topBar}>
+        {brain.auto.ready ? <label className={styles.switch}><input type="checkbox" checked={brain.auto.enabled} disabled={disabled} onChange={(event) => void act({ action: "auto", enabled: event.target.checked }, event.target.checked ? "Auto is on." : "Auto is off.")} /> Auto</label> : <span>Auto needs migration shp_013.</span>}
+        <button type="button" className="primary" disabled={!brain.auto.ready || !brain.auto.enabled || disabled} onClick={() => void act({ action: "autoRun" }, "Run started.")}>{busy ? "Running…" : "Run now"}</button>
+        <span className={styles.small}>Every 6 hours. New problems and next steps stay drafts.</span>
+      </div>
+      {brain.headlineBacklog ? <p className={styles.small}>Backlog: {brain.headlineBacklog} headlines to check</p> : null}
+      <RunSummary run={lastRun} />
+    </section> : null}
+    {tab === "setup" ? <>
       <section className={styles.intro}><p><Link href="/admin/goals">Review goal proposals →</Link></p><h2>News is only for new problems.</h2><p>An article becomes a draft when it is a new problem. If it matches a problem already here, it is skipped. Ideas, goals, meetings, and comments are drafted on the To review list.</p></section>
       <ol className={styles.steps}>
         <li><span>1</span><div><h3>Bring in real leads</h3><p>{activeSources ? `${activeSources} sources are enabled. Fetching adds dated headlines to the queue, even while publishing is paused.` : "Connect a source for a city, state or country, then fetch its latest headlines."}</p><button className="textLink" disabled={disabled || !brain.settings.news_enabled || !activeSources} onClick={() => void act({ action: "fetch" }, "Headlines fetched. They are queued leads, not published problems.")}>Fetch latest headlines →</button><button className="textLink" onClick={() => setTab("sources")}>Manage sources</button></div></li>
         <li><span>2</span><div><h3>Try a private preview</h3><p>Choose one article below. See each check, any matching problems, and the recommended outcome. A preview does not publish anything. Saving a draft is a separate step.</p><button className="textLink" disabled={disabled || !brain.articles.length} onClick={showPreview}>Choose an article →</button></div></li>
-        <li><span>3</span><div><h3>Review the queue</h3><p>Review five queued items at a time. A new problem is saved as a draft. Open it from the list above, or from <Link href="/admin/problems?view=drafts">Drafts</Link>, then publish it when it should be public. The shared limit is {brain.settings.daily_limit} new items per day.</p><button className="textLink" onClick={() => setTab("controls")}>Auto and publishing →</button></div></li>
+        <li><span>3</span><div><h3>Review the queue</h3><p>Review five queued items at a time. A new problem is saved as a draft. Open it from the list above, or from <Link href="/admin/problems?view=drafts">Drafts</Link>, then publish it when it should be public. The shared limit is {brain.settings.daily_limit} new items per day.</p><button className="textLink" onClick={() => setTab("auto")}>Auto →</button></div></li>
       </ol>
       <section className={styles.preview} id="article-preview" tabIndex={-1} aria-busy={previewing}>
         <div className={styles.sectionHead}><div><h2>Article preview</h2><p>See whether an article should become a new draft, be added to an existing problem, or be skipped. Previews do not publish.</p></div><span className={styles.previewLabel}>Private review</span></div>
@@ -138,7 +134,7 @@ export function BrainView({ initial, automation }: { initial: Brain; automation:
         {previewError ? <p role="alert" className={styles.error}>{previewError} The queue is unchanged. You can try a different article.</p> : null}
         {preview ? <div role="status" className={styles.previewResult}><small>Checked {date(preview.result.checkedAt)} · Nothing published by this preview</small>{preview.result.review ? <ArticleReviewCard review={preview.result.review} proposal={preview.result.proposal ?? null} busy={disabled} onChoose={(choice) => void act({ action: "apply", articleId: selection || brain.articles[0]?.id, outcome: choice.outcome, issueId: choice.issueId, reason: preview.result.review?.reason, proposal: choice.outcome === "new" ? preview.result.proposal ?? null : null }, "Choice saved.")} /> : <><h3>{preview.result.output ? `Would save: ${preview.result.output.label.toLowerCase()}` : "Would skip this article"}</h3><p>{preview.result.reason}</p></>}{preview.result.output?.body && !preview.result.review ? <p className={styles.pre}>{preview.result.output.body}</p> : null}{preview.result.output?.sources.map(source => <p key={source.url}><a href={source.url} target="_blank" rel="noreferrer">{source.title || "Original source"} ↗</a></p>)}<p className={styles.small}>This is a private test of “{preview.title}”. A later queue review checks the evidence and the database again.</p></div> : null}
       </section>
-      <section className={styles.section}><div className={styles.sectionHead}><div><h2>Is it working?</h2><p>Collection, review and contribution are separate steps. These are real database totals.</p></div><button className="textLink" onClick={() => setTab("activity")}>Inspect the queue →</button></div><div className={styles.metrics}><div><b>{brain.counts.pending}</b><span>Waiting for review</span></div><div><b>{brain.counts.reviewedToday}</b><span>Decisions finished today</span></div><div><b>{brain.counts.today}</b><span>New items today, including private proposals</span></div></div><p className={styles.small}>{latestFinished ? `Last run finished ${date(latestFinished.finished_at)}: ${latestFinished.status}, ${latestFinished.created_count} new items.` : "No worker run has finished yet. Imported headlines alone do not mean the AI has reviewed them."}</p></section>
+      <section className={styles.section}><div className={styles.sectionHead}><div><h2>Recent work</h2><p>These are real database totals.</p></div></div><div className={styles.metrics}><div><b>{brain.headlineBacklog ?? 0}</b><span>Headlines left for Auto</span></div><div><b>{brain.counts.reviewedToday}</b><span>Decisions finished today</span></div><div><b>{brain.counts.today}</b><span>New items today</span></div></div><p className={styles.small}>{latestFinished ? `Last run finished ${date(latestFinished.finished_at)}: ${latestFinished.status}, ${latestFinished.created_count} new items.` : "No worker run has finished yet."}</p></section>
       <Contributions brain={brain} />
     </> : null}
 
@@ -151,20 +147,19 @@ export function BrainView({ initial, automation }: { initial: Brain; automation:
       <p className={styles.small}>Each fetch checks up to five sources, rotating the least recently checked first. Fetch again to check the next group. A source error is shown next to that source.</p>
     </> : null}
 
-    {tab === "activity" ? <>
-      <div className={styles.sectionHead}><div><h2>What’s waiting. What happened.</h2><p>Every headline or community change gets a decision. “Waiting” means the AI has not completed a review; “Skipped” is a completed decision to leave it alone.</p></div><button className="outline" disabled={disabled} onClick={() => void refresh().catch(e => setError(e.message))}>Refresh status</button></div>
-      <div className={styles.filters} aria-label="Filter review queue">{activityFilters.map(value => { const count = value === "pending" ? brain.counts.pending : value === "processing" ? brain.counts.processing : value === "completed" ? brain.counts.completed : value === "ignored" ? brain.counts.skipped : value === "failed" ? brain.counts.failed : null; return <button key={value} aria-pressed={filter === value} onClick={() => setFilter(value)}>{activityLabels[value]}{count !== null ? <small>{count}</small> : null}</button>; })}</div>
-      {brain.activityFilter !== filter ? <p role="status">Loading {activityLabels[filter].toLowerCase()}…</p> : <><p className={styles.small}>Showing {brain.events.length} of {brain.eventTotal} {filter === "all" ? "activity records" : activityLabels[filter].toLowerCase()} · newest first. Status refreshes every 15 seconds.</p><Activity brain={brain} busy={disabled} act={act} previewArticle={previewArticle} /></>}
+    {tab === "setup" ? <details className={styles.setupHelp}><summary>Older activity</summary>
+      <div className={styles.filters} aria-label="Older activity">{activityFilters.map(value => { const count = value === "pending" ? null : value === "processing" ? brain.counts.processing : value === "completed" ? brain.counts.completed : value === "ignored" ? brain.counts.skipped : value === "failed" ? brain.counts.failed : null; return <button key={value} aria-pressed={filter === value} onClick={() => setFilter(value)}>{activityLabels[value]}{count !== null ? <small>{count}</small> : null}</button>; })}</div>
+      {brain.activityFilter !== filter ? <p role="status">Loading…</p> : <Activity brain={brain} busy={disabled} act={act} previewArticle={previewArticle} />}
       <RunHistory brain={brain} />
-    </> : null}
+    </details> : null}
 
-    {tab === "controls" ? <>
+    {tab === "setup" ? <>
       <section className={styles.publishing}><h2>Publishing</h2><p>Lets Review next 5 write on the site. Auto only saves drafts.</p><div className={styles.actions}><button className={brain.settings.enabled ? "outline" : "primary"} disabled={disabled} onClick={() => void act({ action: "publishing", enabled: !brain.settings.enabled }, brain.settings.enabled ? "Publishing paused. Queued work is saved." : "Publishing is on. Review next 5 can write. Auto still saves problems as drafts.")}>{brain.settings.enabled ? "Pause publishing" : "Turn publishing on"}</button></div><p className={styles.small}>A separate check at 15:00 UTC handles meetings and promotions while publishing is on. While Auto is on, a coverage gap from that check is saved as a draft. While Auto is off, that check does not create problems.</p></section>
       <section className={styles.observerControls}><h2>What gets queued</h2><label><input type="checkbox" checked={brain.settings.news_enabled} disabled={disabled} onChange={e => void act({ action: "settings", value: { reactive: brain.settings.reactive_enabled, news: e.target.checked } }, "News collection updated.")} /> Collect news</label><p className={styles.small}>Auto and Review next 5 only read sources that are on.</p><label><input type="checkbox" checked={brain.settings.reactive_enabled} disabled={disabled} onChange={e => void act({ action: "settings", value: { reactive: e.target.checked, news: brain.settings.news_enabled } }, "Community reviews updated.")} /> Review community changes</label><p className={styles.small}>A new message, edit, or meeting can be queued for Review next 5. Auto does not publish those.</p></section>
       <details className={styles.setupHelp}><summary>Scheduling and wake-ups</summary><p>Auto’s 6-hour job and the 15:00 UTC meeting check use one server credential. {brain.cronReady ? "That credential is configured." : "That credential is not configured, so scheduled runs cannot start."} A configured credential does not by itself prove a run finished; use the Auto log above.</p><p>{brain.reactionEndpointReady ? brain.settings.last_reaction_at ? `Community wake-ups are configured. The last one arrived ${date(brain.settings.last_reaction_at)}.` : "Community wake-ups are configured. None have arrived yet." : "Community wake-ups are not configured. New activity still waits in the queue until Review next 5."}</p></details>
       <AutomationDesk key={`${brain.settings.enabled}-${brain.settings.daily_limit}`} initial={{ ...automationData, settings: { ...automationData.settings, enabled: brain.settings.enabled, daily_limit: brain.settings.daily_limit } }} onUpdated={next => { setAutomationData(next); void refresh().catch(() => setOffline(true)); }} />
+      <div className={styles.actions}><button className="outline" disabled={disabled || !state.canReview} onClick={review}>{working ? "Review in progress…" : "Review next 5"}</button></div>
     </> : null}
-    </details>
   </section>;
 }
 
