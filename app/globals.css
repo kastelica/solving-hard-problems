@@ -46,6 +46,10 @@
 .brief .post p{white-space:pre-wrap}
 #geo .stateLabel{letter-spacing:1px;color:#747969;font-size:10px}
 @media (width<=800px){.briefTop,.briefBody{grid-template-columns:1fr;gap:20px}
+.briefTabs{margin-top:12px}
+.briefBody{margin-top:8px}
+.briefBody [class*="problemGoals"]>header h2{margin-bottom:0;font-size:18px}
+.briefBody [class*="problemGoals"]>.help{display:none}
 .briefTop .scene{display:none}
 .briefBody aside{border-left:none;padding:0}
 .briefTabs{display:flex;flex-wrap:nowrap;gap:0;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
