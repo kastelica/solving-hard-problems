@@ -614,10 +614,11 @@ header .mast{height:auto}
 .scheduleGrid aside{border:none;padding:0}
 .modes{justify-content:space-between;gap:0}
 .modes button{gap:4px;font-size:14px}
-.sessionTitle{width:100%}
+.session>.sessionMain{display:flex;flex-direction:column;align-items:stretch;gap:8px;margin:0;min-width:0}
+.session>.sessionMain>.sessionTitle{width:100%;height:auto;min-height:44px;align-items:flex-start}
 .session{padding:14px 0;display:block}
-.session>div{gap:18px;margin:12px 0 0 65px;display:flex}
-.session>div button{height:33px}
+.session>div:not(.sessionMain){gap:18px;margin:12px 0 0 65px;display:flex}
+.session>div:not(.sessionMain)>button{height:33px}
 }
 .scheduleGrid .month button span,.scheduleGrid aside>p:first-of-type{color:var(--accent)}
 .notebook .textLink{display:block}
