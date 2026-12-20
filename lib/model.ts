@@ -2,7 +2,10 @@ import { categoryName } from "./categories";
 import rawCommunity from "@/data/community.json";
 import rawScenes from "@/data/scenes.json";
 import { normalizeGeo } from "./geo";
+import { eventWhen, formatWhen } from "./event-when";
 import type { ChatMeta, Community, Edge, EventRec, Issue, MessageType, Plan, Post } from "./types";
+
+export { eventWhen, formatWhen };
 
 export const STAGES = ["Idea", "Researching", "Pilot", "Evaluating", "Complete"] as const;
 export const TRACKING = ["Inbox", "Exploring", "Working on", "Watching"] as const;
@@ -140,14 +143,6 @@ export function sceneFor(id: number) {
   return scenes[String(id)] ?? "";
 }
 
-export function eventWhen(event: EventRec, now = new Date()) {
-  if (event.startsAt) return new Date(event.startsAt);
-  const date = new Date(now);
-  date.setDate(date.getDate() + event.dayOffset);
-  date.setHours(event.hour, event.minute ?? 0, 0, 0);
-  return date;
-}
-
 export function miles(aLat: number, aLng: number, bLat: number, bLng: number) {
   const rad = Math.PI / 180;
   const dLat = (bLat - aLat) * rad;
@@ -217,10 +212,6 @@ export function monogram(name: string) {
     .map((part) => part[0] ?? "")
     .join("")
     .toUpperCase();
-}
-
-export function formatWhen(date: Date, options: Intl.DateTimeFormatOptions) {
-  return date.toLocaleString("en-US", options);
 }
 
 export function clip(text: string, length = 72) {

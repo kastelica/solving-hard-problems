@@ -593,16 +593,15 @@ a.meetingLink { display: flex; align-items: center; gap: 18px; width: 100%; colo
 .homeGoals .homeExploreControls{margin-top:16px;margin-bottom:0}
 .homeGoalsHint{font-size:13px;color:#526064;line-height:1.6;margin:12px 0 18px}
 .homeGoalList{display:grid;gap:14px}
-.homeGoalList article h2{font-size:24px;line-height:1.2;margin:8px 0 12px}
 .homeGoalList article{margin:0}
 .explorePager .exploreTotal{margin-right:auto;min-width:0}
 .homeExploreEmpty{padding:28px 0;color:#526064;line-height:1.6}
 .homeExploreEmpty p{margin:0 0 8px}
 @media(max-width:800px){.homeExploreControls{gap:8px 18px}.homeExploreControls .exploreSwitch{flex-basis:100%;gap:4px 16px}.homeLayout{margin-left:auto}.homeProblems .featuredHead{align-items:baseline;gap:12px}.homeProblems .featuredHead h2{font-size:clamp(27px,6vw,38px)}.homeGoals .between h2{font-size:30px}.homeWorkGrid{margin-top:28px}}
-@media(max-width:600px){.homeProblemList .featuredCard{grid-template-columns:88px minmax(0,1fr);gap:14px;padding:18px 0}.homeProblemList .featuredCover{aspect-ratio:1}.homeProblemList h3{font-size:22px}.homeProblemList .geoCaption{font-size:12px}.homeProblems .featuredHead .textLink,.homeGoals .between>.textLink{font-size:13px;flex:none}.homeProblemExcerpt>p{font-size:14px}.homeGoals .exploreSwitch{gap:4px 14px}.homeGoalList article{padding:18px}.homeGoalList article h2{font-size:23px}.homeProblems{padding-top:20px}}
+@media(max-width:600px){.homeProblemList .featuredCard{grid-template-columns:88px minmax(0,1fr);gap:14px;padding:18px 0}.homeProblemList .featuredCover{aspect-ratio:1}.homeProblemList h3{font-size:22px}.homeProblemList .geoCaption{font-size:12px}.homeProblems .featuredHead .textLink,.homeGoals .between>.textLink{font-size:13px;flex:none}.homeProblemExcerpt>p{font-size:14px}.homeGoals .exploreSwitch{gap:4px 14px}.homeProblems{padding-top:20px}}
 @media(prefers-reduced-motion:reduce){.homeProblems .featuredGrid,.homeProblemExcerpt{animation:none}.homeProblemMore summary span{transition:none}}
 .homeProblems .featuredCard h3{letter-spacing:-.015em}
-.homeProblems .featuredCard h3 a,.homeGoalList article h2 a{font:inherit;letter-spacing:inherit}
+.homeProblems .featuredCard h3 a{font:inherit;letter-spacing:inherit}
 .homeExploreControls .exploreTabs,.homeExploreControls .exploreGeo{border:0;border-radius:0;background:transparent;box-shadow:none;padding:0}
 .homeExploreControls .exploreGeo{display:flex;gap:0}
 .homeExploreControls .exploreGeoItem>span{display:inline}
