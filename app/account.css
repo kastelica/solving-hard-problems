@@ -127,6 +127,13 @@
 .welcome .heroMeta a:hover,.welcome .heroMeta a:focus-visible{text-decoration:underline;text-underline-offset:3px}
 .welcome .heroMeta a:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .welcome .heroMeta .heroMap{font-weight:750;text-decoration:underline;text-underline-offset:3px}
+.welcome .heroMeta .heroSummaryShort{display:none}
+.welcome .heroMeta .heroSummaryShort .heroCount{white-space:nowrap}
+@media (max-width:767px){
+  .welcome .heroMeta .heroSummaryFull{display:none}
+  .welcome .heroMeta .heroSummaryShort{display:inline}
+  .welcome .heroMeta .heroSummaryShort a{text-decoration:underline;text-underline-offset:3px}
+}
 .attention{padding:4px 0 8px}
 .attention .spotlight{max-width:40rem;border-top:0;padding-top:4px}
 
