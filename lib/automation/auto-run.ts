@@ -1,6 +1,7 @@
-export const AUTO_ARTICLE_CAP = 2;
-export const AUTO_WORK_CAP = 1;
-export const AUTO_BACKFILL_CAP = 1;
+export const AUTO_ARTICLE_CAP = 1;
+export const AUTO_WORK_CAP = 3;
+export const AUTO_BACKFILL_CAP = 3;
+export const AUTO_COOLDOWN_MS = 7 * 24 * 60 * 60 * 1000;
 export const AUTO_PACE_MS = 4_000;
 export const AUTO_SCHEDULE = "0 */6 * * *";
 
@@ -9,6 +10,8 @@ export type AutoCounts = { found: number; drafted: number; attached: number; ski
 export type AutoStepDeps = {
   found: number;
   articles: { id: number }[];
+  /** Loaded after problem work, so a stopped run does not fetch a headline. */
+  loadArticles?: () => Promise<{ id: number }[]>;
   review: (id: number) => Promise<"draft" | "skip" | "held" | "failed">;
   workProblems?: { id: number }[];
   work?: (id: number) => Promise<"worked" | "none">;
@@ -17,31 +20,27 @@ export type AutoStepDeps = {
   pace: () => Promise<void>;
 };
 
-/** One article at a time, then a small backfill. A rate limit stops the rest. */
+/** Problems first, one empty field each, then a single headline. A rate limit stops the rest. */
 export async function executeAuto(deps: AutoStepDeps): Promise<AutoCounts> {
   const counts: AutoCounts = { found: deps.found, drafted: 0, attached: 0, skipped: 0, worked: 0, backfilled: 0, stopped: false, error: null };
   try {
-    for (const article of deps.articles.slice(0, AUTO_ARTICLE_CAP)) {
+    let filled = 0;
+    for (const problem of (deps.workProblems || []).slice(0, AUTO_WORK_CAP)) {
+      if (deps.work) {
+        const result = await deps.work(problem.id);
+        if (result === "worked") counts.worked += 1;
+        await deps.pace();
+      }
+      if (filled >= AUTO_BACKFILL_CAP) continue;
+      const result = await deps.backfill(problem.id);
+      if (result === "filled") { counts.backfilled += 1; filled += 1; await deps.pace(); }
+    }
+    const articles = deps.loadArticles ? await deps.loadArticles() : deps.articles;
+    for (const article of articles.slice(0, AUTO_ARTICLE_CAP)) {
       const outcome = await deps.review(article.id);
       if (outcome === "draft") counts.drafted += 1;
       else if (outcome === "skip") counts.skipped += 1;
       await deps.pace();
-    }
-    let contributed = 0;
-    for (const problem of deps.workProblems || []) {
-      if (contributed >= AUTO_WORK_CAP || !deps.work) break;
-      const result = await deps.work(problem.id);
-      if (result === "worked") { counts.worked += 1; contributed += 1; await deps.pace(); }
-    }
-    let touched = 0;
-    for (const problem of deps.problems) {
-      if (touched >= AUTO_BACKFILL_CAP) break;
-      const result = await deps.backfill(problem.id);
-      if (result === "filled") {
-        counts.backfilled += 1;
-        touched += 1;
-        await deps.pace();
-      }
     }
   } catch (error) {
     counts.stopped = true;

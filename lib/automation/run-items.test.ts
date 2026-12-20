@@ -1,11 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { RETRY_REASON, countItems, fieldNames, headlineLine } from "./run-items";
+import { RETRY_REASON, countItems, fieldNames, runSummaryLine } from "./run-items";
 
-test("a large import is not described as if every headline was reviewed", () => {
-  assert.equal(headlineLine(98, 2), "Checked 98 headlines. Reviewed 2.");
-  assert.equal(headlineLine(2, 2), "Reviewed 2 headlines.");
-  assert.doesNotMatch(headlineLine(98, 2), /Found 98/);
+test("the summary leads with problem work and does not invent a found count", () => {
+  assert.equal(runSummaryLine({ worked: 3, reviewed: 1 }), "Last run: worked on 3 problems, checked 1 headline.");
+  assert.equal(runSummaryLine({ worked: 1, reviewed: 0 }), "Last run: worked on 1 problem, checked 0 headlines.");
+  assert.doesNotMatch(runSummaryLine({ worked: 0, reviewed: 2 }), /Found/);
 });
 
 test("empty fields use plain names and a busy item stays retryable", () => {
