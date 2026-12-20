@@ -1,6 +1,7 @@
 import { z } from "zod";
 import rules from "@/data/goal-outcomes.json";
-import type { Community, Issue } from "./types";
+import { eventWhen } from "./event-when";
+import type { Community, EventRec, Issue } from "./types";
 import { emptyTally, type VoteChoice, type VoteTally } from "./idea-votes";
 
 export const GOAL_STAGES = { planning: "Planning", working: "In progress", measuring: "Measuring results", achieved: "Achieved", paused: "Paused" } as const;
@@ -47,6 +48,32 @@ export function sampleGoals(data:Community):Goal[] {
     return [{id:issue.id+1,primaryIssueId:issue.id,relatedIssueIds:[],...suggestedGoal(issue),baseline:null,target:null,unit:"",dueDate:null,stage:"planning" as const,approval:"approved" as const,reviewNote:"",origin:"imported",createdAt:"",creatorName:"Existing community work",mine:false,canEdit:false,ideaIds,tally:emptyTally(),vote:null,stepCount:0,doneCount:0,resultCount:0}];
   });
 }
+/** Short, real vote status for a goal card. Counts come only from the stored tally. */
+export function goalVoteStatus(goal: Pick<Goal, "tally" | "vote">): string {
+  const { support, notYet, abstain } = goal.tally;
+  const weighed = support + notYet + abstain;
+  const publicLabel =
+    support > 0
+      ? support === 1 ? "1 support" : `${support} support`
+      : weighed === 0
+        ? "No votes yet"
+        : weighed === 1
+          ? notYet === 1 ? "1 not yet" : "1 abstain"
+          : `${weighed} weighed in`;
+  if (goal.vote === "Support") return `You support this · ${publicLabel}`;
+  if (goal.vote === "Not yet") return `You said not yet · ${publicLabel}`;
+  if (goal.vote === "Abstain") return `You abstained · ${publicLabel}`;
+  return publicLabel;
+}
+
+/** Next real meeting linked to this goal or one of its ideas. Illustrative sessions are not meetings. */
+export function nextGoalMeeting(events: EventRec[], goal: Pick<Goal, "id" | "ideaIds">, now = new Date()) {
+  return events
+    .filter((event) => !event.illustrative && (event.goalId === goal.id || (event.ideaPostId != null && goal.ideaIds.includes(event.ideaPostId))))
+    .filter((event) => eventWhen(event, now).getTime() > now.getTime())
+    .sort((a, b) => eventWhen(a, now).getTime() - eventWhen(b, now).getTime())[0] ?? null;
+}
+
 /** Numeric progress uses recorded outcomes, never task completion or support votes. */
 export function measuredProgress(goal:Pick<Goal,"baseline"|"target">, value:number|null) {
   if(goal.baseline===null||goal.target===null||value===null||goal.baseline===goal.target)return null;

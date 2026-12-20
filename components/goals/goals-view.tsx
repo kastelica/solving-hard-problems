@@ -5,21 +5,28 @@ import {useRouter,useSearchParams} from "next/navigation";
 import {useCommunity} from "@/lib/store";
 import {useViewer} from "@/lib/viewer";
 import {useGoals} from "@/lib/goals-client";
-import {GOAL_STAGES,type Goal} from "@/lib/goals";
-import {geoBadge,type GeoLevel} from "@/lib/geo";
-import {findPlace,matchesScope,placeCatalog,problemHref,type PlaceChoice} from "@/lib/places";
+import {GOAL_STAGES,goalVoteStatus,nextGoalMeeting,type Goal} from "@/lib/goals";
+import {eventWhen,formatWhen} from "@/lib/event-when";
+import type {GeoLevel} from "@/lib/geo";
+import {findPlace,matchesScope,placeCatalog,type PlaceChoice} from "@/lib/places";
 import {CompactToolbar} from "../compact-toolbar";
 import {GoalForm} from "./goal-form";
 import styles from "./goals.module.css";
 
-export function GoalCard({goal,compact=false}:{goal:Goal;compact?:boolean}){
- const {data}=useCommunity();const issue=data.issues.find(i=>i.id===goal.primaryIssueId);
- return <article className={compact?`${styles.card} ${styles.compact}`:styles.card}>
-  <div className={styles.cardContext}><span>{issue?geoBadge(issue):""}</span><span>{GOAL_STAGES[goal.stage]}</span></div>
-  <h2><Link href={`/goals/${goal.id}`}>{goal.title}</Link></h2><p className={styles.outcome}>{goal.outcome}</p>
-  <div className={styles.measure}><span>Success measure</span><p>{goal.metric}</p></div>
-  <div className={styles.cardNumbers}><Link href={`/goals/${goal.id}?tab=ideas`}>{goal.ideaIds.length} {goal.ideaIds.length===1?"idea":"ideas"}</Link><Link href={`/goals/${goal.id}?tab=actions`}>{goal.doneCount+(goal.ideaDoneCount??0)}/{goal.stepCount+(goal.ideaStepCount??0)} actions</Link><Link href={`/goals/${goal.id}?tab=results`}>{goal.resultCount} results</Link><span>{goal.tally.support} support</span></div>
-  {issue?<Link href={problemHref(issue)} className={styles.primaryProblem}>{issue.title}</Link>:null}
+export function GoalCard({goal}:{goal:Goal}){
+ const {data}=useCommunity();
+ const meeting=nextGoalMeeting(data.events,goal);
+ const line=goal.outcome.replace(/\s+/g," ").trim();
+ const href=`/goals/${goal.id}`;
+ const when=meeting?formatWhen(eventWhen(meeting),{month:"short",day:"numeric"}):"";
+ return <article className={styles.card}>
+  <h2>{goal.title}</h2>
+  {line?<p className={styles.line}>{line}</p>:null}
+  <div className={styles.signals}>
+   <p className={styles.signal}>{goalVoteStatus(goal)}</p>
+   {meeting?<Link className={styles.meetingChip} href={`/meetings?event=${meeting.id}`} aria-label={`Upcoming meeting ${when}: ${meeting.title}`}>Meeting · {when}</Link>:null}
+  </div>
+  <Link className={styles.open} href={href}>Open goal<span className="sr">: {goal.title}</span></Link>
  </article>;
 }
 export function GoalsView(){
@@ -37,7 +44,7 @@ export function GoalsView(){
   <CompactToolbar issues={data.issues} level={level} onLevel={next=>{setLevel(next);setPlaceKey('');}} placeKey={place?.key??''} onPlace={choosePlace} types={[{value:'',label:'All stages'},...Object.entries(GOAL_STAGES).map(([value,label])=>({value,label}))]} typeValue={stage} onType={setStage} typeLabel="Goal status" query={query} onQuery={setQuery} searchLabel="Find a goal" countLabel={`${goals.length} goals`} views={[{id:'Cards',label:'Cards'},{id:'List',label:'List'},{id:'Board',label:'Board'}]} view={layout} onView={setLayout}/>
   {problemId?<p className={styles.help}>Showing goals linked to this problem. <Link href="/goals">Show all goals →</Link></p>:null}
   {catalog.error?<p className={styles.error} role="alert">{catalog.error} <button className="textLink" onClick={()=>void catalog.refresh()}>Retry</button></p>:!catalog.ready?<p>Loading goals…</p>:null}
-  {catalog.ready&&!catalog.error&&!goals.length?<div className={styles.empty}><h2>No goals match this view</h2><p>Try another filter, or propose an outcome for a problem you care about.</p></div>:layout==='Board'?<div className={styles.board}>{Object.entries(GOAL_STAGES).map(([key,label])=><section key={key}><h2>{label}<small>{goals.filter(g=>g.stage===key).length}</small></h2>{goals.filter(g=>g.stage===key).map(g=><GoalCard key={g.id} goal={g} compact/>)}</section>)}</div>:<div className={layout==='List'?styles.list:styles.deck}>{goals.map(g=><GoalCard key={g.id} goal={g} compact={layout==='List'}/>)}</div>}
+  {catalog.ready&&!catalog.error&&!goals.length?<div className={styles.empty}><h2>No goals match this view</h2><p>Try another filter, or propose an outcome for a problem you care about.</p></div>:layout==='Board'?<div className={styles.board}>{Object.entries(GOAL_STAGES).map(([key,label])=><section key={key}><h2>{label}<small>{goals.filter(g=>g.stage===key).length}</small></h2>{goals.filter(g=>g.stage===key).map(g=><GoalCard key={g.id} goal={g}/>)}</section>)}</div>:<div className={layout==='List'?styles.list:styles.deck}>{goals.map(g=><GoalCard key={g.id} goal={g}/>)}</div>}
   {mine.length?<section className={styles.proposals}><h2>Your proposals</h2><p>These are visible to you and admins while they are reviewed.</p>{mine.map(g=><Link key={g.id} href={`/goals/${g.id}`}><strong>{g.title}</strong><span>{g.approval==='pending'?'Awaiting review':'Needs revision'}</span></Link>)}</section>:null}
   {form?<GoalForm problemId={problemId} onClose={()=>setForm(false)} onSaved={id=>{setForm(false);router.push(`/goals/${id}`);}}/>:null}
  </section>;

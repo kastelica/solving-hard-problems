@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {goalDraftSchema,suggestedGoal,measuredProgress,sampleGoals} from './goals';
+import {goalDraftSchema,suggestedGoal,measuredProgress,sampleGoals,goalVoteStatus,nextGoalMeeting} from './goals';
+import type {EventRec} from './types';
+import {emptyTally} from './idea-votes';
 import {sampleCommunity} from './model';
 import {collectMapItems,collectWorldwideItems} from './map-items';
 import {goalCommandSchema,sameGoalOrigin} from './goals-api';
@@ -51,6 +53,34 @@ test('member-supplied actor IDs and approval fields cannot escalate a proposal',
  assert.equal(response.status,200);assert.equal(input!.p_actor,viewer.id);
  assert.equal((input!.p_data as Record<string,unknown>).approval,undefined);
  assert.equal((await mutateGoal(request({action:'review',data:{decision:'approved'}}),7,deps)).status,403);
+});
+const tally = (support = 0, notYet = 0, abstain = 0) => ({ ...emptyTally(), support, notYet, abstain });
+test('goal card vote status uses the stored tally and the viewer vote only', () => {
+  assert.equal(goalVoteStatus({ tally: tally(), vote: null }), 'No votes yet');
+  assert.equal(goalVoteStatus({ tally: tally(1), vote: null }), '1 support');
+  assert.equal(goalVoteStatus({ tally: tally(4, 2), vote: null }), '4 support');
+  assert.equal(goalVoteStatus({ tally: tally(0, 1), vote: null }), '1 not yet');
+  assert.equal(goalVoteStatus({ tally: tally(0, 0, 1), vote: null }), '1 abstain');
+  assert.equal(goalVoteStatus({ tally: tally(0, 2, 1), vote: null }), '3 weighed in');
+  assert.equal(goalVoteStatus({ tally: tally(2), vote: 'Support' }), 'You support this · 2 support');
+  assert.equal(goalVoteStatus({ tally: tally(0, 1), vote: 'Not yet' }), 'You said not yet · 1 not yet');
+  assert.equal(goalVoteStatus({ tally: tally(0, 0, 1), vote: 'Abstain' }), 'You abstained · 1 abstain');
+});
+function meeting(partial: Partial<EventRec> & Pick<EventRec, 'id'>): EventRec {
+  return { title: 'Working session', format: 1, dayOffset: 3, hour: 18, minute: 0, issueId: 1, agenda: null, online: true, joinUrl: 'https://example.com/meet', illustrative: false, ...partial };
+}
+test('goal card meeting chip uses only a real upcoming meeting for that goal', () => {
+  const now = new Date('2026-12-20T12:00:00Z');
+  const goal = { id: 7, ideaIds: [4, 9] };
+  const past = meeting({ id: 1, goalId: 7, startsAt: '2026-12-01T18:00:00Z' });
+  const illustrative = meeting({ id: 2, goalId: 7, illustrative: true, startsAt: '2026-12-22T18:00:00Z' });
+  const other = meeting({ id: 3, goalId: 8, startsAt: '2026-12-21T18:00:00Z' });
+  const later = meeting({ id: 4, ideaPostId: 9, startsAt: '2026-12-28T18:00:00Z' });
+  const sooner = meeting({ id: 5, goalId: 7, startsAt: '2026-12-21T18:00:00Z' });
+  assert.equal(nextGoalMeeting([past, illustrative, other], goal, now), null);
+  assert.equal(nextGoalMeeting([later, sooner, past], goal, now)?.id, 5);
+  assert.equal(nextGoalMeeting([later], goal, now)?.id, 4);
+  assert.equal(nextGoalMeeting([meeting({ id: 6, ideaPostId: 3, startsAt: '2026-12-22T18:00:00Z' })], goal, now), null);
 });
 test('goal commands reject invented actions and unsafe evidence links',()=>{
  assert.equal(goalCommandSchema.safeParse({action:'delete-all',data:{}}).success,false);
