@@ -122,12 +122,23 @@
 .topBar .switch { margin: 0; }
 .runCounts { display: flex; flex-wrap: wrap; gap: .4rem 1rem; }
 .runCounts button { background: none; border: 0; padding: 0; font: inherit; font-weight: 650; cursor: pointer; }
-.runItems { list-style: none; padding: 0; margin: .5rem 0 0; display: grid; gap: .55rem; }
-.runItems li { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr) auto; gap: .35rem .8rem; align-items: baseline; min-width: 0; }
-.reviewList { list-style: none; padding: 0; margin: .5rem 0 0; display: grid; gap: 1rem; min-width: 0; }
-.reviewRow { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr) auto; gap: .45rem .8rem; align-items: baseline; min-width: 0; }
+.runSummary { display: flex; flex-wrap: wrap; align-items: baseline; gap: .2rem 1rem; margin: 0; }
+.runSummary button { font-size: .85rem; font-weight: 550; }
+.runItems { list-style: none; padding: 0; margin: .8rem 0 0; display: grid; gap: 1rem; width: 100%; min-width: 0; }
+.runLog .runItems { display: grid; flex-wrap: nowrap; }
+.runItems li { display: grid; grid-template-columns: minmax(0, 1fr); gap: .15rem; width: 100%; min-width: 0; }
+.runItems li a, .runItems li span, .runItems li small { min-width: 0; overflow-wrap: anywhere; }
+.runLabel { font: 700 .72rem/1.3 var(--font-sans), Arial, sans-serif; letter-spacing: .04em; text-transform: uppercase; color: #5e6b6d; }
+.runItems a, .runItems li > span:not(.runLabel) { font: 650 18px/1.35 var(--font-serif), Georgia, serif; letter-spacing: 0; color: inherit; }
+.runItems small { color: #5e6b6d; font: 450 .86rem/1.45 var(--font-sans), Arial, sans-serif; letter-spacing: 0; }
+.reviewList { list-style: none; padding: 0; margin: .5rem 0 0; display: grid; gap: 1.2rem; min-width: 0; }
+.reviewRow { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "type . actions" "body body body" "edit edit edit"; gap: .35rem .8rem; align-items: start; min-width: 0; }
+.reviewRow > strong { grid-area: type; font: 700 .78rem/1.3 var(--font-sans), Arial, sans-serif; letter-spacing: .04em; text-transform: uppercase; color: #5e6b6d; padding-top: .2rem; }
+.reviewRow > .inlineActions { grid-area: actions; margin: 0; flex-wrap: wrap; justify-content: flex-end; }
+.reviewBody { grid-area: body; min-width: 0; display: grid; gap: .2rem; }
 .reviewTitle { min-width: 0; overflow-wrap: anywhere; font: 650 22px/1.35 var(--font-serif), Georgia, serif; letter-spacing: 0; }
-.reviewEdit { grid-column: 1 / -1; display: grid; gap: .7rem; min-width: 0; }
+.reviewFor { min-width: 0; overflow-wrap: anywhere; font: 450 13px/1.4 var(--font-sans), Arial, sans-serif; letter-spacing: 0; color: #5e6b6d; }
+.reviewEdit { grid-area: edit; display: grid; gap: .7rem; min-width: 0; }
 .reviewEdit input, .reviewEdit textarea { width: 100%; min-width: 0; box-sizing: border-box; }
 .reviewEdit textarea { min-height: 9rem; resize: vertical; }
 .reviewActions { display: flex; flex-wrap: wrap; gap: .6rem; }
@@ -160,7 +171,8 @@
   .event { grid-template-columns: 1fr; gap: .6rem; } .eventTitle { flex-direction: column; gap: .4rem; }
   .sectionHead { flex-direction: column; gap: .6rem; } .sourceForm, .preview, .publishing { padding: 1rem; }
   .headline { grid-template-columns: 1fr; gap: .5rem; } .actions button { flex: 1; }
-  .reviewRow, .runItems li { grid-template-columns: 1fr; }
+  .reviewRow { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "type actions" "body body" "edit edit"; }
+  .reviewTitle, .event h3, .section h2 { font-size: 18px; }
   .reviewTitle, .event h3, .section h2 { font-size: 18px; }
   .connections, .outputs, .feedOptions { grid-template-columns: 1fr; } .previewForm { flex-direction: column; align-items: stretch; } .previewForm label { width: 100%; }
   :global(.adminShell):has(.brain) > :global(.adminNav) { display: flex; flex-wrap: nowrap; align-items: center; gap: 1rem; overflow-x: auto; white-space: nowrap; padding: .6rem .8rem; }

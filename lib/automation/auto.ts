@@ -4,8 +4,8 @@ import { findImages } from "@/lib/images/search";
 import { recordNewsDraft } from "./article-draft";
 import { handleNews, type BrainEvent } from "./brain";
 import { coordinateFill, coverFill, missingText, textFill, type BackfillRow } from "./auto-backfill";
-import { AUTO_ARTICLE_CAP, AUTO_PACE_MS, executeAuto, type AutoCounts } from "./auto-run";
-import { pickProblems, type AttentionRow } from "./problem-work";
+import { AUTO_ARTICLE_CAP, AUTO_COOLDOWN_MS, AUTO_PACE_MS, AUTO_WORK_CAP, executeAuto, type AutoCounts } from "./auto-run";
+import { cooledProblemIds, pickProblems, type AttentionRow } from "./problem-work";
 import { draftContribution } from "./review-queue";
 import { countItems, fieldNames, RETRY_REASON, type RunItem } from "./run-items";
 import { HANDLED_REASON, STALE_REASON } from "./queue-expire";
@@ -125,21 +125,26 @@ async function runAutoWork(db: ReturnType<typeof automationDb>, signal: AbortSig
     const ids = queued.data.filter((row) => stale.has(String(row.entity_id))).map((row) => row.id);
     if (ids.length) await db.from("brain_events").update({ status: "ignored", finished_at: new Date().toISOString(), error: null, decision: { action: "ignore", reason: STALE_REASON } }).in("id", ids);
   }
-  await refreshNews(db, signal, notes, true);
-  const imported = await db.from("news_articles").select("id", { count: "exact", head: true }).gte("created_at", started);
-  if (imported.error) throw new Error("Could not count new articles.");
-  const pending = await db.from("brain_events").select("id,entity_table,entity_id,issue_id,event_type,status,attempts,created_at,last_seen_at").eq("entity_table", "news_articles").eq("status", "pending").order("created_at").limit(AUTO_ARTICLE_CAP);
-  if (pending.error) throw new Error("Could not read queued articles.");
   const ledger = await db.from("automation_runs").insert({ status: "completed", finished_at: new Date().toISOString(), notes: ["Auto mode"] }).select("id").single();
   if (ledger.error || !ledger.data) throw new Error("Could not record auto drafts.");
   const runId = String(ledger.data.id);
   let snapshot = await loadAutomation(db);
-  const articles = pending.data ?? [];
-  const gaps = await incompleteProblems(db);
+  let articles: { id: number; entity_table: string; entity_id: string; issue_id: number | null; event_type: string; status: string; attempts: number; created_at: string; last_seen_at: string }[] = [];
+  let imported = 0;
   const work = await problemsNeedingWork(db);
   const counts = await executeAuto({
-    found: imported.count ?? 0,
-    articles,
+    found: 0,
+    articles: [],
+    loadArticles: async () => {
+      await refreshNews(db, signal, notes, true);
+      const counted = await db.from("news_articles").select("id", { count: "exact", head: true }).gte("created_at", started);
+      if (counted.error) throw new Error("Could not count new articles.");
+      imported = counted.count ?? 0;
+      const pending = await db.from("brain_events").select("id,entity_table,entity_id,issue_id,event_type,status,attempts,created_at,last_seen_at").eq("entity_table", "news_articles").eq("status", "pending").order("created_at").limit(AUTO_ARTICLE_CAP);
+      if (pending.error) throw new Error("Could not read queued articles.");
+      articles = pending.data ?? [];
+      return articles;
+    },
     pace: () => pace(signal),
     workProblems: work,
     work: async (id) => {
@@ -148,11 +153,11 @@ async function runAutoWork(db: ReturnType<typeof automationDb>, signal: AbortSig
       try {
         const saved = await draftContribution(db, { runId, problem, existing: problem.existing, signal });
         if (!saved.saved) return "none";
-        items.push({ action: "worked", title: problem.title, href: saved.href, reason: `${saved.kind[0].toUpperCase()}${saved.kind.slice(1)}: ${saved.title}`, fields: [saved.kind] });
+        items.push({ action: "worked", title: problem.title, href: `/problems/${problem.id}`, reason: `${saved.kind[0].toUpperCase()}${saved.kind.slice(1)}: ${saved.title}`, fields: [saved.kind], problemId: problem.id });
         return "worked";
       } catch (error) {
         if (batchDisposition(modelFailure(error)) !== "count-attempt") {
-          items.push({ action: "retry", title: problem.title, href: `/problems/${problem.id}`, reason: RETRY_REASON, fields: [] });
+          items.push({ action: "retry", title: problem.title, href: `/problems/${problem.id}`, reason: RETRY_REASON, fields: [], problemId: problem.id });
           throw new Error(RETRY_REASON);
         }
         throw error;
@@ -208,22 +213,23 @@ async function runAutoWork(db: ReturnType<typeof automationDb>, signal: AbortSig
         return "held";
       }
     },
-    problems: gaps,
+    problems: work.map((problem) => ({ id: problem.id })),
     backfill: async (id) => {
       try {
         const filled = await backfillProblem(db, id, signal);
-        if (filled.fields.length) items.push({ action: "backfilled", title: filled.title, href: `/admin/problems/${id}/edit`, reason: `Filled ${filled.fields.join(", ")}.`, fields: filled.fields });
+        if (filled.fields.length) items.push({ action: "backfilled", title: filled.title, href: `/admin/problems/${id}/edit`, reason: `Filled ${filled.fields.join(", ")}.`, fields: filled.fields, problemId: id });
         return filled.fields.length ? "filled" : "none";
       } catch (error) {
         const failure = modelFailure(error);
         if (batchDisposition(failure) !== "count-attempt") {
-          items.push({ action: "retry", title: `Problem ${id}`, href: `/admin/problems/${id}/edit`, reason: RETRY_REASON, fields: [] });
+          items.push({ action: "retry", title: `Problem ${id}`, href: `/admin/problems/${id}/edit`, reason: RETRY_REASON, fields: [], problemId: id });
           throw new Error(RETRY_REASON);
         }
         throw error;
       }
     },
   });
+  counts.found = imported;
   return { counts, notes, items };
 }
 
@@ -232,25 +238,20 @@ async function saveRun(db: ReturnType<typeof automationDb>, id: string, input: {
   let saved = await db.from("auto_runs").update(full).eq("id", id);
   if (saved.error) saved = await db.from("auto_runs").update({ found: input.checked, drafted: input.drafted, skipped: input.skipped, backfilled: input.backfilled, notes: input.notes, status: full.status, finished_at: full.finished_at, error: full.error }).eq("id", id);
   if (!saved.error && input.items.length) {
-    const inserted = await db.from("run_items").insert(input.items.map((item) => ({ run_id: id, action: item.action, title: item.title, href: item.href, reason: item.reason, fields: item.fields })));
+    const rows = input.items.map((item) => ({ run_id: id, action: item.action, title: item.title, href: item.href, reason: item.reason, fields: item.fields, problem_id: item.problemId ?? null }));
+    let inserted = await db.from("run_items").insert(rows);
+    if (inserted.error && missingTable(inserted.error)) inserted = await db.from("run_items").insert(rows.map((row) => ({ run_id: row.run_id, action: row.action, title: row.title, href: row.href, reason: row.reason, fields: row.fields })));
     if (inserted.error && !missingTable(inserted.error)) return inserted;
   }
   return saved;
 }
 
-async function incompleteProblems(db: ReturnType<typeof automationDb>) {
-  const result = await db.from("issues").select("id,title,summary,question,category,geo_level,city,state,country,latitude,longitude,image_url,illustrative").eq("illustrative", false).order("id").limit(80);
-  if (result.error) throw new Error("Could not look for incomplete problems.");
-  return (result.data ?? []).filter((row) => hasGap(row as BackfillRow)).slice(0, 12).map((row) => ({ id: Number(row.id) }));
-}
-
-function hasGap(row: BackfillRow) {
-  const text = missingText(row);
-  return text.summary || text.question || text.topic || !row.image_url || coordinateFill(row) != null;
-}
-
 async function problemsNeedingWork(db: ReturnType<typeof automationDb>) {
-  const issues = await db.from("issues").select("id,title,summary,question,status,illustrative").eq("illustrative", false).order("id").limit(40);
+  const since = new Date(Date.now() - AUTO_COOLDOWN_MS).toISOString();
+  const recent = await db.from("run_items").select("problem_id,href,created_at").eq("action", "worked").gte("created_at", since);
+  const cooledRows = recent.error ? await db.from("run_items").select("href,created_at").eq("action", "worked").gte("created_at", since) : recent;
+  const cooled = cooledProblemIds((cooledRows.data ?? []).map((row: { problem_id?: number | null; href?: string | null; created_at?: string }) => ({ problemId: row.problem_id, href: row.href, at: Date.parse(String(row.created_at || "")) })), Date.now(), AUTO_COOLDOWN_MS);
+  const issues = await db.from("issues").select("id,title,summary,question,status,illustrative").eq("illustrative", false).order("id").limit(80);
   if (issues.error) return [] as { id: number; title: string; summary: string | null; question: string | null; existing: string[] }[];
   const rows = (issues.data ?? []).filter((row) => !row.status || row.status === "published" || row.status === "");
   const ids = rows.map((row) => Number(row.id));
@@ -261,8 +262,8 @@ async function problemsNeedingWork(db: ReturnType<typeof automationDb>) {
     db.from("events").select("issue_id,title,starts_at").in("issue_id", ids).limit(80),
     db.from("automation_items").select("issue_id,kind,status,payload").in("issue_id", ids).eq("status", "draft").limit(40),
   ]);
-  const now = Date.now();
-  const scored = rows.map((row) => {
+    const now = Date.now();
+    const scored = rows.filter((row) => !cooled.has(Number(row.id))).map((row) => {
     const id = Number(row.id);
     const goalRows = (goals.data ?? []).filter((item) => Number(item.primary_issue_id) === id);
     const postRows = (posts.data ?? []).filter((item) => Number(item.issue_id) === id);
@@ -274,8 +275,9 @@ async function problemsNeedingWork(db: ReturnType<typeof automationDb>) {
       goals: goalRows.filter((item) => item.approval_status === "approved").length,
       ideas: postRows.filter((item) => item.kind === 3).length,
       upcomingMeetings: eventRows.filter((item) => item.starts_at && Date.parse(item.starts_at) > now).length,
-      recentActivity: postRows.some((item) => Date.now() - Date.parse(item.created_at) < 30 * 24 * 60 * 60 * 1000),
+      recentActivity: postRows.some((item) => now - Date.parse(item.created_at) < 30 * 24 * 60 * 60 * 1000),
       pendingDraft: draftRows.length > 0 || goalRows.some((item) => item.approval_status === "pending"),
+      lastTouched: Math.max(0, ...postRows.map((item) => Date.parse(item.created_at) || 0), ...eventRows.map((item) => Date.parse(String(item.starts_at || "")) || 0)),
     };
     const existing = [
       ...goalRows.map((item) => String(item.title || "")),
@@ -285,7 +287,7 @@ async function problemsNeedingWork(db: ReturnType<typeof automationDb>) {
     ].filter(Boolean);
     return { attention, title: String(row.title || "Untitled"), summary: row.summary ? String(row.summary) : null, question: row.question ? String(row.question) : null, existing };
   });
-  return pickProblems(scored.map((row) => row.attention), 1).map((picked) => {
+  return pickProblems(scored.map((row) => row.attention), AUTO_WORK_CAP).map((picked) => {
     const row = scored.find((item) => item.attention.id === picked.id)!;
     return { id: picked.id, title: row.title, summary: row.summary, question: row.question, existing: row.existing };
   });
@@ -297,9 +299,9 @@ async function backfillProblem(db: ReturnType<typeof automationDb>, id: number, 
   const row = current.data as BackfillRow;
   const patch: Record<string, unknown> = {};
   const place = coordinateFill(row);
+  const gaps = missingText(row);
   if (place) Object.assign(patch, place);
-  const text = missingText(row);
-  if (text.summary || text.question || text.topic) {
+  else if (gaps.summary || gaps.question || gaps.topic) {
     const suggestion = await brainStructured(fillSchema, `Fill only the empty fields for this civic problem. Return an empty string for any field that should stay blank. summary is one or two plain sentences. question is one practical question. category is one of ${JSON.stringify([...CATEGORIES])}. Do not invent statistics. Title: ${row.title}`, signal);
     Object.assign(patch, textFill(row, suggestion));
   } else if (!row.image_url) {
@@ -322,9 +324,12 @@ async function backfillProblem(db: ReturnType<typeof automationDb>, id: number, 
   const open = latest.data as BackfillRow;
   const write: Record<string, unknown> = {};
   const stillMissingPlace = coordinateFill(open);
+  const filledText = textFill(open, { summary: typeof patch.summary === "string" ? patch.summary : "", question: typeof patch.question === "string" ? patch.question : "", category: typeof patch.category === "string" ? patch.category : "" });
   if (stillMissingPlace) Object.assign(write, stillMissingPlace);
-  Object.assign(write, textFill(open, { summary: typeof patch.summary === "string" ? patch.summary : "", question: typeof patch.question === "string" ? patch.question : "", category: typeof patch.category === "string" ? patch.category : "" }));
-  if (!open.image_url && typeof patch.image_url === "string") {
+  else if (filledText.summary) write.summary = filledText.summary;
+  else if (filledText.question) write.question = filledText.question;
+  else if (filledText.category) write.category = filledText.category;
+  else if (!open.image_url && typeof patch.image_url === "string") {
     write.image_url = patch.image_url;
     write.image_alt = patch.image_alt;
     write.image_credit = patch.image_credit;

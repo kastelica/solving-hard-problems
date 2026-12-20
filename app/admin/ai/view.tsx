@@ -8,6 +8,7 @@ import type { NewsPreview } from "@/lib/automation/preview";
 import { activityFilters, activityLabels, consoleState, waitingReason, type ActivityFilter } from "@/lib/automation/console";
 import { AutomationDesk } from "../automation/desk";
 import { newsPresets } from "@/lib/automation/news-catalog";
+import { AUTO_ARTICLE_CAP, AUTO_WORK_CAP } from "@/lib/automation/auto-run";
 import { RunSummary } from "./auto-panel";
 import { ReviewQueue } from "./review-queue";
 import { ArticleReviewCard, proposalFromDecision, reviewFromDecision } from "./review-panel";
@@ -114,7 +115,7 @@ export function BrainView({ initial, automation }: { initial: Brain; automation:
       <div className={styles.topBar}>
         {brain.auto.ready ? <label className={styles.switch}><input type="checkbox" checked={brain.auto.enabled} disabled={disabled} onChange={(event) => void act({ action: "auto", enabled: event.target.checked }, event.target.checked ? "Auto is on." : "Auto is off.")} /> Auto</label> : <span>Auto needs migration shp_013.</span>}
         <button type="button" className="primary" disabled={!brain.auto.ready || !brain.auto.enabled || disabled} onClick={() => void act({ action: "autoRun" }, "Run started.")}>{busy ? "Running…" : "Run now"}</button>
-        <span className={styles.small}>Every 6 hours. New problems and next steps stay drafts.</span>
+        <span className={styles.small}>Every 6 hours: works on {AUTO_WORK_CAP} problems, checks {AUTO_ARTICLE_CAP === 1 ? "1 headline" : `${AUTO_ARTICLE_CAP} headlines`}. Everything stays a draft.</span>
       </div>
       {brain.headlineBacklog ? <p className={styles.small}>Backlog: {brain.headlineBacklog} headlines to check</p> : null}
       <RunSummary run={lastRun} />

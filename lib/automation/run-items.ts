@@ -7,6 +7,7 @@ export type RunItem = {
   href: string | null;
   reason: string | null;
   fields: string[];
+  problemId?: number | null;
 };
 
 export const RETRY_REASON = "Will retry next run";
@@ -23,16 +24,17 @@ export function fieldNames(keys: string[]) {
   return [...names];
 }
 
-/** Headlines brought in, versus headlines that received a decision. */
-export function headlineLine(checked: number, reviewed: number) {
-  if (checked > reviewed) return `Checked ${checked} headlines. Reviewed ${reviewed}.`;
-  return `Reviewed ${reviewed} headlines.`;
+/** One plain line. Problem work comes first. Counts are the run's own totals. */
+export function runSummaryLine(input: { worked: number; reviewed: number }) {
+  const problems = input.worked === 1 ? "1 problem" : `${input.worked} problems`;
+  const headlines = input.reviewed === 1 ? "1 headline" : `${input.reviewed} headlines`;
+  return `Last run: worked on ${problems}, checked ${headlines}.`;
 }
 
 export function actionLabel(action: RunAction) {
-  if (action === "drafted") return "New problem";
+  if (action === "drafted") return "Drafted";
   if (action === "skipped") return "Skipped";
-  if (action === "worked") return "Drafted";
+  if (action === "worked") return "Worked on";
   if (action === "backfilled") return "Filled in";
   if (action === "retry") return "Will retry";
   return "Failed";

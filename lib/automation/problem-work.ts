@@ -6,6 +6,8 @@ export type AttentionRow = {
   upcomingMeetings: number;
   recentActivity: boolean;
   pendingDraft: boolean;
+  /** Latest community activity, in milliseconds. Missing means never touched. */
+  lastTouched?: number;
 };
 
 /** Higher means the problem has less to work with. Zero means it already has the pieces we look for. */
@@ -20,7 +22,23 @@ export function attentionScore(row: AttentionRow) {
 }
 
 export function pickProblems<T extends AttentionRow>(rows: T[], cap: number) {
-  return [...rows].filter((row) => attentionScore(row) > 0).sort((a, b) => attentionScore(b) - attentionScore(a) || a.id - b.id).slice(0, cap);
+  return [...rows].filter((row) => attentionScore(row) > 0).sort((a, b) => attentionScore(b) - attentionScore(a) || (a.lastTouched || 0) - (b.lastTouched || 0) || a.id - b.id).slice(0, cap);
+}
+
+export function problemIdFromHref(href: string | null | undefined) {
+  const match = href?.match(/\/problems\/(\d+)/);
+  return match ? Number(match[1]) : null;
+}
+
+/** Problems Auto already worked within the cooldown window. */
+export function cooledProblemIds(rows: { problemId?: number | null; href?: string | null; at: number }[], now: number, windowMs: number) {
+  const ids = new Set<number>();
+  for (const row of rows) {
+    if (now - row.at >= windowMs) continue;
+    const id = row.problemId || problemIdFromHref(row.href);
+    if (id) ids.add(id);
+  }
+  return ids;
 }
 
 export function repeatsExisting(text: string, existing: string[]) {

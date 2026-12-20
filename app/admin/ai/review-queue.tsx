@@ -19,12 +19,15 @@ export function ReviewQueue({ items, busy, onAct, startEditing = null }: { items
         const key = `${item.type}:${item.id}`;
         return <li className={styles.reviewRow} key={key}>
           <strong>{labels[item.type]}</strong>
-          <span className={styles.reviewTitle}><Link href={item.href}>{item.title}</Link>{item.problemTitle ? ` · ${item.problemTitle}` : ""}</span>
           <span className={styles.inlineActions}>
             <button type="button" className="textLink" disabled={busy} onClick={() => onAct({ action: "reviewApprove", type: item.type, id: item.id }, "Approved.")}>Approve</button>
             <button type="button" className="textLink" disabled={busy} onClick={() => { setEditing(key); setTitle(item.title); setBody(item.detail); }}>Edit</button>
             <button type="button" className="textLink" disabled={busy} onClick={() => onAct({ action: "reviewDiscard", type: item.type, id: item.id }, "Discarded.")}>Discard</button>
           </span>
+          <div className={styles.reviewBody}>
+            <span className={styles.reviewTitle}><Link href={item.href}>{item.title}</Link></span>
+            {item.problemTitle ? <span className={styles.reviewFor}>For: {item.problemTitle}</span> : null}
+          </div>
           {editing === key ? <form className={styles.reviewEdit} onSubmit={(event) => { event.preventDefault(); onAct({ action: "reviewEdit", type: item.type, id: item.id, title, body }, "Saved."); setEditing(null); }}>
             <label className="field">Title<input value={title} onChange={(event) => setTitle(event.target.value)} /></label>
             <label className="field">Text<textarea value={body} rows={6} onChange={(event) => { setBody(event.target.value); event.target.style.height = "auto"; event.target.style.height = `${event.target.scrollHeight}px`; }} /></label>
