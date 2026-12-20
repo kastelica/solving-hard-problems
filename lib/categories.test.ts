@@ -13,6 +13,8 @@ test("case, whitespace and healthcare aliases share one category without merging
 test("topic links and legacy aliases use canonical membership", () => {
   const issues = [{ category: "healthcare" }, { category: "HEALTH" }, { category: "Mental Health" }];
   assert.equal(topicHref("Healthcare"), "/topics/health");
+  assert.equal(topicHref("Food Security"), "/topics/food-security");
+  assert.equal(topicHref("mental health"), "/topics/mental-health");
   assert.equal(findTopic(issues, "healthcare")?.count, 2);
   assert.equal(issueInTopic(issues[0], "health"), true);
   assert.equal(topicTree(issues).length, 2);
