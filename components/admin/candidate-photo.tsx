@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import type { ImageCandidate } from "@/lib/images/search";
+import type { ImageCandidate } from "@/lib/images/candidate";
 import styles from "./image-tools.module.css";
 
 export function CandidatePhoto({ candidate, onUnavailable }: { candidate: ImageCandidate; onUnavailable?: () => void }) {

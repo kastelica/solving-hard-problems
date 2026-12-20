@@ -2,18 +2,16 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import type { ImageCandidate } from "@/lib/images/candidate";
 import { formatPhotoCredit } from "@/lib/images/credit";
 import { imageRequest } from "@/lib/images/client";
-import type { ImageCandidate } from "@/lib/images/search";
-import { sharedCoverReport, type CoverOwner } from "@/lib/images/used";
+import type { CoverOwner, SharedCoverReport } from "@/lib/images/shared-covers";
 import { CandidatePhoto } from "./candidate-photo";
 import styles from "./image-tools.module.css";
 
 const noMatch = "No good photo match for this topic and place.";
 
-export function SharedPhotos({ problems, otherUrls }: { problems: CoverOwner[]; otherUrls: string[] }) {
-  const report = sharedCoverReport(problems, otherUrls);
-  const usedUrls = [...problems.map((problem) => problem.imageUrl || ""), ...otherUrls].filter(Boolean);
+export function SharedPhotos({ report, usedUrls }: { report: SharedCoverReport; usedUrls: string[] }) {
   const [open, setOpen] = useState<Record<number, boolean>>({});
   const [busy, setBusy] = useState<Record<number, boolean>>({});
   const [candidates, setCandidates] = useState<Record<number, ImageCandidate[]>>({});

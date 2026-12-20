@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { CoverFrame } from "@/components/problem-photo";
 import { formatPhotoCredit, type StoredImage } from "@/lib/images/credit";
 import { shortCaption } from "@/lib/images/relevance";
-import type { ImageCandidate } from "@/lib/images/search";
+import type { ImageCandidate } from "@/lib/images/candidate";
 import { imageRequest } from "@/lib/images/client";
 import { CandidatePhoto } from "./candidate-photo";
 import styles from "./image-tools.module.css";

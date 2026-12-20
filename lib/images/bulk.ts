@@ -1,4 +1,4 @@
-import type { ImageCandidate } from "./search";
+import type { ImageCandidate } from "./candidate";
 import { ImageRequestError } from "./client";
 
 export type PhotoProposal = { id: string; candidates: ImageCandidate[]; queries: string[]; notes: string[]; status: "ready" | "no_match" | "error" };

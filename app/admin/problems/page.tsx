@@ -2,6 +2,7 @@ import Link from "next/link";
 import { SharedPhotos } from "@/components/admin/shared-photos";
 import { listIssueCuration } from "@/lib/desk";
 import { draftLinks, type DraftProblem } from "@/lib/draft-problems";
+import { sharedCoverReport } from "@/lib/images/shared-covers";
 import { listOtherImageUrls } from "@/lib/images/used";
 import { CurationDesk } from "./curation-desk";
 import { DraftProblems } from "./drafts";
@@ -35,7 +36,7 @@ export default async function ProblemsAdminPage({ searchParams }: { searchParams
       {!curation.configured ? <p className="authNote">Supabase is not configured, so this page cannot load problems.</p> : null}
       {curation.error ? <p className="authNote">{curation.error}</p> : null}
       {draftsView ? <DraftProblems initial={drafts} /> : <>
-        <SharedPhotos problems={curation.issues} otherUrls={otherUrls} />
+        <SharedPhotos report={sharedCoverReport(curation.issues, otherUrls)} usedUrls={usedUrls} />
         <CurationDesk initial={published} usedUrls={usedUrls} />
       </>}
     </section>

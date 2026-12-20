@@ -5,6 +5,11 @@ import { probeImage } from "./probe";
 import { createHash } from "node:crypto";
 import { assembleQueries, imageQuerySchema, imageRankSchema, queryPrompt, queryTiers, rankPrompt, recordLocality, recordPlace, type QueryContext } from "@/lib/images/queries";
 import { conflictingPlace, matchesTopic, shortCaption, topicTerms } from "@/lib/images/relevance";
+import type { ImageCandidate } from "./candidate";
+import { imageKey } from "./image-key";
+
+export type { ImageCandidate } from "./candidate";
+export { imageKey } from "./image-key";
 
 export const IMAGE_USER_AGENT = "SolvingHardProblems/1.0 (https://solvinghardproblems.online; admin image finder)";
 const MIN_WIDTH = 1000;
@@ -18,24 +23,6 @@ const REJECT =
 
 const ARCHIVAL =
   /\b(postcard|postcards|modis|landsat|engraving|engravings|lithograph|lithographs|daguerreotype|stereograph|stereographs|manuscript|manuscripts|policy levers|impact pathway|time points)\b|\bsatellite\b|\bscans?\b|\bhistorical documents?\b|\be\.g\./i;
-
-export type ImageCandidate = {
-  id: string;
-  url: string;
-  thumb: string;
-  width: number;
-  height: number;
-  credit: string;
-  license: string;
-  sourceUrl: string;
-  provider: "wikimedia" | "openverse" | "unsplash" | "pexels" | "url";
-  alt: string;
-  photoId?: string;
-  title?: string;
-  /** Short label for the card. The credit line carries the photographer and license. */
-  caption?: string;
-  review?: "ai-reviewed" | "metadata-only";
-};
 
 export type Gathered = Omit<ImageCandidate, "id"> & { title: string; description: string };
 
@@ -396,21 +383,6 @@ async function searchProviders(query: string, keywords: string, notes: string[],
   return interleaveProviders(batches);
 }
 
-export function imageKey(raw: string) {
-  try {
-    const url = new URL(raw); url.search = ""; url.hash = "";
-    const host = url.hostname.toLowerCase();
-    if (host === "thumb.wikimedia.org") url.hostname = "upload.wikimedia.org";
-    if (url.hostname === "upload.wikimedia.org" && url.pathname.includes("/thumb/")) {
-      const parts = url.pathname.replace("/thumb/", "/").split("/"); parts.pop(); url.pathname = parts.join("/");
-    }
-    const flickr = url.pathname.match(/\/(\d{6,})_[a-z0-9]+(?:_[a-z])?\.(?:jpe?g|png|webp|gif)$/i);
-    if (host.endsWith("staticflickr.com") && flickr) return `flickr:${flickr[1]}`;
-    const unsplash = url.pathname.match(/photo-(\d+-[A-Za-z0-9]+)/);
-    if (host.endsWith("unsplash.com") && unsplash) return `unsplash:${unsplash[1]}`;
-    return url.href;
-  } catch { return raw; }
-}
 export function dedupeGathered(items: Gathered[]) {
   const seen = new Set<string>();
   return items.filter(item => { const key = imageKey(item.url); if (seen.has(key)) return false; seen.add(key); return true; });

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { sharedCoverReport } from "./used";
+import { sharedCoverReport } from "./shared-covers";
 
 test("shared covers count problems that use one photo, including an idea or meeting", () => {
   const problems = [
