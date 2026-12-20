@@ -14,6 +14,9 @@ import type { Issue, LayoutMode } from "@/lib/types";
 import { Plus } from "lucide-react";
 import { ProblemThumb } from "./problem-photo";
 import { CompactToolbar } from "./compact-toolbar";
+import { GEO_FILTER_LABEL, ListHeader, SheetField, type FilterChip } from "./list-header";
+import { GeoLevelPills } from "./geo-filters";
+import { PlaceSelect } from "./place-select";
 
 export function ProblemsView({ initialIssues = [] }: { initialIssues?: Issue[] }) {
   const params = useSearchParams();
@@ -53,25 +56,88 @@ export function ProblemsView({ initialIssues = [] }: { initialIssues?: Issue[] }
     if (choice) setLevel(choice.level);
   }
 
+  const sortLabel: Record<string, string> = { place: "Sort by place", urgency: "Urgency", severity: "Severity", impact: "Impact" };
+  const chips: FilterChip[] = [];
+  if (place) chips.push({ id: "place", label: place.label, onRemove: () => { setPlaceKey(""); setLevel("all"); } });
+  else if (level !== "all") chips.push({ id: "level", label: GEO_FILTER_LABEL[level], onRemove: () => { setLevel("all"); setPlaceKey(""); } });
+  if (category) chips.push({ id: "category", label: category, onRemove: () => setCategory("") });
+  if (savedOnly) chips.push({ id: "saved", label: "Saved", onRemove: () => setSavedOnly(false) });
+  if (sortLabel[sort]) chips.push({ id: "sort", label: sortLabel[sort], onRemove: () => setSort("") });
+  if (layout === "Board" && user.layouts.problemsGroup === "topic") chips.push({ id: "group", label: "Group by topic", onRemove: () => setGroup("problems", "stage") });
+
+  function clearFilters() {
+    setLevel("all");
+    setPlaceKey("");
+    setCategory("");
+    setSavedOnly(false);
+    setSort("");
+    if (user.layouts.problemsGroup !== "stage") setGroup("problems", "stage");
+  }
+
+  const sheet = (
+    <>
+      <SheetField label="Geography">
+        <GeoLevelPills level={level} onLevel={chooseLevel} />
+      </SheetField>
+      <SheetField label="Place">
+        <PlaceSelect issues={issues} value={place?.key ?? ""} onChange={choosePlace} />
+      </SheetField>
+      <SheetField label="Category">
+        <select aria-label="Category" value={category} onChange={(event) => setCategory(event.target.value)}>
+          <option value="">All categories</option>
+          {categories.map((item) => (
+            <option key={item} value={item}>
+              {item}
+            </option>
+          ))}
+        </select>
+      </SheetField>
+      <button type="button" aria-pressed={savedOnly} onClick={() => setSavedOnly((value) => !value)}>
+        Saved
+      </button>
+      <SheetField label="Sort">
+        <select aria-label="Sort problems" value={sort} onChange={(event) => setSort(event.target.value)}>
+          <option value="">Featured first</option>
+          <option value="place">Place</option>
+          <option value="urgency">Urgency</option>
+          <option value="severity">Severity</option>
+          <option value="impact">Impact</option>
+        </select>
+      </SheetField>
+      {layout === "Board" ? (
+        <SheetField label="Group">
+          <select aria-label="Group by" value={user.layouts.problemsGroup} onChange={(event) => setGroup("problems", event.target.value as "stage" | "topic")}>
+            <option value="stage">Group by stage</option>
+            <option value="topic">Group by topic</option>
+          </select>
+        </SheetField>
+      ) : null}
+    </>
+  );
+
   return (
     <section className="wrap catalogue">
-      <div className="pageHead">
-        <div className="pageHeadBar">
-          <h1>Problems</h1>
-          <div className="row">
-            <Link className="outline" href="/map?view=connections">
-              Connections
-            </Link>
-            <button className="primary" type="button" onClick={() => open({ type: "problem" })}>
-              <Plus aria-hidden /> Add
-            </button>
-          </div>
-        </div>
-      </div>
-      <p className="browseHint">
-        Browse by <Link href="/topics">topic</Link> or <Link href="/places">place</Link> · <Link href="/coverage">Request local coverage</Link>
-      </p>
-      <CompactToolbar
+      <ListHeader
+        title="Problems"
+        desktop={
+          <>
+            <div className="pageHead">
+              <div className="pageHeadBar">
+                <h1>Problems</h1>
+                <div className="row">
+                  <Link className="outline" href="/map?view=connections">
+                    Connections
+                  </Link>
+                  <button className="primary" type="button" onClick={() => open({ type: "problem" })}>
+                    <Plus aria-hidden /> Add
+                  </button>
+                </div>
+              </div>
+            </div>
+            <p className="browseHint">
+              Browse by <Link href="/topics">topic</Link> or <Link href="/places">place</Link> · <Link href="/coverage">Request local coverage</Link>
+            </p>
+            <CompactToolbar
         issues={issues}
         level={level}
         onLevel={chooseLevel}
@@ -110,6 +176,40 @@ export function ProblemsView({ initialIssues = [] }: { initialIssues?: Issue[] }
                 <option value="topic">Group by topic</option>
               </select>
             ) : null}
+          </>
+        }
+      />
+          </>
+        }
+        actions={
+          <>
+            <Link className="outline" href="/map?view=connections">
+              Connections
+            </Link>
+            <button className="primary" type="button" onClick={() => open({ type: "problem" })}>
+              <Plus aria-hidden /> Add
+            </button>
+          </>
+        }
+        query={query}
+        onQuery={setQuery}
+        searchLabel="Find a problem"
+        chips={chips}
+        onClear={clearFilters}
+        countLabel={`${rows.length} ${rows.length === 1 ? "problem" : "problems"}`}
+        views={[
+          { id: "Cards", label: "Cards" },
+          { id: "List", label: "List" },
+          { id: "Board", label: "Board" },
+        ]}
+        view={layout}
+        onView={(value) => setLayout("problems", value as LayoutMode)}
+        filters={sheet}
+        sheetExtra={
+          <>
+            Browse by <Link href="/topics">topic</Link> or <Link href="/places">place</Link>
+            {" · "}
+            <Link href="/coverage">Request local coverage</Link>
           </>
         }
       />
