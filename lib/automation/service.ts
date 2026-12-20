@@ -1,4 +1,5 @@
 import { newsDraftCommit, recordNewsDraft } from "./article-draft";
+import { coverageDraft } from "./auto-run";
 import { supabaseAdmin } from "@/lib/repository";
 import { AI_AUTHOR, DAY, fingerprint, planWork, promotionText, samePlace, settingsSchema, targetInput, targetSchema, type HistoryItem, type Meeting, type Problem, type Target } from "./policy";
 import { draftChat, draftIdea, draftMeeting, findMeeting, recheckPublicMeeting, researchProblem } from "./research";
@@ -124,6 +125,8 @@ export async function runContentPipeline(options: { mode?: "sweep" | "react" | "
     const brain = await processBrain({ db, runId, snapshot, reload: () => loadAutomation(db), signal, commit, remaining: () => remaining - created, deadline, notes });
     if (brain.rateLimited) notes.push("SHP AI is busy. Articles that were not finished stay queued.");
     snapshot = await loadAutomation(db);
+    const auto = await db.from("automation_settings").select("auto_enabled").eq("id", true).maybeSingle();
+    const autoEnabled = !auto.error && Boolean(auto.data?.auto_enabled);
     const tasks = brain.rateLimited ? [] : planWork({ ...snapshot, now: Date.now() }).filter(task => !options.mode || options.mode === "sweep" || task.kind === "promotion");
     for (const task of tasks) {
       if (Date.now() >= deadline || created >= remaining) break;
@@ -132,7 +135,7 @@ export async function runContentPipeline(options: { mode?: "sweep" | "react" | "
           const target = task.target;
           const titles = snapshot.problems.filter(p => samePlace(p, target)).map(p => p.title);
           const result = await researchProblem(target, titles, signal);
-          if (result && !titles.some(t => fingerprint(t) === fingerprint(result.payload.title))) await commit("problem", result.key, result.payload, result.sources, target.id);
+          if (result && !titles.some(t => fingerprint(t) === fingerprint(result.payload.title))) await commit("problem", result.key, coverageDraft(result.payload, autoEnabled, { geoLevel: target.geo_level, city: target.city, state: target.state, country: target.country }), result.sources, target.id);
           else notes.push(`No source-supported new problem for ${target.city || target.state || target.country}.`);
           const checked = await db.from("automation_targets").update({ last_checked_at: new Date().toISOString() }).eq("id", target.id);
           if (checked.error) throw new Error("Could not advance the coverage cursor.");

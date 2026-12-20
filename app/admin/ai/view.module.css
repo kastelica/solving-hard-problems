@@ -118,6 +118,10 @@
 .run summary { cursor: pointer; }
 .error { border-left: 3px solid #b34528; padding: .8rem 1rem; background: #faeee2; overflow-wrap: anywhere; line-height: 1.7; }
 .notice { border-left: 3px solid #286951; padding: .8rem 1rem; background: #eef3e8; line-height: 1.7; }
+.switch { display: flex; align-items: center; gap: .7rem; font-weight: 650; margin: .8rem 0; }
+.switch input { width: 1.1rem; height: 1.1rem; }
+.runLog ul { display: flex; flex-wrap: wrap; gap: .4rem 1.2rem; padding: 0; margin: .6rem 0; list-style: none; }
+.runLog li { font-weight: 650; }
 .reviewCard { margin-top: 1rem; display: grid; gap: .8rem; }
 .reviewCard h3, .reviewCard h4, .reviewCard h5 { margin: 0; }
 .reviewCard h3 { font-size: 1.35rem; }

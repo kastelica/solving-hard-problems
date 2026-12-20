@@ -7,6 +7,7 @@ import { wakePendingSignals } from "@/lib/automation/wake";
 import { newsReviewReadiness } from "@/lib/automation/news-review";
 import { activityFilters, reviewFailure } from "@/lib/automation/console";
 import { saveAdminArticleChoice } from "@/lib/automation/article-draft";
+import { autoStatus, runAuto, setAutoEnabled } from "@/lib/automation/auto";
 import { previewNewsArticle } from "@/lib/automation/preview";
 
 export const dynamic = "force-dynamic";
@@ -42,6 +43,14 @@ export async function POST(request: Request) {
       const id = z.string().uuid().parse(body.articleId);
       try { return NextResponse.json({ preview: await previewNewsArticle(id) }); }
       catch (error) { return NextResponse.json({ error: reviewFailure(error) }, { status: 502 }); }
+    } else if (body?.action === "auto") {
+      await setAutoEnabled(z.boolean().parse(body.enabled));
+    } else if (body?.action === "autoRun") {
+      const status = await autoStatus();
+      if (!status.ready) throw new Error("Apply migration shp_013_auto_mode.sql before running Auto.");
+      if (!status.enabled) return NextResponse.json({ skipped: true, reason: "Turn Auto on before running it." });
+      after(async () => { try { await runAuto(); } catch (error) { console.error("[SHP AI] Auto run failed.", error instanceof Error ? error.message : ""); } });
+      return NextResponse.json({ accepted: true }, { status: 202 });
     } else if (body?.action === "publishing") {
       const enabled = z.boolean().parse(body.enabled);
       const saved = await db.from("automation_settings").update({ enabled, updated_at: new Date().toISOString() }).eq("id", true);
