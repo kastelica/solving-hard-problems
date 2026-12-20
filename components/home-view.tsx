@@ -234,16 +234,43 @@ function SummaryLine({ issues, ideas, meetings }: { issues: Issue[]; ideas: numb
   const count = issues.length;
   return (
     <>
-      {count} active {count === 1 ? "problem" : "problems"}
-      {places.length ? <> in {joinLinks(places)}</> : null}
-      {broader.length ? (
-        <>
-          {places.length ? ", plus " : " in "}
-          {joinLinks(broader)}
-        </>
-      ) : null}
-      {extras.length ? ` · ${extras.join(" · ")}` : ""}. <Link href="/map" className="heroMap">See them on the SHP Map →</Link>
+      <span className="heroSummaryFull">
+        {count} active {count === 1 ? "problem" : "problems"}
+        {places.length ? <> in {joinLinks(places)}</> : null}
+        {broader.length ? (
+          <>
+            {places.length ? ", plus " : " in "}
+            {joinLinks(broader)}
+          </>
+        ) : null}
+        {extras.length ? ` · ${extras.join(" · ")}` : ""}. <Link href="/map" className="heroMap">See them on the SHP Map →</Link>
+      </span>
+      <ShortSummary count={count} ideas={ideas} meetings={meetings} />
     </>
+  );
+}
+
+function ShortSummary({ count, ideas, meetings }: { count: number; ideas: number; meetings: number }) {
+  const parts: { key: string; href: string; label: string }[] = [
+    { key: "problems", href: "/problems", label: `${count} ${count === 1 ? "problem" : "problems"}` },
+  ];
+  if (ideas > 0) parts.push({ key: "ideas", href: "/goals", label: `${ideas} ${ideas === 1 ? "idea" : "ideas"}` });
+  if (meetings > 0) parts.push({ key: "meetings", href: "/meetings", label: `${meetings} ${meetings === 1 ? "meeting" : "meetings"}` });
+  return (
+    <span className="heroSummaryShort">
+      {parts.map((part, index) => (
+        <span key={part.key} className="heroCount">
+          {index > 0 ? " · " : null}
+          <Link href={part.href}>{part.label}</Link>
+        </span>
+      ))}
+      <span className="heroCount">
+        {" · "}
+        <Link href="/map" className="heroMap">
+          SHP Map →
+        </Link>
+      </span>
+    </span>
   );
 }
 
